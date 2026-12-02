@@ -1,0 +1,130 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79981ad7d11b5764889745e8704fa2d9, type: 3}
+  m_Name: Boss_PillarOfLament
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.MonsterData
+  "\u540D\u79F0": "\u53F9\u606F\u4E4B\u67F1"
+  "\u79CD\u7C7B": 2
+  "\u5916\u89C2": {fileID: 4765957564468629492, guid: bbf26fe4feffaf247a2e0878d8ced1ef, type: 3}
+  "\u88C5\u7532\u62B5\u6297": 0.6
+  "\u6838\u5FC3\u4F24\u5BB3": 70
+  "\u751F\u547D": 2400
+  "\u79FB\u901F": 3.5
+  "\u5F39\u901F": 12
+  "\u4F24\u5BB3": 18
+  "\u5F00\u706B\u95F4\u9694": 2.5
+  "\u9884\u8B66": 0.6
+  "\u8FDE\u53D1\u95F4\u9694": 0.2
+  "\u6362\u8272\u95F4\u9694": 4
+  "\u8FDE\u53D1": 1
+  "\u5F39\u79CD":
+  - "\u6743\u91CD": 65
+    "\u51B7\u5374": 0
+    "\u5F39\u901F\u500D\u7387": 1
+    "\u9884\u8B66": -1
+  - "\u6743\u91CD": 25
+    "\u51B7\u5374": 3
+    "\u5F39\u901F\u500D\u7387": 0.62
+    "\u9884\u8B66": -1
+  - "\u6743\u91CD": 10
+    "\u51B7\u5374": 4
+    "\u5F39\u901F\u500D\u7387": 0.4
+    "\u9884\u8B66": -1
+  "\u6838\u5FC3\u6302\u70B9":
+  - {x: 0, y: 2.23, z: 1.03}
+  - {x: 1.03, y: 2.23, z: 0}
+  - {x: 0, y: 2.23, z: -1.03}
+  - {x: -1.03, y: 2.23, z: 0}
+  "\u53D1\u5C04\u5668":
+  - "\u540D\u79F0": Bottom_Gate
+    "\u6302\u70B9": {x: 0, y: 0.58, z: 2.3}
+    "\u5F39\u79CD": 2
+    "\u901F\u5EA6": 2.6
+    "\u8F6C\u5411": 120
+    "\u95F4\u9694": 0.5
+    "\u6570\u91CF": 3
+    "\u6781\u6027": -1
+  - "\u540D\u79F0": Top_Chimney
+    "\u6302\u70B9": {x: 0, y: 2, z: 0}
+    "\u5F39\u79CD": 1
+    "\u901F\u5EA6": 6.3999996
+    "\u8F6C\u5411": 130
+    "\u95F4\u9694": 0.3
+    "\u6570\u91CF": 4
+    "\u6781\u6027": -1
+  - "\u540D\u79F0": Center_Lens
+    "\u6302\u70B9": {x: 0, y: 2.23, z: 0}
+    "\u5F39\u79CD": 3
+    "\u901F\u5EA6": 24
+    "\u8F6C\u5411": 120
+    "\u95F4\u9694": 0
+    "\u6570\u91CF": 1
+    "\u6781\u6027": -1
+  "\u9636\u6BB5":
+  - "\u8F6E\u6570": 2
+    "\u751F\u547D\u6BD4\u4F8B": 1
+    "\u9884\u5907": 1.9
+    "\u4F11\u606F": 5
+    "\u66B4\u9732": 8
+    "\u9884\u8B66": 2.5
+    "\u5E8F\u5217":
+    - "\u53D1\u5C04\u5668": Bottom_Gate
+      "\u5E76\u884C": 0
+      "\u5EF6\u8FDF": 0
+      "\u500D\u901F": 1
+      "\u6570\u91CF": 0
+    - "\u53D1\u5C04\u5668": Top_Chimney
+      "\u5E76\u884C": 0
+      "\u5EF6\u8FDF": 4
+      "\u500D\u901F": 1
+      "\u6570\u91CF": 0
+  - "\u8F6E\u6570": 2
+    "\u751F\u547D\u6BD4\u4F8B": 0.75
+    "\u9884\u5907": 3.4
+    "\u4F11\u606F": 5
+    "\u66B4\u9732": 4.8
+    "\u9884\u8B66": 2.2
+    "\u5E8F\u5217":
+    - "\u53D1\u5C04\u5668": Bottom_Gate
+      "\u5E76\u884C": 0
+      "\u5EF6\u8FDF": 0
+      "\u500D\u901F": 1
+      "\u6570\u91CF": 0
+    - "\u53D1\u5C04\u5668": Top_Chimney
+      "\u5E76\u884C": 1
+      "\u5EF6\u8FDF": 0
+      "\u500D\u901F": 1
+      "\u6570\u91CF": 0
+  - "\u8F6E\u6570": 3
+    "\u751F\u547D\u6BD4\u4F8B": 0.35
+    "\u9884\u5907": 2.5
+    "\u4F11\u606F": 5
+    "\u66B4\u9732": 4
+    "\u9884\u8B66": 2.2
+    "\u5E8F\u5217":
+    - "\u53D1\u5C04\u5668": Bottom_Gate
+      "\u5E76\u884C": 0
+      "\u5EF6\u8FDF": 0
+      "\u500D\u901F": 1
+      "\u6570\u91CF": 0
+    - "\u53D1\u5C04\u5668": Top_Chimney
+      "\u5E76\u884C": 1
+      "\u5EF6\u8FDF": 0
+      "\u500D\u901F": 1.25
+      "\u6570\u91CF": 0
+  "\u8702\u7FA4\u6570\u91CF": {x: 2, y: 3, z: 4}
+  "\u5171\u9E23\u6B21\u6570": {x: 1, y: 2, z: 3}
+  "\u5171\u9E23\u9884\u8B66": {x: 3.8, y: 3.3, z: 2.8}
+  "\u8702\u738B\u66B4\u9732": 7
+  "\u5171\u9E23\u534A\u5BBD": 1.05
+  "\u5171\u9E23\u901F\u5EA6": 12.5
+  "\u5171\u9E23\u4F24\u5BB3": 42

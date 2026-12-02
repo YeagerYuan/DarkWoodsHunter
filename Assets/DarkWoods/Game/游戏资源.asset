@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9a7c4d20975b93478bb6fab13641b54, type: 3}
+  m_Name: "\u6E38\u620F\u8D44\u6E90"
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.GameLibrary
+  "\u73A9\u5BB6": {fileID: 11400000, guid: b420ca0be8a6b674abbfcf4a3b176f89, type: 2}
+  "\u602A\u7269":
+  - {fileID: 11400000, guid: b121cbf9791b0d64487b6574280b8400, type: 2}
+  - {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+  - {fileID: 11400000, guid: 87810ae858b3b894180f14fd291a44ee, type: 2}
+  - {fileID: 11400000, guid: 7283646db5543d543bc57f42e8b8b4cf, type: 2}
+  - {fileID: 11400000, guid: 7ebce75f38c6d69419e03b6aacbf9c2a, type: 2}
+  - {fileID: 11400000, guid: d1886a6d5a852ba4ba3f12e7e5059b2e, type: 2}
+  - {fileID: 11400000, guid: 5b3bd0cb20df46e479fad4a7166f0213, type: 2}
+  - {fileID: 11400000, guid: f1072a2fde881964eb15ddd0625b3abd, type: 2}
+  - {fileID: 11400000, guid: c547b6234c149f9469f5bf3ec00b8a0f, type: 2}
+  "\u624B\u6301\u6A21\u578B":
+  - {fileID: 3707393879581877634, guid: d18f94d33dadc4043896a91e8c717a7b, type: 3}
+  - {fileID: 2116560033909105918, guid: e7da7f4e12a170c499743fdc4102c332, type: 3}
+  - {fileID: 3920652218091249920, guid: 67eac77e1cf846c44ae2293bba0b1ebd, type: 3}
+  - {fileID: 5579649401718163021, guid: b403b30af30593844aff80eec38b0195, type: 3}
+  - {fileID: 6848072426479950587, guid: b637d4f3e3edb1e49a1b60f52b8f541b, type: 3}
+  "\u793A\u4F8B\u6B66\u5668":
+  - {fileID: 919132149155446097, guid: aa13928dce2740b46ac8799d8b9d6b89, type: 3}
+  - {fileID: 919132149155446097, guid: 65ef62ebecb3475448a538f62e719081, type: 3}
+  - {fileID: 919132149155446097, guid: 66adb0789ade9464298f8a9dde14e1aa, type: 3}
+  "\u6D6E\u53F0": {fileID: 5797855576240711039, guid: 75564a73fbdb4904394c4445548706f0, type: 3}
+  "\u8865\u7ED9\u53F0": {fileID: 3844963645075652206, guid: edce68716c25dfa44a474888fabe0d1e, type: 3}
+  "\u56DE\u8840\u5305": {fileID: 8659272859510622793, guid: 3e5174f2b8793c045b420aba3fa5dcb6, type: 3}
+  "\u58F0\u97F3":
+  - name: S_Draw
+    clip: {fileID: 8300000, guid: 4dcdf2ba9898cbb46880f8e82f0205bc, type: 3}
+  - name: S_Empty
+    clip: {fileID: 8300000, guid: 5e961c8bede4e1b4d943feffac57b8a3, type: 3}
+  - name: S_Hit
+    clip: {fileID: 8300000, guid: c7a010c5ff4d5134a871be4a7a5266c8, type: 3}
+  - name: S_Pistol
+    clip: {fileID: 8300000, guid: 830f5e2eda9f7a444aaaf8074bc9311a, type: 3}
+  - name: S_Reload
+    clip: {fileID: 8300000, guid: 562ff54f586172e449c489ebf5a59bee, type: 3}
+  - name: S_Rifle
+    clip: {fileID: 8300000, guid: 04eea724b707d994e87bdf58be8eabb3, type: 3}
+  - name: S_Swing
+    clip: {fileID: 8300000, guid: 29202efdaaa4aca4cb6995f852a2ae1f, type: 3}
+  - name: S_CoreChime
+    clip: {fileID: 8300000, guid: a5542aa65869ae44b8a278a3c0e788b9, type: 3}
+  - name: S_FieldOverload
+    clip: {fileID: 8300000, guid: b0375125277ade44684794a1bc323838, type: 3}
+  - name: S_RatBlue
+    clip: {fileID: 8300000, guid: 21938ae282f2a284897b117cf8ed9212, type: 3}
+  - name: S_RatRed
+    clip: {fileID: 8300000, guid: 6cc524c13b40a7049bb7396959dabe50, type: 3}
+  - name: S_ShieldResonance
+    clip: {fileID: 8300000, guid: 1d7d199227e41d445ba4a765a66fea24, type: 3}
+  - name: S_PillarAlarm
+    clip: {fileID: 8300000, guid: 84b4d39d622f94f47af65aa365c2e393, type: 3}
+  - name: FirstPersonTemplateWeaponFire02
+    clip: {fileID: 8300000, guid: 7c3d859e6b6364d4c801693a9bbbc50f, type: 3}
+  "\u5173\u5361":
+  - Gym_FlatGround
+  - Boss_LamentTower
+  - Boss_LamentTower_Resonance
+  - Boss_PillarOfLament
+  - Boss_QueenBee
+  - Gym_Columns
+  - Gym_Verticality
+  - Lvl_ClassicRange
+  - Lvl_FirstPerson
+  - Lvl_Horror
+  - Lvl_PolarityWhitebox
+  - Lvl_Shooter
+  - Trial_LamentStone
+  - "\u5173\u5361\u4E00"

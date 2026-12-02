@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79981ad7d11b5764889745e8704fa2d9, type: 3}
+  m_Name: DA_Drone_Striker
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.MonsterData
+  "\u540D\u79F0": "\u7A81\u51FB\u578B"
+  "\u79CD\u7C7B": 0
+  "\u5916\u89C2": {fileID: 4950927657057064371, guid: 3128e4404957ec74fa1fae33caddcfdc, type: 3}
+  "\u88C5\u7532\u62B5\u6297": 1
+  "\u6838\u5FC3\u4F24\u5BB3": 70
+  "\u751F\u547D": 60
+  "\u79FB\u901F": 5.5
+  "\u5F39\u901F": 16
+  "\u4F24\u5BB3": 18
+  "\u5F00\u706B\u95F4\u9694": 1
+  "\u9884\u8B66": 0.6
+  "\u8FDE\u53D1\u95F4\u9694": 0.2
+  "\u6362\u8272\u95F4\u9694": 2.5
+  "\u8FDE\u53D1": 1
+  "\u5F39\u79CD":
+  - "\u6743\u91CD": 65
+    "\u51B7\u5374": 0
+    "\u5F39\u901F\u500D\u7387": 1
+    "\u9884\u8B66": -1
+  - "\u6743\u91CD": 25
+    "\u51B7\u5374": 3
+    "\u5F39\u901F\u500D\u7387": 0.62
+    "\u9884\u8B66": -1
+  - "\u6743\u91CD": 10
+    "\u51B7\u5374": 4
+    "\u5F39\u901F\u500D\u7387": 0.4
+    "\u9884\u8B66": -1
+  "\u6838\u5FC3\u6302\u70B9": []
+  "\u53D1\u5C04\u5668": []
+  "\u9636\u6BB5": []
+  "\u8702\u7FA4\u6570\u91CF": {x: 2, y: 3, z: 4}
+  "\u5171\u9E23\u6B21\u6570": {x: 1, y: 2, z: 3}
+  "\u5171\u9E23\u9884\u8B66": {x: 3.8, y: 3.3, z: 2.8}
+  "\u8702\u738B\u66B4\u9732": 7
+  "\u5171\u9E23\u534A\u5BBD": 1.05
+  "\u5171\u9E23\u901F\u5EA6": 12.5
+  "\u5171\u9E23\u4F24\u5BB3": 42

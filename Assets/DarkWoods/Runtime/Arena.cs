@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+namespace DarkWoods
+{
+    [Serializable] public class Group { public MonsterData 怪物; [Min(1)]public int 数量=1; }
+    [Serializable] public class Wave {public string 名称; public List<Group> 怪物清单=new List<Group>();}
+    [DefaultExecutionOrder(-80)]
+    public class Arena : MonoBehaviour
+    {
+        public enum Mode { 极性战斗, 首领遭遇, 白盒, 经典靶场, 基础, 射击, 恐怖 }
+        public Mode mode; [Range(1,4)]public int 射击示例本地玩家数=1; public LocalShooterSession localMatch{get;private set;}
+        public GameLibrary library;
+        public PlayerBalance balance;
+        public bool 手工波次,自动进波=true,显示结算=true,训练场补给;
+        public int 同屏上限=3,刷怪模式;
+        public float 波次延迟=1.25f;
+        public Vector3 工蜂权重=new Vector3(60,25,15);
+        public List<Wave> 波次=new List<Wave>();
+        [NonSerialized]public ArenaObject[] objects;
+        [NonSerialized]public Vector3 spawnPosition;
+        [NonSerialized]public int wave,teamKills;
+        public bool finished{get;private set;}
+        Hunter player; readonly Queue<MonsterData> pending=new Queue<MonsterData>();readonly List<Monster> tracked=new List<Monster>();
+        float next;int spawnSlot; bool started;
+        public bool IsPolarity=>mode==Mode.极性战斗||mode==Mode.首领遭遇||mode==Mode.白盒;
+        public void RefreshObjects()=>objects=FindObjectsByType<ArenaObject>(FindObjectsInactive.Exclude,FindObjectsSortMode.None).Where(o=>o.gameObject.scene==gameObject.scene).ToArray();
+        void Awake(){
+            RefreshObjects();var start=objects.FirstOrDefault(p=>p.类型==Role.出生点);
+            spawnPosition=start?start.transform.position:new Vector3(0,.2f,0);
+            if(start&&Physics.Raycast(spawnPosition+Vector3.up*.15f,Vector3.down,out var ground,2.2f,-1,QueryTriggerInteraction.Ignore))spawnPosition=ground.point+Vector3.up*.025f;
+            var p=new GameObject("玩家");p.SetActive(false);p.transform.SetPositionAndRotation(spawnPosition,start?Quaternion.Euler(0,start.transform.eulerAngles.y,0):Quaternion.identity);
+            var c=new GameObject("第一人称相机");c.tag="MainCamera";c.transform.SetParent(p.transform,false);var cam=c.AddComponent<Camera>();cam.nearClipPlane=.035f;cam.farClipPlane=400;cam.fieldOfView=77;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.14f,.19f,.25f);c.AddComponent<AudioListener>();
+            CombatVfx.Install(this,cam);player=p.AddComponent<Hunter>();player.arena=this;player.eye=cam;p.AddComponent<HunterHUD>();p.SetActive(true);TouchControls.Install(gameObject);if(mode==Mode.射击){localMatch=gameObject.AddComponent<LocalShooterSession>();localMatch.Configure(this,player,射击示例本地玩家数);}
+        }
+        void Start(){
+            tracked.AddRange(FindObjectsByType<Monster>(FindObjectsSortMode.None));
+            foreach(var point in objects.Where(o=>o.类型==Role.怪物布设&&o.波次==0))FromPoint(point);
+            if(训练场补给&&!objects.Any(o=>o.类型==Role.弹药桌)&&library.补给台){var table=Instantiate(library.补给台,spawnPosition+player.transform.forward*2+player.transform.right*1.5f,player.transform.rotation);RefreshObjects();}
+            if(mode==Mode.白盒)Whitebox(0);next=Time.time+波次延迟;
+        }
+        void Whitebox(int index){
+            foreach(var e in tracked)if(e)Destroy(e.gameObject);tracked.Clear();pending.Clear();wave=0;
+            Vector3[] offsets=index==0?new[]{new Vector3(0,0,14),new Vector3(-3.2f,0,12.5f),new Vector3(3.2f,0,12.5f)}:index==1?new[]{new Vector3(0,0,14)}:new[]{new Vector3(-2.6f,0,14),new Vector3(2.6f,0,14)};
+            for(int i=0;i<offsets.Length;i++){var e=Spawn(library.Get("DA_Drone_Standard"),spawnPosition+player.transform.rotation*offsets[i]+Vector3.up*.65f);if(e){e.startingColor=index==0?(i+2)%3:i%2;e.dummy=index==0;e.whitebox=true;}}
+        }
+        public void SetMode(int m){if(mode==Mode.白盒){Whitebox(m);return;}if(mode!=Mode.极性战斗&&mode!=Mode.白盒)return;刷怪模式=m;手工波次=false;foreach(var e in tracked)if(e)Destroy(e.gameObject);tracked.Clear();pending.Clear();wave=0;finished=started=false;next=Time.time+.25f;}
+        public Monster Spawn(MonsterData m,Vector3 pos){
+            if(!m||!m.外观)return null;var o=Instantiate(m.外观,pos,Quaternion.identity);var unit=o.GetComponent<Monster>();if(!unit)unit=o.AddComponent<Monster>();unit.data=m;unit.health=m.生命;unit.dummy=m.name.Contains("Dummy");tracked.Add(unit);return unit;
+        }
+        void FromPoint(ArenaObject p){var unit=Spawn(p.怪物,p.transform.position);if(unit){unit.transform.rotation=p.transform.rotation;if(p.生命覆写>0)unit.health=p.生命覆写;}}
+        Vector3 Point(){
+            var places=objects.Where(p=>p&&(p.类型==(刷怪模式==2?Role.木桩出生点:Role.工蜂出生点))).ToArray();
+            if(places.Length>0)return places[(spawnSlot++)%places.Length].transform.position;
+            return spawnPosition+Quaternion.Euler(0,(spawnSlot++%8)*45,0)*player.transform.forward*8+Vector3.up*.65f;
+        }
+        MonsterData Standard(){
+            if(刷怪模式==2)return library.Get("DA_Drone_Dummy");
+            float roll=UnityEngine.Random.value*(工蜂权重.x+工蜂权重.y+工蜂权重.z);
+            return library.Get(roll<工蜂权重.x?"DA_Drone_Standard":roll<工蜂权重.x+工蜂权重.y?"DA_Drone_Striker":"DA_Drone_Tanker");
+        }
+        public void NextWave(){started=true;wave++;player.WaveChanged(wave);foreach(var p in objects.Where(o=>o.类型==Role.怪物布设&&o.波次==wave))FromPoint(p);
+            if(手工波次){if(wave<=波次.Count)foreach(var g in 波次[wave-1].怪物清单)for(int i=0;i<g.数量;i++)if(g.怪物)pending.Enqueue(g.怪物);}
+            else if(mode==Mode.极性战斗||mode==Mode.白盒||mode==Mode.射击){int n=刷怪模式==2?1:Mathf.Max(1,同屏上限);for(int i=0;i<n;i++)pending.Enqueue(Standard());}
+            next=Time.time+波次延迟;
+        }
+        void Update(){
+            if(!player||finished||player.health<=0)return;
+            tracked.RemoveAll(e=>!e||e.health<=0);
+            foreach(var platform in objects.Where(o=>o&&o.类型==Role.弹射浮台)){
+                var tower=tracked.Find(e=>e.Pulsing&&e.data.种类==Family.叹息之塔&&Mathf.Abs(e.LockedHeight-platform.transform.position.y)<=e.data.共鸣半宽);platform.Alarm(tower,tower?tower.warningColor:0);}
+            if(mode==Mode.首领遭遇 && !手工波次){if(tracked.Count>0)started=true;else if(started)finished=true;return;}
+            if(mode!=Mode.极性战斗)return;
+            if(pending.Count>0&&tracked.Count<同屏上限){Spawn(pending.Dequeue(),Point());return;}
+            if(手工波次&&started&&pending.Count==0&&tracked.Count==0&&wave>=波次.Count&&!objects.Any(o=>o.类型==Role.怪物布设&&o.波次>wave)){finished=true;return;}
+            if(手工波次&&波次.Count==0&&!objects.Any(o=>o.类型==Role.怪物布设))return;
+            if(Time.time<next)return;
+            if(!手工波次 && 刷怪模式==1&&tracked.Count<同屏上限){Spawn(Standard(),Point());next=Time.time+.75f;}
+            else if(pending.Count==0&&tracked.Count==0&&(!started||自动进波))NextWave();
+        }
+        public System.Collections.Generic.IReadOnlyList<Monster> Monsters=>tracked;
+        public Monster Boss=>tracked.FirstOrDefault(m=>m&&m.Major);
+        public ArenaObject Nearby(Hunter p){
+            var prop=objects.Where(o=>o&&o.isActiveAndEnabled&&(o.类型==Role.弹射浮台||o.类型==Role.弹药桌||o.类型==Role.急救包||o.类型==Role.武器拾取)).OrderBy(o=>(o.transform.position-p.transform.position).sqrMagnitude).FirstOrDefault();
+            return prop&&Vector3.Distance(prop.transform.position,p.transform.position)<2.8f?prop:null;
+        }
+        public void Interact(Hunter p){var prop=Nearby(p);if(prop)prop.Use(p);
+        }
+    }
+}

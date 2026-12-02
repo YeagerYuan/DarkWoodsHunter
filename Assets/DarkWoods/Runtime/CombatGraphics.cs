@@ -1,0 +1,102 @@
+using UnityEngine;
+using UnityEngine.UIElements;
+namespace DarkWoods
+{
+    public partial class HunterHUD
+    {
+        static Vector2 WheelPoint(float angle,float radius)=>new(Mathf.Sin(angle)*radius,-Mathf.Cos(angle)*radius);
+        static void Stroke(Painter2D p,Vector2 a,Vector2 b,Color color,float width){
+            p.strokeColor=color;p.lineWidth=width;p.BeginPath();p.MoveTo(a);p.LineTo(b);p.Stroke();
+        }
+        static Color Alpha(Color c,float a){c.a=a;return c;}
+        static void Polygon(Painter2D p,Vector2 center,float radius,int sides,Color color,float width,bool fill=false){
+            p.fillColor=p.strokeColor=color;p.lineWidth=width;p.BeginPath();p.MoveTo(center+WheelPoint(0,radius));
+            for(int i=1;i<sides;i++)p.LineTo(center+WheelPoint(i*Mathf.PI*2/sides,radius));
+            p.ClosePath();if(fill)p.Fill();else p.Stroke();
+        }
+        static void Sector(Painter2D p,Vector2 center,float start,float stop,Color color){
+            p.fillColor=color;p.BeginPath();p.MoveTo(center+WheelPoint(start,84));
+            for(int i=0;i<=14;i++)p.LineTo(center+WheelPoint(Mathf.Lerp(start,stop,i/14f),209));
+            for(int i=14;i>=0;i--)p.LineTo(center+WheelPoint(Mathf.Lerp(start,stop,i/14f),84));
+            p.ClosePath();p.Fill();
+        }
+        void PaintWheel(MeshGenerationContext ctx)
+        {
+            var p=ctx.painter2D;var center=dial.contentRect.center;float step=2*Mathf.PI/Sectors;
+            Polygon(p,center,84,80,new Color(.034f,.059f,.058f,.98f),1,true);
+            for(int i=0;i<Sectors;i++){
+                bool loaded=i<quick.Count;
+                Color fill=i==sector?(loaded?new Color(.19f,.42f,.34f,.97f):new Color(.15f,.21f,.20f,.95f))
+                    :(loaded?new Color(.09f,.17f,.16f,.95f):new Color(.075f,.095f,.094f,.92f));
+                Sector(p,center,(i-.5f)*step+.008f,(i+.5f)*step-.008f,fill);
+                Vector2 icon=center+WheelPoint(i*step,146);
+                if(!loaded){Polygon(p,icon,3,4,Alpha(muted,.55f),1.4f);continue;}
+                Stroke(p,icon+new Vector2(-17,-4),icon+new Vector2(17,-4),new Color(.58f,.19f,.15f),23);
+                Stroke(p,icon+new Vector2(-7,-4),icon+new Vector2(7,-4),Color.white,3);
+                Stroke(p,icon+new Vector2(0,-11),icon+new Vector2(0,3),Color.white,3);
+            }
+            Polygon(p,center,209,96,mint,3);Polygon(p,center,84,72,Alpha(mint,.5f),1.5f);
+            if(sector>=0)Polygon(p,center+direction.normalized*74,4,4,mint,2);
+        }
+        void BoundsLines(Painter2D p,Bounds bounds,Vector2 size){
+            var min=bounds.min;var max=bounds.max;
+            for(int i=0;i<8;i++)for(int bit=1;bit<=4;bit*=2){
+                if((i&bit)!=0)continue;var a=new Vector3((i&1)==0?min.x:max.x,(i&2)==0?min.y:max.y,(i&4)==0?min.z:max.z);
+                var b=a;if(bit==1)b.x=max.x;else if(bit==2)b.y=max.y;else b.z=max.z;
+                var va=h.eye.WorldToViewportPoint(a);var vb=h.eye.WorldToViewportPoint(b);if(va.z<=0||vb.z<=0)continue;
+                Stroke(p,new Vector2(va.x*size.x,(1-va.y)*size.y),new Vector2(vb.x*size.x,(1-vb.y)*size.y),Alpha(mint,.6f),1);
+            }
+        }
+        void PaintCombat(MeshGenerationContext ctx)
+        {
+            if(!h||!h.eye)return;var p=ctx.painter2D;var rect=ink.contentRect;var c=rect.center;
+            if(h.arena.mode==Arena.Mode.基础||h.arena.mode==Arena.Mode.恐怖)return;
+            if(h.arena.mode==Arena.Mode.射击 && Time.time-h.defenseTime<.8f){
+                Color edge=Alpha(new Color(1,.33f,.02f),(1-(Time.time-h.defenseTime)/.8f)*.55f);
+                Stroke(p,new Vector2(5,0),new Vector2(5,rect.height),edge,10);Stroke(p,new Vector2(rect.width-5,0),new Vector2(rect.width-5,rect.height),edge,10);
+            }
+            if(h.arena.mode==Arena.Mode.经典靶场){float gap=Time.time-h.attackTime<.15f?7.5f:4.5f;for(int i=0;i<4;i++){var dir=WheelPoint(i*Mathf.PI/2,1);Stroke(p,c+dir*gap,c+dir*(gap+5),Color.black,3);Stroke(p,c+dir*gap,c+dir*(gap+5),Color.white,1.3f);}if(h.confirmed&&Time.time-h.attackTime<.15f)for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2)Stroke(p,c+new Vector2(x,y)*7,c+new Vector2(x,y)*13,gold,2);return;}
+            for(int i=0;i<4;i++){Vector2 d=WheelPoint(i*Mathf.PI*.5f,1);Stroke(p,c+d*7,c+d*15,Color.white,1.6f);}
+            Polygon(p,c,1.4f,4,Color.white,1,true);
+            if(!h.arena.IsPolarity)return;
+            if(h.showHitboxes)foreach(var m in h.arena.Monsters)if(m&&m.isActiveAndEnabled)
+                foreach(var shape in m.GetComponentsInChildren<Collider>())if(shape.enabled)BoundsLines(p,shape.bounds,rect.size);
+            if(guardAmount>.01f){
+                Color field=h.slot==2?new Color(.72f,.80f,.83f):Effects.Polar(h.slot);
+                for(int side=-1;side<=1;side+=2)for(int row=-3;row<=3;row++){
+                    float k=row/3f,cell=rect.height*.072f;
+                    var sidePos=c+new Vector2(side*rect.width*(.43f-.07f*k*k),row*rect.height*.125f);
+                    Polygon(p,sidePos,cell,6,Alpha(field,guardAmount*(.32f+.06f*Mathf.Cos(Time.time*2+row))),2);
+                    Polygon(p,sidePos+new Vector2(-side*cell*1.52f,cell*.85f),cell,6,Alpha(field,guardAmount*.14f),1);
+                }
+                float radius=Mathf.Lerp(330,200,guardAmount);
+                for(int i=0;i<6;i++)for(int side=-1;side<=1;side+=2){
+                    var a=WheelPoint(Mathf.PI*i/3,radius);var b=WheelPoint(Mathf.PI*(i+side)/3,radius);
+                    Stroke(p,c+a,c+Vector2.Lerp(a,b,.24f),Alpha(field,guardAmount*.64f),2.2f);
+                }
+                Polygon(p,c+Vector2.up*78,10,6,Alpha(field,guardAmount),2);
+            }
+            float age=Time.time-h.attackTime;
+            if(age<(h.critical?.19f:.105f)&&h.confirmed)for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2){
+                var d=new Vector2(x,y);Stroke(p,c+d*11,c+d*23,h.critical?gold:Effects.Polar(h.slot),2.6f);
+            }
+            if(age<.24f&&!h.confirmed && h.attackTime>-1){
+                var hit=h.eye.WorldToViewportPoint(h.contactPoint);
+                if(hit.z>0)Polygon(p,new Vector2(hit.x*rect.width,(1-hit.y)*rect.height),6+age*54,18,Alpha(muted,1-age/.24f),2);
+            }
+            float damageAge=Time.time-h.defenseTime;
+            if(damageAge<.42f){
+                float t=1-damageAge/.42f;
+                if(h.absorbed){Polygon(p,c,32+damageAge*100,6,Alpha(h.defenseColor,t),3);return;}
+                var v=h.transform.InverseTransformDirection(-h.incomingDir);
+                Vector2 dir=new Vector2(v.x,-v.z).normalized;Stroke(p,c+dir*104,c+dir*123,Alpha(h.defenseColor,t),3);
+                if(damageAge<.13f){
+                    Color edge=Alpha(new Color(1,.045f,.025f),.3f*(1-damageAge/.13f));
+                    if(Mathf.Abs(dir.x)>Mathf.Abs(dir.y)){float x=dir.x>0?rect.width-7:7;Stroke(p,new Vector2(x,0),new Vector2(x,rect.height),edge,14);}
+                    else{float y=dir.y>0?rect.height-7:7;Stroke(p,new Vector2(0,y),new Vector2(rect.width,y),edge,14);}
+                }
+            }
+        }
+    }
+}
+

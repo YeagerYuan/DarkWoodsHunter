@@ -1,0 +1,211 @@
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+namespace DarkWoods
+{
+    [RequireComponent(typeof(CharacterController))]
+    public class Hunter : MonoBehaviour
+    {
+        public static Hunter Current {get;private set;}
+        public Arena arena; public Camera eye; public PlayerBalance balance;
+        public float health,stamina,sensitivity=1; public int slot,blocks; public int[] magazine=new int[2],spent=new int[2];
+        public FieldPack pack; public bool bag,tuning,wheel,guard;
+        public int sampleWeapon=1;int[] sampleAmmo={30,12,4}; public bool Suppressed=>suppressed;public int targetsCleared;bool suppressed=true;float inspecting,slash;int[] classicSpare={90,36};
+        public void PickupSample(int type){sampleWeapon=Mathf.Clamp(type,0,2);sampleAmmo[sampleWeapon]=sampleWeapon==0?30:sampleWeapon==1?12:4;SetView();Notice(new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]);Sound("S_Draw");}
+         public int hits,fired; public float damageDealt;public string message=""; public float messageEnd;
+        public bool Grounded=>motor && (motor.isGrounded || (vertical<=0 && Physics.Raycast(transform.position+Vector3.up*.08f,Vector3.down,.20f,-1,QueryTriggerInteraction.Ignore)));
+        public bool Frozen=>bag||tuning||health<=0||arena.finished;
+        public WeaponSettings Weapon=>slot==0?balance.红枪:slot==1?balance.蓝枪:balance.刀;
+        public bool Classic=>arena.mode==Arena.Mode.经典靶场||arena.mode==Arena.Mode.射击;
+        InputActionAsset controls; InputAction A(string name)=>controls["Player/"+name];
+        public bool Tired=>exhausted;
+        public bool Broken=>Time.time<broken;
+        public bool Equipping=>Time.time<equipEnd;
+        public float HealFraction=>Healing?Mathf.Clamp01((Time.time-healStart)/Mathf.Max(.1f,balance.治疗时间)):0;
+        public float ReloadFraction=>reloadEnd>0?Mathf.Clamp01(1-(reloadEnd-Time.time)/Mathf.Max(.01f,reloadLength)):-1;
+        public string WeaponName=>arena.mode==Arena.Mode.射击?new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]:arena.mode==Arena.Mode.经典靶场?new[]{"AK","USP","M9"}[slot]:new[]{"赤焰手枪","蓝弧手枪","战斗刀"}[slot];
+        public string AmmoReadout=>arena.mode==Arena.Mode.射击?sampleAmmo[sampleWeapon]+" / "+new[]{30,12,4}[sampleWeapon]:slot==2?"左键近身挥刀":$"{magazine[slot]:00} / {(Classic?classicSpare[slot]:pack.Count((Item)slot)):00}";
+        int reportWave;int[] baseline=new int[2],previous=new int[2];
+        public string AmmoReport=>($"已用弹药　红 {spent[0]-baseline[0]}　蓝 {spent[1]-baseline[1]}")+(reportWave>1?$"\n上一轮　红 {previous[0]}　蓝 {previous[1]}":"");
+        public void WaveChanged(int next){for(int i=0;i<2;i++){previous[i]=spent[i]-baseline[i];baseline[i]=spent[i];}reportWave=next;}
+        public float feedbackTime=-100,attackTime=-100,defenseTime=-100,lastTTK=-1;
+        public int kills,deflected,incoming;
+        public int SampleRounds=>sampleAmmo[sampleWeapon];public int SampleCapacity=>sampleWeapon==0?30:sampleWeapon==1?12:4;
+        public bool critical,confirmed,absorbed,showTraces,showHitboxes;
+        public Vector3 contactPoint,incomingDir; public Color feedbackColor,defenseColor;
+        public string feedback="";
+        float reloadLength;
+        readonly System.Collections.Generic.Queue<(float when,float damage)> recent=new();
+        public float Dps {get{while(recent.Count>0&&Time.time-recent.Peek().when>1)recent.Dequeue();return recent.Sum(p=>p.damage);}}
+        void Feedback(string text,Color tint){feedback=text;feedbackColor=tint;feedbackTime=Time.time;}
+        void ShotVisual(Vector3 endpoint){var muzzle=eye.transform.TransformPoint(new Vector3(.17f,-.14f,.55f));CombatVfx.Shot(muzzle,endpoint,Classic?new Color(1,.72f,.27f):Effects.Polar(slot),showTraces);}
+        GameObject dressing;float guardPose;
+        CharacterController motor; AudioSource audioOut; Transform weaponMount; GameObject held;
+        Vector3 launchFrom,flightTarget; float flightStart,flightTime; float pitch,vertical,nextShot,equipEnd,equipStart,reloadEnd,healStart=-100,broken,stagger,crouch,flightEnd,sway,recoil; Vector3 flight;
+        ArenaObject landing; Collider[] ignored; bool healPaid,exhausted; public Stack selectedKit; int pendingReload;
+        public bool Healing=>healStart>-99;
+        void Awake()
+        {
+            Current=this;controls=Instantiate(Resources.Load<InputActionAsset>("DarkWoodsControls"));controls.Enable();motor=GetComponent<CharacterController>();motor.minMoveDistance=0;motor.height=1.8f;motor.radius=.34f;motor.center=Vector3.up*.9f;motor.stepOffset=.32f;
+            if(!arena)arena=FindFirstObjectByType<Arena>();balance=Instantiate(arena.balance?arena.balance:arena.library.玩家);
+            if(arena.mode==Arena.Mode.射击 && arena.射击示例本地玩家数>1){controls.devices=new UnityEngine.InputSystem.InputDevice[]{Keyboard.current,Mouse.current};}health=balance.生命上限;stamina=balance.体力上限;pack=new FieldPack(balance);magazine[0]=magazine[1]=balance.弹匣容量;
+            if(arena.mode==Arena.Mode.经典靶场){magazine[0]=30;magazine[1]=12;}sensitivity=PlayerPrefs.GetFloat("DarkWoods.Mouse",1);
+            audioOut=gameObject.AddComponent<AudioSource>();weaponMount=new GameObject("第一人称装备").transform;weaponMount.SetParent(eye.transform,false);
+            dressing=Effects.Shape("急救绷带",PrimitiveType.Cylinder,eye.transform,Vector3.zero,new Vector3(.055f,.0425f,.055f),new Color(.92f,.91f,.80f));dressing.SetActive(false);
+            if(arena.mode==Arena.Mode.恐怖){var l=eye.gameObject.AddComponent<Light>();l.type=LightType.Spot;l.range=12;l.spotAngle=50;l.intensity=3;}
+            SetView();Lock(true);
+        }
+        void OnDestroy(){if(Current==this)Current=null;if(balance)Destroy(balance);if(controls){controls.Disable();Destroy(controls);}RestoreFlight();}
+        public void Lock(bool value){Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;}
+        public void Sound(string name,float speed=1)=>arena.library.Sound(name,audioOut,speed);
+        public void Notice(string text){message=text;messageEnd=Time.time+2;}
+        void SetView(){
+            if(held)Destroy(held);
+            if(arena.mode==Arena.Mode.基础||arena.mode==Arena.Mode.恐怖)return;
+            int index=Classic?(slot==0?3:slot==1?4:2):slot;var views=arena.library.手持模型;
+            if(arena.mode==Arena.Mode.射击){views=arena.library.示例武器;index=sampleWeapon;}if(views!=null&&index<views.Length&&views[index]){held=Instantiate(views[index],weaponMount);foreach(var c in held.GetComponentsInChildren<Collider>())c.enabled=false;}
+        }
+        public void Select(int i){
+            if(arena.mode==Arena.Mode.射击)return;
+            var entry=pack.At(pack.GearStart+i);if(entry==null)return;
+            int next=(int)entry.kind-3;if(next==slot||Healing)return;slot=next;
+            if(slot<2)stamina=balance.体力上限;reloadEnd=0;guard=false;equipStart=Time.time;equipEnd=equipStart+Weapon.draw;SetView();Sound("S_Draw");
+        }
+        int Capacity=>arena.mode==Arena.Mode.经典靶场?(slot==0?30:12):balance.弹匣容量;
+        public void CycleSample(){if(arena.mode==Arena.Mode.射击)PickupSample((sampleWeapon+1)%3);}
+        public void Reload(){if(arena.mode==Arena.Mode.射击){sampleAmmo[sampleWeapon]=sampleWeapon==0?30:sampleWeapon==1?12:4;Sound("S_Reload");return;}if(slot>1||reloadEnd>0||Time.time<equipEnd||Healing||magazine[slot]>=Capacity||(arena.mode==Arena.Mode.经典靶场?classicSpare[slot]:pack.Count((Item)slot))==0)return;pendingReload=slot;reloadLength=magazine[slot]==0?Weapon.emptyReload:Weapon.reload;reloadEnd=Time.time+reloadLength;Sound("S_Reload");}
+        public void Heal(Stack item){if(Healing||item==null||!pack.Tactical(item)||item.kind!=Item.急救包||health>=balance.生命上限)return;selectedKit=item;healStart=Time.time;healPaid=false;reloadEnd=0;guard=false;}
+        Vector2 Look(){var action=A("Look");return action.ReadValue<Vector2>()*(action.activeControl?.device is Gamepad?Time.unscaledDeltaTime*1700:1);}
+        void Actions(){
+            var mouse=Mouse.current;
+            if(A("Restart").WasPressedThisFrame()){SceneManager.LoadScene(gameObject.scene.name);return;}
+            if(health<=0||arena.finished){Lock(false);return;}
+            if(arena.IsPolarity&&A("Pack").WasPressedThisFrame()){bag=!bag;tuning=wheel=false;Lock(!bag);}
+            if(A("Debug").WasPressedThisFrame()){tuning=!tuning;bag=wheel=false;Lock(!tuning);}
+            if(A("Cancel").WasPressedThisFrame()){if(wheel){wheel=false;selectedKit=null;}bag=tuning=false;Lock(true);}
+            if(bag||tuning){guard=false;return;}if(arena.IsPolarity&&!pack.items.Exists(s=>s.cell>=pack.GearStart && (int)s.kind==slot+3))Select(2);
+            if(arena.IsPolarity&&A("Wheel").WasPressedThisFrame()){wheel=true;selectedKit=null;GetComponent<HunterHUD>().BeginWheel();}
+            if(wheel){GetComponent<HunterHUD>().TrackWheel(Look());if(A("Guard").WasPressedThisFrame()){wheel=false;return;}if(A("Wheel").WasReleasedThisFrame()){wheel=false;Heal(selectedKit);}guard=false;return;}
+            if(A("Red").WasPressedThisFrame())Select(0);if(A("Blue").WasPressedThisFrame())Select(1);if(A("Knife").WasPressedThisFrame())Select(2);
+            if(arena.mode==Arena.Mode.经典靶场){
+                if(mouse!=null&&mouse.scroll.ReadValue().y!=0)Select((slot+(mouse.scroll.ReadValue().y>0?2:1))%3);
+                if(A("Inspect").WasPressedThisFrame())inspecting=Time.time+1.4f;
+                if(A("Guard").WasPressedThisFrame()&&Time.time>=equipEnd){if(slot==1){suppressed=!suppressed;equipEnd=Time.time+1.1f;equipStart=Time.time;Sound("S_Draw");}else if(slot==2)Fire(true);}
+            }
+            if(A("NextWave").WasPressedThisFrame()&&arena.IsPolarity)arena.NextWave();if(A("Reload").WasPressedThisFrame())Reload();if(A("Use").WasPressedThisFrame())arena.Interact(this);
+            if(A("Mode1").WasPressedThisFrame())arena.SetMode(0);if(A("Mode2").WasPressedThisFrame())arena.SetMode(1);if(A("Mode3").WasPressedThisFrame())arena.SetMode(2);
+            if(Healing&&A("Guard").WasPressedThisFrame())healStart=-100;
+            guard=arena.IsPolarity&&A("Guard").IsPressed()&&Time.time>=broken&&Time.time>=equipEnd&&!Healing&&reloadEnd==0;
+            if(A("Fire").WasPressedThisFrame() || (Classic&&slot==0&&A("Fire").IsPressed()))Fire();
+            var delta=Look()*(.09f*sensitivity);transform.Rotate(0,delta.x,0);pitch=Mathf.Clamp(pitch-delta.y,-85,85);
+        }
+        public void Fire(bool heavy=false)
+        {
+            if(guard||Healing||reloadEnd>0||Time.time<equipEnd||Time.time<nextShot||arena.mode==Arena.Mode.恐怖||arena.mode==Arena.Mode.基础)return;
+            if(arena.mode==Arena.Mode.射击){
+                if(sampleAmmo[sampleWeapon]<=0){Sound("S_Empty");return;}sampleAmmo[sampleWeapon]--;nextShot=Time.time+(sampleWeapon==0?.12f:.3f);
+                ShotVisual(eye.transform.position+eye.transform.forward*60);if(sampleWeapon==2){SampleGrenade.Throw(eye.transform.position+eye.transform.forward*.55f,eye.transform.forward);Sound("S_Rifle");return;}
+                if(Physics.Raycast(eye.transform.position,eye.transform.forward,out var hit,180,-1,QueryTriggerInteraction.Ignore)){if(arena.localMatch&&arena.localMatch.DamageGuest(hit.collider,0,30))return;var npc=hit.collider.GetComponentInParent<Monster>();if(npc)npc.Hit(hit.collider,0,sampleWeapon==0?30:38,2);var target=hit.collider.GetComponentInParent<ArenaObject>();if(target)target.TargetHit(35);}
+                recoil=.055f;Sound(sampleWeapon==0?"S_Rifle":"S_Pistol");return;
+            }
+            inspecting=0;bool blade=slot==2;if(blade)slash=Time.time+(heavy?.74f:.4f);if(!blade && magazine[slot]<=0){Sound("S_Empty");return;}
+            if(!blade){magazine[slot]--;spent[slot]++;fired++;}
+            var round=Weapon;float hitDamage=arena.mode==Arena.Mode.经典靶场?(blade?(heavy?100:50):slot==0?36:26):round.damage;nextShot=Time.time+60/Mathf.Max(1,Classic&&slot==0?600:round.rpm);Sound(blade?"S_Swing":Classic&&slot==0?"S_Rifle":"S_Pistol");
+            recoil=.055f;
+            var rayHits=Physics.RaycastAll(eye.transform.position,eye.transform.forward,blade?2.25f:160,-1,QueryTriggerInteraction.Collide);
+            var endpoint=eye.transform.position+eye.transform.forward*90;
+            foreach(var hit in rayHits.OrderBy(h=>h.distance)){
+                if(hit.transform.IsChildOf(transform))continue;
+                endpoint=hit.point;
+                var bolt=hit.collider.GetComponentInParent<EnemyBolt>();if(bolt){if(!blade&&bolt.Intercept(slot)){Feedback("投射物已击落",Effects.Polar(slot));}break;}
+                var enemy=hit.collider.GetComponentInParent<Monster>();if(enemy){float oldHP=enemy.health;bool wasImmune=enemy.Changing;bool core=enemy.Hit(hit.collider,slot,hitDamage*Mathf.Lerp(1,round.minDamage,Mathf.InverseLerp(round.dropStart,round.dropEnd,hit.distance)),round.headshot);float dealt=oldHP-enemy.health;
+                    attackTime=Time.time;contactPoint=hit.point;critical=core&&dealt>0;confirmed=dealt>0;
+                    if(confirmed){
+                        if(!blade)hits++;damageDealt+=dealt;recent.Enqueue((Time.time,dealt));
+                        if(enemy.firstDamage<0)enemy.firstDamage=Time.time;
+                        if(enemy.health<=0){kills++;lastTTK=Time.time-enemy.firstDamage;}
+                        Feedback(critical?(enemy.Major?$"核心暴击　{dealt:0}":enemy.health<=0?"爆头击杀":"爆头"):"同色穿透",critical?new Color(1,.76f,.24f):Effects.Polar(slot));
+                        CombatVfx.Burst(hit.point,feedbackColor,critical?22:9);
+                        Sound(critical?"S_CoreChime":"S_Hit",critical?1:1.3f);
+                    }else{
+                        bool bounced=!enemy.Major&&enemy.polarity!=slot&&!blade&&!wasImmune;
+                        if(bounced)deflected++;Feedback(bounced?"异色弹开":"免疫 · IMMUNE",bounced?new Color(1,.72f,.24f):Color.gray);
+                        CombatVfx.Burst(hit.point,feedbackColor,7);
+                    }break;}
+                var prop=hit.collider.GetComponentInParent<ArenaObject>();if(prop&&prop.类型==Role.靶子){if(prop.TargetHit(hitDamage))targetsCleared++;confirmed=true;critical=false;attackTime=Time.time;Feedback("命中靶标",Color.white);}CombatVfx.Burst(hit.point,Classic?Color.white:Effects.Polar(slot),5);break;
+            }
+            if(!blade)ShotVisual(endpoint);
+        }
+        public void Hit(float damage,int color,Shot shot,Vector3 dir)
+        {
+            if(health<=0||arena.finished)return;
+            incoming++;incomingDir=dir;defenseTime=Time.time;defenseColor=Effects.Polar(color);absorbed=false;
+            bool front=Vector3.Angle(transform.forward,-new Vector3(dir.x,0,dir.z))<=balance.正面防护角度*.5f;
+            if(guard&&front&&shot!=Shot.机械鼠){
+                float cost=shot==Shot.领域?70:shot==Shot.直线?balance.直线弹消耗:balance.追踪弹消耗;
+                bool match=shot!=Shot.领域||slot==color;bool enough=stamina>=cost;
+                stamina=match?Mathf.Max(0,stamina-cost):0;if(stamina<=0){broken=Time.time+balance.破盾时长;guard=false;}
+                if(match&&(shot!=Shot.领域||enough)){blocks++;absorbed=true;
+                    Feedback(Broken?"护盾耗尽":"已格挡",defenseColor);
+                    CombatVfx.Burst(eye.transform.position+eye.transform.forward*.66f,defenseColor,12,.05f);Sound("S_ShieldResonance");return;}
+            }
+            if(shot==Shot.领域)Sound("S_FieldOverload");Feedback(shot==Shot.领域?"力场过载":"玩家受击",defenseColor);
+            health=Mathf.Max(0,health-damage);if(Healing&&damage>balance.打断伤害)healStart=-100;
+            if(shot==Shot.领域)stagger=Time.time+1.5f;
+            Sound("S_Hit");if(health==0){guard=false;Lock(false);}
+        }
+        void Update(){
+            Actions();if(!motor)return;
+            if(reloadEnd>0&&Time.time>=reloadEnd){if(arena.mode==Arena.Mode.经典靶场){int n=Mathf.Min(Capacity-magazine[pendingReload],classicSpare[pendingReload]);classicSpare[pendingReload]-=n;magazine[pendingReload]+=n;}else magazine[pendingReload]+=pack.Spend((Item)pendingReload,balance.弹匣容量-magazine[pendingReload]);reloadEnd=0;}
+            if(Healing){float elapsed=(Time.time-healStart)/Mathf.Max(.1f,balance.治疗时间);if(elapsed>=.9f&&!healPaid&&selectedKit!=null&&pack.items.Remove(selectedKit)){health=Mathf.Min(balance.生命上限,health+balance.治疗量);healPaid=true;}if(elapsed>=1)healStart=-100;}
+            if(!Frozen)Move();
+            recoil=Mathf.MoveTowards(recoil,0,Time.deltaTime*.3f);
+            float lift=equipEnd>Time.time?Mathf.Clamp01((equipEnd-Time.time)/Mathf.Max(.02f,equipEnd-equipStart)):0;
+            weaponMount.localPosition=new Vector3(.16f,-.19f-lift*.4f-(reloadEnd>0?.12f:0),.34f-recoil);
+            weaponMount.localRotation=Quaternion.Euler(lift*34,0,Mathf.Sin(sway)*1.4f);
+            if(held){var silencer=held.transform.Find("SM_USP_Suppressor");if(silencer)silencer.gameObject.SetActive(suppressed);
+                float inspect=Mathf.Sin(Mathf.Clamp01((inspecting-Time.time)/1.4f)*Mathf.PI);float cut=Mathf.Sin(Mathf.Clamp01((slash-Time.time)/.74f)*Mathf.PI);
+                weaponMount.localRotation*=Quaternion.Euler(-15*inspect,40*inspect-42*cut,24*inspect+22*cut);}
+            if(arena.IsPolarity){
+                guardPose=Mathf.MoveTowards(guardPose,guard?1:0,Time.deltaTime*(guard?18.2f:11.1f));
+                float reloadPose=ReloadFraction<0?0:Mathf.Sin(Mathf.PI*ReloadFraction);
+                float dressingPose=Healing?Mathf.Clamp01(Mathf.Min(HealFraction,1-HealFraction)*12):0;
+                weaponMount.localPosition+=Vector3.down*(guardPose*.24f+reloadPose*.06f+dressingPose*.46f);
+                weaponMount.localRotation*=Quaternion.Euler(18*guardPose+reloadPose*12,0,guardPose*21+reloadPose*24+dressingPose*28);
+                dressing.SetActive(Healing);if(Healing){float t=Time.time-healStart;dressing.transform.localPosition=new Vector3(.01f,-.12f+.02f*Mathf.Sin(t*9),.33f);dressing.transform.localRotation=Quaternion.Euler(20,10,80+15*Mathf.Sin(t*6));}
+                eye.fieldOfView=77-2*Mathf.Clamp01(1-(Time.time-defenseTime)*8)*(absorbed?1:0)-recoil*18;
+            }
+            eye.transform.localPosition=Vector3.up*(motor.height-.14f);eye.transform.localRotation=Quaternion.Euler(pitch-recoil*24,0,0);
+        }
+        public void Launch(ArenaObject target,float time,float height){
+            RestoreFlight();vertical=Mathf.Sqrt(2*18*Mathf.Max(.5f,height));if(!target)return;
+            var diff=target.transform.position-transform.position;time=Mathf.Max(time,new Vector2(diff.x,diff.z).magnitude/11.5f,Mathf.Sqrt(2*Mathf.Abs(diff.y)/18)+.48f);
+            launchFrom=transform.position;flightTarget=target.transform.position+Vector3.up*.025f;flightStart=Time.time;flightTime=time;flight=new Vector3(diff.x,0,diff.z)/time;vertical=diff.y/time+9*time;flightEnd=Time.time+time;landing=target;
+            ignored=arena.objects.Where(o=>o&&o.类型==Role.弹射浮台).SelectMany(o=>o.GetComponentsInChildren<Collider>()).ToArray();
+            foreach(var c in ignored)if(c&&c.enabled)Physics.IgnoreCollision(motor,c,true);
+        }
+        void RestoreFlight(){if(ignored!=null&&motor)foreach(var c in ignored)if(c&&c.enabled)Physics.IgnoreCollision(motor,c,false);ignored=null;landing=null;flightEnd=0;}
+        void Move(){
+            var axis=wheel?Vector2.zero:A("Move").ReadValue<Vector2>();
+            var wish=transform.TransformDirection(new Vector3(axis.x,0,axis.y).normalized);
+            bool duck=A("Crouch").IsPressed();crouch=Mathf.MoveTowards(crouch,duck?1:0,Time.deltaTime/Mathf.Max(.05f,balance.下蹲过渡));
+            float wanted=Mathf.Lerp(1.8f,1.06f,Mathf.SmoothStep(0,1,crouch));
+            if(wanted<motor.height||!Physics.Raycast(transform.position+Vector3.up*motor.height,Vector3.up,wanted-motor.height+.02f,-1,QueryTriggerInteraction.Ignore)){motor.height=wanted;motor.center=Vector3.up*wanted*.5f;}
+            bool sprint=A("Sprint").IsPressed()&&axis.sqrMagnitude>0&&!guard&&!duck&&!exhausted&&!Healing&&reloadEnd==0&&Time.time>=equipEnd;
+            if(stamina<=0)exhausted=true;if(stamina>=balance.体力上限*.2f)exhausted=false;
+            if(sprint&&Grounded)stamina=Mathf.Max(0,stamina-balance.奔跑每秒消耗*Time.deltaTime);else if(!guard)stamina=Mathf.Min(balance.体力上限,stamina+balance.每秒恢复*Time.deltaTime);
+            if(arena.mode==Arena.Mode.恐怖){if(sprint)stamina=Mathf.Max(0,stamina-(balance.体力上限/3-balance.奔跑每秒消耗)*Time.deltaTime);if(exhausted&&stamina<balance.体力上限-.1f)sprint=false;}var speeds=slot==2?balance.持刀走跑蹲:balance.持枪走跑蹲;
+            float speed=duck?speeds.z:sprint?speeds.y:speeds.x;if(arena.mode==Arena.Mode.恐怖)speed=sprint?6:exhausted?1.5f:2.5f;
+            if(guard)speed*=balance.举盾移速系数;if(reloadEnd>0)speed=Mathf.Min(speed,balance.换弹移速);if(Time.time<equipEnd)speed=Mathf.Min(speed,balance.切换移速);
+            if(Grounded&&vertical<0)vertical=-1;if(Grounded&&A("Jump").WasPressedThisFrame()&&stamina>=balance.跳跃消耗&&Time.time>=stagger){vertical=6.4f;stamina-=balance.跳跃消耗;}
+            vertical-=18*Time.deltaTime;
+            if(landing){float t=Mathf.Clamp01((Time.time-flightStart)/flightTime);var point=Vector3.Lerp(launchFrom,flightTarget,t)+Vector3.up*(9*flightTime*flightTime*t*(1-t));motor.Move(point-transform.position);if(t>=1){RestoreFlight();vertical=-1;motor.Move(Vector3.down*.08f);}return;}
+            var velocity=flightEnd>Time.time?flight:wish*speed;if(Time.time<stagger)velocity=Vector3.zero;
+            motor.Move((velocity+Vector3.up*vertical)*Time.deltaTime);
+            if(landing&&Time.time>=flightEnd)RestoreFlight();
+            if(axis.sqrMagnitude>0)sway+=Time.deltaTime*speed*2;
+            if(transform.position.y < arena.spawnPosition.y-35)transform.position=arena.spawnPosition;
+        }
+    }
+}

@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Gym_FlatGround.unity
+    guid: 4580699e1258dba4bad4f9ea9ed30106
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Boss_LamentTower.unity
+    guid: 270e908c7a88f5149948da6add437331
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Boss_LamentTower_Resonance.unity
+    guid: 79685cb845fdaeb469661cc096511970
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Boss_PillarOfLament.unity
+    guid: 6b80ac1ca09545549b65f9ce7b92ba2b
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Boss_QueenBee.unity
+    guid: abc090abf159c8f46b20aeb72c041620
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Gym_Columns.unity
+    guid: 0470e1b62f51384489ddc70947cd6c5e
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Gym_Verticality.unity
+    guid: 6da30282d02bb9b44a4966892d2f67ba
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Lvl_ClassicRange.unity
+    guid: e41b9b14c149e234791fdf41bd2732b1
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Lvl_FirstPerson.unity
+    guid: 15fdbbf98f8b45a48875c045c2e3c5a3
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Lvl_Horror.unity
+    guid: 1608d6edf7b16d24b93b3f0ee0f89779
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Lvl_PolarityWhitebox.unity
+    guid: 5023aa1e49b4b7b41a682f0216e65b52
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Lvl_Shooter.unity
+    guid: d4f8143fd03cac445bdf03fbe8ac0857
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/Trial_LamentStone.unity
+    guid: c7f29d93f72c12f44ba4f538bae64fb1
+  - enabled: 1
+    path: Assets/DarkWoods/Game/Scenes/关卡一.unity
+    guid: b6e7bcc336708f84e84b7ae326dba3ad
+  - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: dcd7e7cf74fa2da41862cdee86263265
+  - enabled: 1
+    path: Assets/Scenes/GameScene.unity
+    guid: 6f586e48034994544a0532cc6f28cfdf
+  - enabled: 1
+    path: Assets/Scenes/GameResourcesSubScene.unity
+    guid: 61e4dafa831829f41ac2fd6c36bacab8
+  - enabled: 1
+    path: Assets/Scenes/Persistents.unity
+    guid: 2bc025f7477fc5a4aa34ccad363d2f85
+  - enabled: 1
+    path: Assets/Scenes/SpawnPointsSubScene.unity
+    guid: 4b2b8f84db1610c4a8bbf1528d4eb489
+  m_configObjects:
+    com.unity.addressableassets: {fileID: 11400000, guid: 8a359052d73013046af0cccc79347d43, type: 2}
+    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  m_UseUCBPForAssetBundles: 0

@@ -1,0 +1,13 @@
+Begin Object Class=/Script/Engine.PhysicsAsset Name="PA_Rifle" ExportPath="/Script/Engine.PhysicsAsset'/Game/Weapons/Rifle/Meshes/PA_Rifle.PA_Rifle'"
+   Begin Object Class=/Script/Engine.SkeletalBodySetup Name="SkeletalBodySetup_0" ExportPath="/Script/Engine.SkeletalBodySetup'/Game/Weapons/Rifle/Meshes/PA_Rifle.PA_Rifle:SkeletalBodySetup_0'"
+   End Object
+   Begin Object Name="SkeletalBodySetup_0" ExportPath="/Script/Engine.SkeletalBodySetup'/Game/Weapons/Rifle/Meshes/PA_Rifle.PA_Rifle:SkeletalBodySetup_0'"
+      AggGeom=(SphylElems=((Center=(X=-0.252918,Y=12.264729,Z=3.353646),Rotation=(Pitch=0.000000,Yaw=179.996654,Roll=-87.197888),Radius=14.288955,Length=39.302193)))
+      BoneName="LP_LowerFront_001"
+      CollisionTraceFlag=CTF_UseSimpleAsComplex
+   End Object
+   PreviewSkeletalMesh="/Game/Weapons/Rifle/Meshes/SKM_Rifle.SKM_Rifle"
+   BoundsBodies(0)=0
+   SkeletalBodySetups(0)="/Script/Engine.SkeletalBodySetup'SkeletalBodySetup_0'"
+   SolverSettings=(bUseManifolds=False)
+End Object

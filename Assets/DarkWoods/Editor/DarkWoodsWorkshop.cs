@@ -1,0 +1,56 @@
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+namespace DarkWoods.EditorTools
+{
+    public class DarkWoodsWorkshop : EditorWindow
+    {
+        const string Root="Assets/DarkWoods/Game";
+        GameLibrary db; Vector2 scroll; int tab; MonsterData chosen; UnityEditor.Editor inspector;Object inspected; ArenaObject a,b;
+        [MenuItem("工具/极性关卡编辑器")]public static void Open()=>GetWindow<DarkWoodsWorkshop>("极性关卡编辑器");
+        [MenuItem("工具/极性玩家编辑器")]static void Player(){var w=GetWindow<DarkWoodsWorkshop>("极性关卡编辑器");w.tab=2;}
+        [MenuItem("工具/极性怪物编辑器")]static void Monster(){var w=GetWindow<DarkWoodsWorkshop>("极性关卡编辑器");w.tab=1;}
+        void OnEnable(){db=AssetDatabase.LoadAssetAtPath<GameLibrary>(Root+"/游戏资源.asset");}
+        void OnDisable(){if(inspector)DestroyImmediate(inspector);}
+        void OnGUI(){
+            if(!db){OnEnable();EditorGUILayout.HelpBox("等待移植资源导入完成。",MessageType.Info);return;}
+            if(Application.isPlaying)EditorGUILayout.HelpBox("停止播放后可永久编辑关卡和原型。",MessageType.Info);
+            using(new EditorGUI.DisabledScope(Application.isPlaying)){
+            tab=GUILayout.Toolbar(tab,new[]{"关卡与波次","怪物工坊","玩家与补给"});scroll=EditorGUILayout.BeginScrollView(scroll);var arena=FindFirstObjectByType<Arena>();
+            if(tab==0){if(GUILayout.Button("新建空白战斗关卡"))NewLevel();foreach(var map in db.关卡)if(GUILayout.Button(ArenaNames.Display(map))&&EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())EditorSceneManager.OpenScene(Root+"/Scenes/"+map+".unity");
+                foreach(var path in db.自建关卡路径)if(GUILayout.Button(Path.GetFileNameWithoutExtension(path))&&EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())EditorSceneManager.OpenScene(path);if(arena){EditorGUILayout.Space();EditorGUILayout.LabelField("摆放物体",EditorStyles.boldLabel);
+                    EditorGUILayout.BeginHorizontal();if(GUILayout.Button("弹射浮台"))Place(db.浮台);if(GUILayout.Button("弹药桌"))Place(db.补给台);if(GUILayout.Button("急救包"))Place(db.回血包);EditorGUILayout.EndHorizontal();
+                    if(GUILayout.Button("添加怪物出生点"))Point(Role.工蜂出生点,null);if(GUILayout.Button("添加波次")){Undo.RecordObject(arena,"添加波次");arena.手工波次=true;arena.波次.Add(new Wave{名称="第 "+(arena.波次.Count+1)+" 波"});EditorUtility.SetDirty(arena);}
+                    EditorGUILayout.LabelField("放置普通怪物与首领",EditorStyles.boldLabel);chosen=(MonsterData)EditorGUILayout.ObjectField("怪物原型",chosen,typeof(MonsterData),false);
+                    foreach(var mob in db.怪物)if(GUILayout.Button("放置 "+mob.名称)){chosen=mob;Point(Role.怪物布设,mob);}
+                    if(chosen&&GUILayout.Button("放置所选原型"))Point(Role.怪物布设,chosen);
+                    var selected=Selection.activeGameObject?Selection.activeGameObject.GetComponentInParent<ArenaObject>():null;
+                    if(selected){EditorGUILayout.LabelField("选中物体 · "+selected.name,EditorStyles.boldLabel);EditorOf(selected);}
+                    else EditorOf(arena);
+                }}
+            else if(tab==1){
+                chosen=(MonsterData)EditorGUILayout.ObjectField("怪物原型",chosen,typeof(MonsterData),false);
+                foreach(var m in db.怪物)if(GUILayout.Button(m.名称))chosen=m;
+                if(GUILayout.Button("新建怪物原型")){string path=EditorUtility.SaveFilePanelInProject("新建怪物","新怪物","asset","选择保存位置",Root+"/Data");if(path.Length>0){var m=chosen?Instantiate(chosen):Instantiate(db.Get("Grunt_Drone"));m.名称=Path.GetFileNameWithoutExtension(path);AssetDatabase.CreateAsset(m,path);Undo.RecordObject(db,"添加原型");db.怪物=db.怪物.Concat(new[]{m}).ToArray();EditorUtility.SetDirty(db);chosen=m;AssetDatabase.SaveAssets();}}
+                if(chosen)EditorOf(chosen);
+            }else{
+                if(arena && GUILayout.Button("创建本关独立玩家数值")){string path=EditorUtility.SaveFilePanelInProject("本关数值",arena.gameObject.scene.name+"玩家","asset","选择保存位置",Root+"/Data");if(path.Length>0){var c=Instantiate(arena.balance?arena.balance:db.玩家);AssetDatabase.CreateAsset(c,path);Undo.RecordObject(arena,"本关玩家参数");arena.balance=c;EditorUtility.SetDirty(arena);}}
+                EditorOf(arena&&arena.balance?arena.balance:db.玩家);}
+            EditorGUILayout.EndScrollView();if(GUILayout.Button("保存当前关卡与数值")){EditorSceneManager.SaveOpenScenes();AssetDatabase.SaveAssets();}}
+        }
+        void EditorOf(Object obj){if(obj!=inspected||!inspector){UnityEditor.Editor.CreateCachedEditor(obj,null,ref inspector);inspected=obj;}if(inspector)inspector.OnInspectorGUI();}
+        Vector3 Position(){var view=SceneView.lastActiveSceneView;return view?view.pivot:Vector3.zero;}
+        void Place(GameObject prefab){if(!prefab)return;var obj=(GameObject)PrefabUtility.InstantiatePrefab(prefab);obj.transform.position=Position();Undo.RegisterCreatedObjectUndo(obj,"放置 "+obj.name);Selection.activeGameObject=obj;}
+        void Point(Role role,MonsterData m){var obj=new GameObject(m?m.名称+" 出生点":"通用怪物出生点");obj.transform.position=Position();var p=obj.AddComponent<ArenaObject>();p.类型=role;p.怪物=m;Undo.RegisterCreatedObjectUndo(obj,"放置出生点");Selection.activeGameObject=obj;}
+        void NewLevel(){
+            string path=EditorUtility.SaveFilePanelInProject("新建关卡","新战斗关","unity","选择位置",Root+"/Scenes");if(string.IsNullOrEmpty(path)||File.Exists(path)||!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+            var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);var arena=new GameObject("关卡规则").AddComponent<Arena>();arena.library=db;arena.balance=db.玩家;arena.手工波次=true;
+            var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.name="地面";floor.transform.position=Vector3.down*.25f;floor.transform.localScale=new Vector3(32,.5f,32);
+            var light=new GameObject("主光").AddComponent<Light>();light.type=LightType.Directional;light.transform.rotation=Quaternion.Euler(53,-28,0);
+            var spawn=new GameObject("玩家入口").AddComponent<ArenaObject>();spawn.类型=Role.出生点;spawn.transform.position=new Vector3(0,.04f,-8);
+            EditorSceneManager.SaveScene(scene,path);db.自建关卡路径=db.自建关卡路径.Concat(new[]{path}).Distinct().ToArray();EditorUtility.SetDirty(db);AssetDatabase.SaveAssets();EditorBuildSettings.scenes=EditorBuildSettings.scenes.Concat(new[]{new EditorBuildSettingsScene(path,true)}).ToArray();Selection.activeGameObject=arena.gameObject;}
+    }
+}

@@ -1,0 +1,49 @@
+.screen, .stretch, .modal { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.screen { font-size: 15px; color: rgb(231,240,239); }
+Label { margin: 0; padding: 0; color: rgb(231,240,239); }
+.panel, .dialog, .hints, .spent { background-color: rgba(7,18,22,0.92); }
+.panel { padding: 7px 12px; }
+.heading { font-size: 18px; -unity-font-style: bold; }
+.center { -unity-text-align: middle-center; }
+.muted { font-size: 14px; color: rgb(169,190,194); }
+.small { font-size: 12px; }
+.accent { color: rgb(119,230,184); }
+.encounter { position: absolute; top: 22px; left: 24px; width: 259px; border-left-width: 3px; border-left-color: rgb(232,96,62); }
+.boss-align { position: absolute; top: 15px; left: 0; right: 0; align-items: center; }
+.boss-card { width: 460px; }
+.track { height: 4px; background-color: rgba(181,207,213,0.22); margin-top: 4px; margin-bottom: 4px; }
+.bar { height: 100%; }
+.gold { background-color: rgb(247,161,48); }
+.ivory { background-color: rgb(228,239,238); }
+.mint { background-color: rgb(139,229,177); }
+.identity, .metrics { position: absolute; right: 24px; width: 205px; }
+.identity { top: 22px; } .metrics { top: 85px; font-size: 14px; }
+.condition { position: absolute; left: 24px; bottom: 25px; width: 235px; }
+.vitals { margin-top: 4px; }
+.loadout { position: absolute; right: 24px; bottom: 25px; width: 205px; }
+.spent { margin-bottom: 3px; padding: 3px 12px; font-size: 14px; }
+.rounds { font-size: 25px; -unity-font-style: bold; }
+.hints { position: absolute; bottom: 8px; left: 26%; right: 26%; padding: 4px; }
+.feedback { position: absolute; top: 50%; margin-top: 29px; align-items: center; left: 21%; right: 21%; }
+.feedback Label, .hints Label { -unity-text-outline-width: 0; -unity-text-outline-color: rgba(6,11,15,0.85); }
+.heal { width: 140px; }
+.modal { display: none; align-items: center; justify-content: center; background-color: rgba(3,9,11,0.60); }
+.wheel { background-color: rgba(3,9,11,0.47); }
+.dial { width: 424px; height: 424px; align-items: center; justify-content: center; }
+.wheel-title { font-size: 22px; -unity-font-style: bold; margin-bottom: 3px; }
+.dialog { padding: 20px 24px; border-top-width: 2px; border-top-color: rgb(104,216,176); }
+.dialog-title { font-size: 26px; -unity-font-style: bold; margin-bottom: 12px; }
+.row { flex-direction: row; }
+.column { margin-right: 16px; }
+.column > Label { margin-bottom: 8px; color: rgb(175,209,204); }
+.cell { width: 57px; height: 47px; margin: 1px; background-color: rgb(31,49,54); border-width: 1px; border-color: rgb(56,81,85); justify-content: center; -unity-text-align: middle-center; white-space: normal; font-size: 13px; }
+.cell:hover { border-color: rgb(119,223,187); }
+.equipped { width: 123px; } .pack-dialog { max-width: 97%; }
+.drag { position: absolute; background-color: rgba(30,72,62,0.93); padding: 4px 9px; }
+#stock { margin-top: 12px; } #packNotice { min-height: 22px; }
+.tuning-dialog { width: 85%; height: 85%; background-color: rgb(28,44,53); } .lab-body { flex-grow: 1; flex-direction: row; margin-top: 10px; } .lab-sidebar { width: 180px; background-color: rgb(43,64,75); padding: 8px; } .lab-sidebar Label { margin-top: 12px; } .options { flex-grow: 1; margin-left: 12px; } .options Slider { background-color: rgb(45,67,77); padding: 3px 8px; margin-bottom: 3px; } .tuning-dialog .dialog-title { color: rgb(141,229,242); } .bullet-counter { position: absolute; left: 50px; bottom: 50px; height: 20px; flex-direction: row; align-items: center; } .bullet { width: 8px; height: 19px; margin-right: 3px; background-color: rgb(255,158,56); rotate: 15deg; }
+Button { margin: 3px 4px 2px 0; padding: 4px 11px; background-color: rgb(36,64,66); border-width: 1px; border-color: rgb(59,99,97); color: rgb(231,240,239); }
+Button:hover, .selected { background-color: rgb(47,93,78); }
+Slider { min-height: 33px; } Slider Label { min-width: 235px; color: rgb(226,239,236); }
+
+.sample-strip { position: absolute; left: 0; right: 0; bottom: 50px; align-items: center; } .sample-meter { width: 300px; height: 25px; padding: 4px; border-radius: 5px; border-width: 2px; border-color: rgb(177,115,59); background-color: rgba(14,17,20,0.5); } .sample-score { position: absolute; top: 36px; left: 0; right: 0; -unity-text-align: middle-center; font-size: 27px; -unity-font-style: bold; } .enemy { position: absolute; width: 144px; -unity-text-align: middle-center; font-size: 13px; background-color: rgba(6,17,21,0.86); }
