@@ -62,6 +62,10 @@ namespace DarkWoods
             root.Q<Button>("hitboxes").clicked+=()=>{h.showHitboxes=!h.showHitboxes;BuildOptions();};
             root.Q<Button>("resetLab").clicked+=()=>SceneManager.LoadScene(gameObject.scene.path);
             string[] pages={"极性与护盾","玩家与枪感","工蜂与弹幕","关卡与刷怪"};
+            
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+pages=pages.Concat(new[]{"极性与 Boss 调试"}).ToArray();
+#endif
             for(int i=0;i<pages.Length;i++){int page=i;root.Q("tabs").Add(new Button(()=>{tab=page;BuildOptions();}){text=pages[i]});}
         }
         void BuildOptions()
@@ -73,6 +77,10 @@ namespace DarkWoods
                 var s=new Slider(lo,hi){value=current,label=$"{name}　{current:0.##}"};s.RegisterValueChangedCallback(e=>{set(e.newValue);s.label=$"{name}　{e.newValue:0.##}";});area.Add(s);
             }
             void ActionButton(string name,Action act)=>area.Add(new Button(act){text=name});
+            
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);if(tab==4)return;
+#endif
             var b=h.balance;
             if(tab==0){
                 Number("正面防护角度",30,180,b.正面防护角度,v=>b.正面防护角度=v);

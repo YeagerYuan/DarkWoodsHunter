@@ -51,6 +51,20 @@ MonoBehaviour:
     clip: {fileID: 8300000, guid: 04eea724b707d994e87bdf58be8eabb3, type: 3}
   - name: S_Swing
     clip: {fileID: 8300000, guid: 29202efdaaa4aca4cb6995f852a2ae1f, type: 3}
+  - name: S_BlueAlt
+    clip: {fileID: 8300000, guid: 9d295b3736f55627bb538604848c8b8a, type: 3}
+  - name: S_BluePistol
+    clip: {fileID: 8300000, guid: 063912c2d8955e72b721b5d22c88f211, type: 3}
+  - name: S_KnifeDraw
+    clip: {fileID: 8300000, guid: 700b8bd81014536dbe08e86cb90667d0, type: 3}
+  - name: S_RedAlt
+    clip: {fileID: 8300000, guid: 5c0280848a085a0e869e1a81210b712c, type: 3}
+  - name: S_Stab
+    clip: {fileID: 8300000, guid: 898eac96be92586b92884219457f5606, type: 3}
+  - name: S_Suppressed
+    clip: {fileID: 8300000, guid: 89f84e0deb365f23ae76ba4d968206ae, type: 3}
+  - name: S_SwingBack
+    clip: {fileID: 8300000, guid: 97e11ce2bf115e388f478c8c644ebea9, type: 3}
   - name: S_CoreChime
     clip: {fileID: 8300000, guid: a5542aa65869ae44b8a278a3c0e788b9, type: 3}
   - name: S_FieldOverload
@@ -80,3 +94,5 @@ MonoBehaviour:
   - Lvl_Shooter
   - Trial_LamentStone
   - "\u5173\u5361\u4E00"
+  "\u81EA\u5EFA\u5173\u5361\u8DEF\u5F84":
+  - "Assets/DarkWoods/Game/Scenes/\u65B0\u624B\u6559\u7A0B\u5173.unity"

@@ -50,11 +50,12 @@ namespace DarkWoods
             if(!Fits(s,c))return false;s.cell=c;return true;
         }
         public bool Rotate(Stack s){if(s==null||s.kind!=Item.急救包)return false;s.vertical=!s.vertical;if(Fits(s,s.cell))return true;s.vertical=!s.vertical;return false;}
-        public int Add(Item kind,int count,bool preferTactical=false)
+        public int Add(Item kind,int count,bool preferTactical=false, bool onlyPreferred=false)
         {
             int left=count;
             foreach(int zone in (preferTactical?new[]{0,1}:new[]{1,0}))
             {
+                if(onlyPreferred && zone!=(preferTactical?0:1))break;
                 int min=zone==0?0:StorageStart,max=zone==0?StorageStart:GearStart;
                 if((int)kind<2)foreach(var stack in items){if(stack.kind!=kind||Zone(stack.cell)!=zone)continue;int n=Mathf.Min(left,60-stack.count);stack.count+=n;left-=n;}
                 for(int cell=min;cell<max&&left>0;cell++){var entry=new Stack{kind=kind,cell=cell,count=Mathf.Min(left,(int)kind<2?60:1)};if(!Fits(entry,cell))continue;items.Add(entry);left-=entry.count;}

@@ -22,6 +22,10 @@ namespace DarkWoods
         public float 生命上限=100, 体力上限=100, 奔跑每秒消耗=12, 跳跃消耗=20, 每秒恢复=16;
         public Vector3 持枪走跑蹲=new Vector3(3.3f,6.5f,1.9f), 持刀走跑蹲=new Vector3(3.9f,6.5f,2.3f);
         public float 下蹲过渡=.3f, 切换移速=1.5f, 换弹移速=1.8f, 举盾移速系数=.48f;
+        [Header("冲刺滑铲")]
+        [Min(.05f)] public float 滑铲时长 = .72f;
+        [Min(.1f)] public float 滑铲初速 = 9f;
+        [Min(0)] public float 滑铲体力消耗 = 15f, 滑铲冷却 = .85f;
         [Header("护盾与武器")]
         public float 正面防护角度=120, 直线弹消耗=15, 追踪弹消耗=25, 破盾时长=1.5f;
         public int 弹匣容量=12, 每色初始备弹=24;

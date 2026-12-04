@@ -23,6 +23,8 @@ namespace DarkWoods
         [NonSerialized]public int wave,teamKills;
         public bool finished{get;private set;}
         Hunter player; readonly Queue<MonsterData> pending=new Queue<MonsterData>();readonly List<Monster> tracked=new List<Monster>();
+        EncounterSpawnPoint[] encounterPoints = Array.Empty<EncounterSpawnPoint>();
+        bool WaitingForDoor => Array.Exists(encounterPoints, p => p && p.Waiting);
         float next;int spawnSlot; bool started;
         public bool IsPolarity=>mode==Mode.极性战斗||mode==Mode.首领遭遇||mode==Mode.白盒;
         public void RefreshObjects()=>objects=FindObjectsByType<ArenaObject>(FindObjectsInactive.Exclude,FindObjectsSortMode.None).Where(o=>o.gameObject.scene==gameObject.scene).ToArray();
@@ -38,7 +40,11 @@ namespace DarkWoods
             tracked.AddRange(FindObjectsByType<Monster>(FindObjectsSortMode.None));
             foreach(var point in objects.Where(o=>o.类型==Role.怪物布设&&o.波次==0))FromPoint(point);
             if(训练场补给&&!objects.Any(o=>o.类型==Role.弹药桌)&&library.补给台){var table=Instantiate(library.补给台,spawnPosition+player.transform.forward*2+player.transform.right*1.5f,player.transform.rotation);RefreshObjects();}
-            if(mode==Mode.白盒)Whitebox(0);next=Time.time+波次延迟;
+            if(mode==Mode.白盒)Whitebox(0);
+            encounterPoints = FindObjectsByType<EncounterSpawnPoint>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Where(p => p.gameObject.scene == gameObject.scene).ToArray();
+            foreach (var point in encounterPoints) point.Initialize(this);
+            next=Time.time+波次延迟;
         }
         void Whitebox(int index){
             foreach(var e in tracked)if(e)Destroy(e.gameObject);tracked.Clear();pending.Clear();wave=0;
@@ -65,15 +71,27 @@ namespace DarkWoods
             else if(mode==Mode.极性战斗||mode==Mode.白盒||mode==Mode.射击){int n=刷怪模式==2?1:Mathf.Max(1,同屏上限);for(int i=0;i<n;i++)pending.Enqueue(Standard());}
             next=Time.time+波次延迟;
         }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal void DevDiscardPending()=>pending.Clear();
+#endif
         void Update(){
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+if(DevDebugController.FrozenAI)return;
+#endif
+
             if(!player||finished||player.health<=0)return;
             tracked.RemoveAll(e=>!e||e.health<=0);
             foreach(var platform in objects.Where(o=>o&&o.类型==Role.弹射浮台)){
                 var tower=tracked.Find(e=>e.Pulsing&&e.data.种类==Family.叹息之塔&&Mathf.Abs(e.LockedHeight-platform.transform.position.y)<=e.data.共鸣半宽);platform.Alarm(tower,tower?tower.warningColor:0);}
-            if(mode==Mode.首领遭遇 && !手工波次){if(tracked.Count>0)started=true;else if(started)finished=true;return;}
+            if(mode==Mode.首领遭遇 && !手工波次){if(tracked.Count>0)started=true;else if(started && !WaitingForDoor)finished=true;return;}
             if(mode!=Mode.极性战斗)return;
             if(pending.Count>0&&tracked.Count<同屏上限){Spawn(pending.Dequeue(),Point());return;}
-            if(手工波次&&started&&pending.Count==0&&tracked.Count==0&&wave>=波次.Count&&!objects.Any(o=>o.类型==Role.怪物布设&&o.波次>wave)){finished=true;return;}
+            if (手工波次 && pending.Count == 0 && tracked.Count == 0 && wave >= 波次.Count &&
+                !objects.Any(o => o && o.类型 == Role.怪物布设 && o.波次 > wave))
+            {
+                if (WaitingForDoor) return;
+                if (started || Array.Exists(encounterPoints, p => p && p.HasSpawned)) { finished = true; return; }
+            }
             if(手工波次&&波次.Count==0&&!objects.Any(o=>o.类型==Role.怪物布设))return;
             if(Time.time<next)return;
             if(!手工波次 && 刷怪模式==1&&tracked.Count<同屏上限){Spawn(Standard(),Point());next=Time.time+.75f;}

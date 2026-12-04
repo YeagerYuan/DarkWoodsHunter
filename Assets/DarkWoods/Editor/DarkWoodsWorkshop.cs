@@ -23,12 +23,31 @@ namespace DarkWoods.EditorTools
             if(tab==0){if(GUILayout.Button("新建空白战斗关卡"))NewLevel();foreach(var map in db.关卡)if(GUILayout.Button(ArenaNames.Display(map))&&EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())EditorSceneManager.OpenScene(Root+"/Scenes/"+map+".unity");
                 foreach(var path in db.自建关卡路径)if(GUILayout.Button(Path.GetFileNameWithoutExtension(path))&&EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())EditorSceneManager.OpenScene(path);if(arena){EditorGUILayout.Space();EditorGUILayout.LabelField("摆放物体",EditorStyles.boldLabel);
                     EditorGUILayout.BeginHorizontal();if(GUILayout.Button("弹射浮台"))Place(db.浮台);if(GUILayout.Button("弹药桌"))Place(db.补给台);if(GUILayout.Button("急救包"))Place(db.回血包);EditorGUILayout.EndHorizontal();
-                    if(GUILayout.Button("添加怪物出生点"))Point(Role.工蜂出生点,null);if(GUILayout.Button("添加波次")){Undo.RecordObject(arena,"添加波次");arena.手工波次=true;arena.波次.Add(new Wave{名称="第 "+(arena.波次.Count+1)+" 波"});EditorUtility.SetDirty(arena);}
+                    EditorGUILayout.BeginHorizontal();
+                    foreach (string mechanism in new[]{"红色门","蓝色门","红色按钮","蓝色按钮"})
+                        if (GUILayout.Button(mechanism)) Place(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Prefabs/颜色机关/"+mechanism+".prefab"));
+                    EditorGUILayout.EndHorizontal();
+                    EditorGUILayout.BeginHorizontal();
+                    foreach (string barrier in new[]{"黑色障碍物","红色障碍物","蓝色障碍物"})
+                        if (GUILayout.Button(barrier)) Place(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Prefabs/可破坏障碍物/"+barrier+".prefab"));
+                    EditorGUILayout.EndHorizontal();
+                    if(GUILayout.Button("添加波次刷怪位置"))Point(Role.工蜂出生点,null);if(GUILayout.Button("添加波次")){Undo.RecordObject(arena,"添加波次");arena.手工波次=true;arena.波次.Add(new Wave{名称="第 "+(arena.波次.Count+1)+" 波"});EditorUtility.SetDirty(arena);}
                     EditorGUILayout.LabelField("放置普通怪物与首领",EditorStyles.boldLabel);chosen=(MonsterData)EditorGUILayout.ObjectField("怪物原型",chosen,typeof(MonsterData),false);
+                    if (GUILayout.Button("添加可配置怪物出生点"))
+                    {
+                        var obj = new GameObject("怪物出生点");
+                        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(obj, arena.gameObject.scene);
+                        obj.transform.position = Position();
+                        var point = obj.AddComponent<EncounterSpawnPoint>();
+                        point.怪物清单[0].怪物类型 = chosen ? chosen : db.Get("DA_Drone_Standard");
+                        Undo.RegisterCreatedObjectUndo(obj, "添加怪物出生点");
+                        Selection.activeGameObject = obj;
+                    }
                     foreach(var mob in db.怪物)if(GUILayout.Button("放置 "+mob.名称)){chosen=mob;Point(Role.怪物布设,mob);}
                     if(chosen&&GUILayout.Button("放置所选原型"))Point(Role.怪物布设,chosen);
                     var selected=Selection.activeGameObject?Selection.activeGameObject.GetComponentInParent<ArenaObject>():null;
                     if(selected){EditorGUILayout.LabelField("选中物体 · "+selected.name,EditorStyles.boldLabel);EditorOf(selected);}
+                    else if (Selection.activeGameObject && Selection.activeGameObject.TryGetComponent<EncounterSpawnPoint>(out var selectedPoint)) EditorOf(selectedPoint);
                     else EditorOf(arena);
                 }}
             else if(tab==1){

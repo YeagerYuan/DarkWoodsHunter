@@ -78,7 +78,11 @@ namespace DarkWoods
             if(root==null||!h.arena||h.pack==null)return;
             bool ended=h.health<=0||h.arena.finished&&h.arena.显示结算;
             Show(bag,h.bag&&!ended);Show(settings,h.tuning&&!ended);Show(wheel,h.wheel&&!ended);
-            Show(report,ended);Show(battle,!h.bag&&!h.tuning&&!h.wheel);
+            bool visible=true;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+visible=!(h.dev && (h.dev.HideHud||h.dev.Popup));
+#endif
+Show(report,ended && visible);Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel);
             if(ended){Write("result",h.health<=0?"训练失败":"战斗完成");Write("reportNumbers",$"红弹消耗 {h.spent[0]}　 蓝弹消耗 {h.spent[1]}　 护盾吸收 {h.blocks} 次");}
             if(h.bag&&!wasBag){packNotice="";RefreshPack();}
             if(h.tuning&&!wasTuning)BuildOptions();

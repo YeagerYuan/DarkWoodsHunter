@@ -45,7 +45,7 @@ EditorBuildSettings:
     path: Assets/DarkWoods/Game/Scenes/Trial_LamentStone.unity
     guid: c7f29d93f72c12f44ba4f538bae64fb1
   - enabled: 1
-    path: Assets/DarkWoods/Game/Scenes/关卡一.unity
+    path: "Assets/DarkWoods/Game/Scenes/\u5173\u5361\u4E00.unity"
     guid: b6e7bcc336708f84e84b7ae326dba3ad
   - enabled: 1
     path: Assets/Scenes/MainMenu.unity
@@ -62,6 +62,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/SpawnPointsSubScene.unity
     guid: 4b2b8f84db1610c4a8bbf1528d4eb489
+  - enabled: 1
+    path: "Assets/DarkWoods/Game/Scenes/\u65B0\u624B\u6559\u7A0B\u5173.unity"
+    guid: f5ebbe6dca563fb4ea9e1cdf7d8a7448
   m_configObjects:
     com.unity.addressableassets: {fileID: 11400000, guid: 8a359052d73013046af0cccc79347d43, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
