@@ -1,7 +1,7 @@
 using UnityEngine;
 namespace DarkWoods
 {
-    public enum Role { 出生点, 工蜂出生点, 木桩出生点, 怪物布设, 弹射浮台, 弹药桌, 急救包, 靶子, 跳板, 武器拾取 }
+    public enum Role { 出生点, 工蜂出生点, 木桩出生点, 怪物布设, 弹射浮台, 弹药桌, 急救包, 靶子, 跳板, 武器拾取, 散落物资, 搜索容器 }
     public class ArenaObject : MonoBehaviour
     {
         public Role 类型;
@@ -12,14 +12,58 @@ namespace DarkWoods
         public bool 无限供应=true;
         internal int stock; float restock, nextLaunch; bool entered;
         Transform[] arrows=new Transform[2];
-        public string Prompt=>类型==Role.弹射浮台?(stock<0?"":"E　拾取"+((Item)stock).ToString()):类型==Role.急救包?"E　拾取急救包":类型==Role.弹药桌?"E　补充两色备弹":类型==Role.武器拾取?"E　拾取武器":"";
+        public Item 散落类型=Item.红弹;
+        [Min(1)] public int 散落数量=12;
+        public Vector3 Focus => transform.position + Vector3.up * (类型==Role.弹药桌?.85f:类型==Role.弹射浮台?.45f:.2f);
+        public bool Interactable => 类型==Role.弹药桌 || 类型==Role.搜索容器 || 类型==Role.散落物资 || 类型==Role.急救包 || 类型==Role.武器拾取 || (类型==Role.弹射浮台 && stock>=0);
+        public Item LooseKind => 类型==Role.急救包 ? Item.急救包 : 类型==Role.弹射浮台 ? (Item)Mathf.Max(0,stock) : 散落类型;
+        public int LooseCount => 类型==Role.急救包?1:类型==Role.弹射浮台?(stock==2?1:12):Mathf.Max(1,散落数量);
+        public bool IsBox => 类型==Role.弹药桌 || 类型==Role.搜索容器;
+        public string 容器名称;
+        public string ActionText => IsBox ? "搜索"+(类型==Role.弹药桌 ? "补给台" : string.IsNullOrEmpty(容器名称) ? "物资箱" : 容器名称)
+            : 类型==Role.武器拾取 ? "拾取武器" : "拾取 "+LooseKind.Label()+" ×"+LooseCount;
+        Renderer[] pickupRenderers;
+        bool needsRendererAim;
+        void Awake()
+        {
+            if (类型==Role.弹射浮台)
+            {
+                var box=transform.Find("SupplyCase");
+                if(box) pickupRenderers=box.GetComponentsInChildren<Renderer>(true);
+                needsRendererAim=true;
+            }
+            else if (Interactable && GetComponentInChildren<Collider>()==null)
+            {
+                pickupRenderers=GetComponentsInChildren<Renderer>(true);
+                needsRendererAim=true;
+            }
+        }
+        public bool AimAtVisual(Ray ray, ref float closest)
+        {
+            if(!needsRendererAim || pickupRenderers==null) return false;
+            bool found=false;
+            foreach(var part in pickupRenderers)
+                if(part && part.enabled && part.gameObject.activeInHierarchy && part.bounds.IntersectRay(ray,out float distance) && distance<closest)
+                { closest=distance; found=true; }
+            return found;
+        }
         void Start(){if(类型==Role.跳板){CombatVfx.Ambient(transform,false);gameObject.AddComponent<SampleJumpBands>();}stock=Random.Range(0,3);arrows[0]=transform.Find("Pad0");arrows[1]=transform.Find("Pad1");PaintStock();}
         void PaintStock(){if(类型!=Role.弹射浮台)return;foreach(string name in new[]{"SupplyCase","MarkA","MarkB"}){var t=transform.Find(name);if(!t)continue;t.gameObject.SetActive(stock>=0&&(name=="SupplyCase"||stock==2));if(name=="SupplyCase"&&stock<2&&stock>=0)Effects.Tint(t.GetComponent<Renderer>(),Effects.Polar(stock));}}
         public void Use(Hunter p)
         {
-            if(类型==Role.弹药桌){int r=p.pack.Add(Item.红弹,Mathf.Min(60,无限供应?60:红弹定量)),b=p.pack.Add(Item.蓝弹,Mathf.Min(60,无限供应?60:蓝弹定量));if(!无限供应){红弹定量-=r;蓝弹定量-=b;}p.Notice("补给  红弹 +"+r+"  蓝弹 +"+b);}
-            else if(类型==Role.急救包 && p.pack.Add(Item.急救包,1)>0){p.Notice("已拾取急救包");gameObject.SetActive(false);}
-            else if(类型==Role.弹射浮台&&stock>=0){int n=p.pack.Add((Item)stock,stock==2?1:12);if(n>0){p.Notice("已拾取 "+(Item)stock+" ×"+n);stock=-1;restock=Time.time+补给刷新秒;PaintStock();}}
+            if(IsBox)
+            {
+                var box=GetComponent<LootContainer>();
+                if(!box)box=gameObject.AddComponent<LootContainer>();
+                p.Search(box);
+            }
+            else if(类型==Role.散落物资 || 类型==Role.急救包 || (类型==Role.弹射浮台 && stock>=0))
+            {
+                if(!p.pack.StoreGroup(LooseKind,LooseCount)){p.Notice("背包装不下整组物资");return;}
+                p.Notice("已拾取 "+LooseKind.Label()+" ×"+LooseCount);
+                if(类型==Role.弹射浮台){stock=-1;restock=Time.time+补给刷新秒;PaintStock();}
+                else gameObject.SetActive(false);
+            }
             else if(类型==Role.武器拾取){var rack=GetComponent<SampleProp>();if(rack)p.PickupSample(rack.武器类型);}
         }
         float targetHP=100; public bool TargetHit(float damage){if(类型!=Role.靶子||targetHP<=0)return false;targetHP-=damage;if(targetHP<=0){foreach(var r in GetComponentsInChildren<Renderer>())r.enabled=false;foreach(var c in GetComponentsInChildren<Collider>())c.enabled=false;Invoke(nameof(ResetTarget),1.5f);return true;}return false;}

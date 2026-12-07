@@ -22,6 +22,13 @@ namespace DarkWoods
         public float 生命上限=100, 体力上限=100, 奔跑每秒消耗=12, 跳跃消耗=20, 每秒恢复=16;
         public Vector3 持枪走跑蹲=new Vector3(3.3f,6.5f,1.9f), 持刀走跑蹲=new Vector3(3.9f,6.5f,2.3f);
         public float 下蹲过渡=.3f, 切换移速=1.5f, 换弹移速=1.8f, 举盾移速系数=.48f;
+        [Range(.05f,.85f)] public float 最大台阶高度 = .48f;
+        [Range(5,80)] public float 最大步行坡度 = 52;
+        [Min(.1f)] public float 冲刺距离 = 4.5f;
+        [Min(.02f)] public float 冲刺时长 = .22f;
+        [Header("质量球发射器")]
+        public AttractionSettings 零之顺转 = new AttractionSettings { rpm = 100 };
+        public OrbSettings 壹之反转 = new OrbSettings { rpm = 100 };
         [Header("冲刺滑铲")]
         [Min(.05f)] public float 滑铲时长 = .72f;
         [Min(.1f)] public float 滑铲初速 = 9f;

@@ -15,17 +15,44 @@ namespace DarkWoods
         public void PickupSample(int type){sampleWeapon=Mathf.Clamp(type,0,2);sampleAmmo[sampleWeapon]=sampleWeapon==0?30:sampleWeapon==1?12:4;SetView();Notice(new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]);WeaponSound("S_Draw");}
          public int hits,fired; public float damageDealt;public string message=""; public float messageEnd;
         public bool Grounded=>motor && motor.enabled && (motor.isGrounded || (vertical<=0 && Physics.Raycast(transform.position+Vector3.up*.08f,Vector3.down,.20f,-1,QueryTriggerInteraction.Ignore)));
-        public bool Frozen=>bag||tuning||health<=0||arena.finished;
-        public WeaponSettings Weapon=>slot==0?balance.红枪:slot==1?balance.蓝枪:balance.刀;
+        public bool Frozen=>bag||tuning||health<=0;
+        public bool Armed => !arena.IsPolarity || pack.Equipped(slot)!=null;
+        void CheckEquippedWeapon()
+        {
+            if (!arena.IsPolarity) return;
+            if (Armed)
+            {
+                if (!held || heldOrb!=UsesOrb(slot)) SetView();
+                return;
+            }
+            guard=false; reloadEnd=0;
+            if (held) { Destroy(held); held=null; }
+            for (int i=2;i>=0;i--)
+            {
+                if (pack.At(pack.GearStart+i)==null) continue;
+                Select(i); break;
+            }
+        }
+        public WeaponSettings Weapon=>UsesOrb(slot) ? (slot == 1 ? (WeaponSettings)balance.零之顺转 : balance.壹之反转) : slot==0?balance.红枪:slot==1?balance.蓝枪:balance.刀;
         public bool Classic=>arena.mode==Arena.Mode.经典靶场||arena.mode==Arena.Mode.射击;
         InputActionAsset controls; InputAction A(string name)=>controls["Player/"+name];
+        public string PickupBinding
+        {
+            get
+            {
+                var use=A("Use");
+                int index=use.activeControl==null ? -1 : use.GetBindingIndexForControl(use.activeControl);
+                if(index<0 && Keyboard.current!=null) index=use.GetBindingIndexForControl(Keyboard.current.eKey);
+                return use.GetBindingDisplayString(index>=0 ? index : 0);
+            }
+        }
         public bool Tired=>exhausted;
         public bool Broken=>Time.time<broken;
         public bool Equipping=>Time.time<equipEnd;
         public float HealFraction=>Healing?Mathf.Clamp01((Time.time-healStart)/Mathf.Max(.1f,balance.治疗时间)):0;
         public float ReloadFraction=>reloadEnd>0?Mathf.Clamp01(1-(reloadEnd-Time.time)/Mathf.Max(.01f,reloadLength)):-1;
-        public string WeaponName=>arena.mode==Arena.Mode.射击?new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]:arena.mode==Arena.Mode.经典靶场?new[]{"AK","USP","M9"}[slot]:new[]{"赤焰手枪","蓝弧手枪","战斗刀"}[slot];
-        public string AmmoReadout=>arena.mode==Arena.Mode.射击?sampleAmmo[sampleWeapon]+" / "+new[]{30,12,4}[sampleWeapon]:slot==2?"左键近身挥刀":$"{magazine[slot]:00} / {(Classic?classicSpare[slot]:pack.Count((Item)slot)):00}";
+        public string WeaponName=>!Armed?"空手":arena.mode==Arena.Mode.射击?new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]:arena.mode==Arena.Mode.经典靶场?new[]{"AK","USP","M9"}[slot]:(slot == 2 ? "战斗刀" : SlotName(slot));
+        public string AmmoReadout=>!Armed?"—":arena.mode==Arena.Mode.射击?sampleAmmo[sampleWeapon]+" / "+new[]{30,12,4}[sampleWeapon]:slot==2?"左键近身挥刀":$"{magazine[slot]:00} / {(Classic?classicSpare[slot]:pack.Count((Item)slot)):00}";
         int reportWave;int[] baseline=new int[2],previous=new int[2];
         public string AmmoReport=>($"已用弹药　红 {spent[0]-baseline[0]}　蓝 {spent[1]-baseline[1]}")+(reportWave>1?$"\n上一轮　红 {previous[0]}　蓝 {previous[1]}":"");
         public void WaveChanged(int next){for(int i=0;i<2;i++){previous[i]=spent[i]-baseline[i];baseline[i]=spent[i];}reportWave=next;}
@@ -43,16 +70,48 @@ namespace DarkWoods
         GameObject dressing;float guardPose;
         CharacterController motor; AudioSource audioOut; Transform weaponMount; GameObject held;
         public bool Sliding { get; private set; }
-        bool wasSprinting;
+        bool wasSprinting, sprintToggled, carryingSlide;
+        Vector3 carriedVelocity;
+        public LootContainer Searching { get; private set; }
+        public void Search(LootContainer box)
+        {
+            Searching = box;
+            box.BeginSearch();
+            bag = true; tuning = wheel = guard = false;
+            Lock(false);
+        }
+        void Respawn()
+        {
+            RestoreFlight();
+            motor.enabled = false;
+            transform.SetPositionAndRotation(arena.spawnPosition, arena.EntryRotation);
+            motor.height = 1.8f; motor.center = Vector3.up * .9f;
+            motor.enabled = true;
+            health = balance.生命上限; stamina = balance.体力上限;
+            guard = exhausted = bag = tuning = wheel = false;
+            pitch = crouch = slideLean = recoil = vertical = stagger = broken = reloadEnd = slideReady = 0;
+            healStart = -100; selectedKit = null; Searching = null;
+            Lock(true); Notice("已在关卡入口复活");
+        }
+        internal void FieldSound(string name,float volume=1f)
+        {
+            var clip=Resources.Load<AudioClip>("FieldAudio/" + name);
+            if (!clip) return;
+            if (!fieldAudio) { fieldAudio=gameObject.AddComponent<AudioSource>(); fieldAudio.playOnAwake=false; }
+            fieldAudio.PlayOneShot(clip,volume);
+        }
         float slideBegan, slideReady, slideLean;
+        AudioSource fieldAudio;
         Vector3 slideDirection;
         Vector3 launchFrom,flightTarget; float flightStart,flightTime; float pitch,vertical,nextShot,equipEnd,equipStart,reloadEnd,healStart=-100,broken,stagger,crouch,flightEnd,sway,recoil; Vector3 flight;
         ArenaObject landing; Collider[] ignored; bool healPaid,exhausted; public Stack selectedKit; int pendingReload;
         public bool Healing=>healStart>-99;
         void Awake()
         {
-            Current=this;controls=Instantiate(Resources.Load<InputActionAsset>("DarkWoodsControls"));controls.Enable();motor=GetComponent<CharacterController>();motor.minMoveDistance=0;motor.height=1.8f;motor.radius=.34f;motor.center=Vector3.up*.9f;motor.stepOffset=.32f;
+            Current=this;controls=Instantiate(Resources.Load<InputActionAsset>("DarkWoodsControls"));controls.Enable();motor=GetComponent<CharacterController>();motor.minMoveDistance=0;motor.height=1.8f;motor.radius=.34f;motor.center=Vector3.up*.9f;
             if(!arena)arena=FindFirstObjectByType<Arena>();balance=Instantiate(arena.balance?arena.balance:arena.library.玩家);
+            motor.stepOffset = Mathf.Clamp(balance.最大台阶高度, .05f, .85f);
+            motor.slopeLimit = Mathf.Clamp(balance.最大步行坡度, 5, 80);
             if(arena.mode==Arena.Mode.射击 && arena.射击示例本地玩家数>1){controls.devices=new UnityEngine.InputSystem.InputDevice[]{Keyboard.current,Mouse.current};}health=balance.生命上限;stamina=balance.体力上限;pack=new FieldPack(balance);magazine[0]=magazine[1]=balance.弹匣容量;
             if(arena.mode==Arena.Mode.经典靶场){magazine[0]=30;magazine[1]=12;}sensitivity=PlayerPrefs.GetFloat("DarkWoods.Mouse",1);
             audioOut=gameObject.AddComponent<AudioSource>();weaponAudio=gameObject.AddComponent<AudioSource>();weaponAudio.playOnAwake=false;weaponMount=new GameObject("第一人称装备").transform;weaponMount.SetParent(eye.transform,false);
@@ -85,16 +144,19 @@ dev=gameObject.AddComponent<DevDebugController>();
             held.transform.SetParent(outgoing,false);held=null;
             outgoingTime=Mathf.Min(.14f,(equipEnd-equipStart)*.22f);
         }
+        bool heldOrb;
         void SetView(){
+            heldOrb=UsesOrb(slot);
             if(held)Destroy(held);
+            if(!Armed)return;
             if(arena.mode==Arena.Mode.基础||arena.mode==Arena.Mode.恐怖)return;
             int index=Classic?(slot==0?3:slot==1?4:2):slot;var views=arena.library.手持模型;
-            if(arena.mode==Arena.Mode.射击){views=arena.library.示例武器;index=sampleWeapon;}if(views!=null&&index<views.Length&&views[index]){held=Instantiate(views[index],weaponMount);foreach(var c in held.GetComponentsInChildren<Collider>())c.enabled=false;}
+            if(arena.mode==Arena.Mode.射击){views=arena.library.示例武器;index=sampleWeapon;}if(views!=null&&index<views.Length&&views[index]){held=Instantiate(views[index],weaponMount);foreach(var c in held.GetComponentsInChildren<Collider>())c.enabled=false; DressOrbWeapon();}
         }
         public void Select(int i){
             if(arena.mode==Arena.Mode.射击)return;
             var entry=pack.At(pack.GearStart+i);if(entry==null)return;
-            int next=(int)entry.kind-3;if(next==slot||Healing)return;slot=next;
+            int next=entry.kind.Slot();if(next==slot||Healing)return;slot=next;
             if(slot<2)stamina=balance.体力上限;reloadEnd=0;guard=false;equipStart=Time.time;equipEnd=equipStart+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 ((dev && dev.FastDraw)?0:Weapon.draw);
@@ -107,7 +169,7 @@ if(outgoing){Destroy(outgoing.gameObject);outgoing=null;}
         }
         int Capacity=>arena.mode==Arena.Mode.经典靶场?(slot==0?30:12):balance.弹匣容量;
         public void CycleSample(){if(arena.mode==Arena.Mode.射击)PickupSample((sampleWeapon+1)%3);}
-        public void Reload(){if(arena.mode==Arena.Mode.射击){sampleAmmo[sampleWeapon]=sampleWeapon==0?30:sampleWeapon==1?12:4;WeaponSound("S_Reload");return;}if(slot>1||reloadEnd>0||Time.time<equipEnd||Healing||magazine[slot]>=Capacity||(arena.mode==Arena.Mode.经典靶场?classicSpare[slot]:
+        public void Reload(){if(arena.mode==Arena.Mode.射击){sampleAmmo[sampleWeapon]=sampleWeapon==0?30:sampleWeapon==1?12:4;WeaponSound("S_Reload");return;}if(!Armed||slot>1||reloadEnd>0||Time.time<equipEnd||Healing||magazine[slot]>=Capacity||(arena.mode==Arena.Mode.经典靶场?classicSpare[slot]:
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 dev && dev.Ammo ? 60 :
 #endif
@@ -121,37 +183,41 @@ if(dev && dev.InputTick()){guard=false;return;}
 #endif
 
             if(A("Restart").WasPressedThisFrame()){SceneManager.LoadScene(gameObject.scene.name);return;}
-            if(health<=0||arena.finished){Lock(false);return;}
+            if(health<=0)return;
             if(arena.IsPolarity&&A("Pack").WasPressedThisFrame()){bag=!bag;tuning=wheel=false;Lock(!bag);}
             if(A("Debug").WasPressedThisFrame()){tuning=!tuning;bag=wheel=false;Lock(!tuning);}
             if(A("Cancel").WasPressedThisFrame()){if(wheel){wheel=false;selectedKit=null;}bag=tuning=false;Lock(true);}
-            if(bag||tuning){guard=false;return;}if(arena.IsPolarity&&!pack.items.Exists(s=>s.cell>=pack.GearStart && (int)s.kind==slot+3))Select(2);
+            if (!bag) Searching = null;
+            if (bag && Searching && A("Use").WasPressedThisFrame()) { bag=false; Searching=null; Lock(true); return; }
+            if(bag||tuning){guard=false;return;}CheckEquippedWeapon();
             if(arena.IsPolarity&&A("Wheel").WasPressedThisFrame()){wheel=true;Lock(false);selectedKit=null;GetComponent<HunterHUD>().BeginWheel();}
             if(wheel){GetComponent<HunterHUD>().TrackWheel(Look());if(A("Guard").WasPressedThisFrame()){wheel=false;Lock(true);return;}if(A("Wheel").WasReleasedThisFrame()){wheel=false;Lock(true);Heal(selectedKit);}guard=false;return;}
             if(A("Red").WasPressedThisFrame())Select(0);if(A("Blue").WasPressedThisFrame())Select(1);if(A("Knife").WasPressedThisFrame())Select(2);
+            var door = A("Inspect").WasPressedThisFrame() ? PassageDoor.Nearby(this) : null;
+            if (door) door.TryOpen(this);
             if(arena.mode==Arena.Mode.经典靶场){
                 if(mouse!=null&&mouse.scroll.ReadValue().y!=0)Select((slot+(mouse.scroll.ReadValue().y>0?2:1))%3);
-                if(A("Inspect").WasPressedThisFrame())inspecting=Time.time+1.4f;
+                if(!door && A("Inspect").WasPressedThisFrame())inspecting=Time.time+1.4f;
                 if(A("Guard").WasPressedThisFrame()&&Time.time>=equipEnd){if(slot==1){suppressed=!suppressed;equipEnd=Time.time+1.1f;equipStart=Time.time;WeaponSound("S_Draw");}else if(slot==2)Fire(true);}
             }
             if(A("NextWave").WasPressedThisFrame()&&arena.IsPolarity)arena.NextWave();if(A("Reload").WasPressedThisFrame())Reload();if(
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 !(dev && dev.Flying) &&
 #endif
-A("Use").WasPressedThisFrame())arena.Interact(this);
+A("Use").WasPressedThisFrame()){arena.Interact(this);if(bag)return;}
             if(A("Mode1").WasPressedThisFrame())arena.SetMode(0);if(A("Mode2").WasPressedThisFrame())arena.SetMode(1);if(A("Mode3").WasPressedThisFrame())arena.SetMode(2);
             if(Healing&&A("Guard").WasPressedThisFrame())healStart=-100;
-            guard=arena.IsPolarity&&A("Guard").IsPressed()&&Time.time>=broken&&Time.time>=equipEnd&&!Healing&&reloadEnd==0;
+            guard=Armed&&arena.IsPolarity&&A("Guard").IsPressed()&&Time.time>=broken&&Time.time>=equipEnd&&!Healing&&reloadEnd==0;
             if(A("Fire").WasPressedThisFrame() || (Classic&&slot==0&&A("Fire").IsPressed()))Fire();
             var delta=Look()*(.09f*sensitivity);transform.Rotate(0,delta.x,0);pitch=Mathf.Clamp(pitch-delta.y,-85,85);
         }
         public void Fire(bool heavy=false)
         {
-            if(guard||Healing||reloadEnd>0||Time.time<equipEnd||Time.time<nextShot||arena.mode==Arena.Mode.恐怖||arena.mode==Arena.Mode.基础)return;
+            if(!Armed||guard||Healing||reloadEnd>0||Time.time<equipEnd||Time.time<nextShot||arena.mode==Arena.Mode.恐怖||arena.mode==Arena.Mode.基础)return;
             if(arena.mode==Arena.Mode.射击){
                 if(sampleAmmo[sampleWeapon]<=0){Sound("S_Empty");return;}sampleAmmo[sampleWeapon]--;nextShot=Time.time+(sampleWeapon==0?.12f:.3f);
                 ShotVisual(eye.transform.position+eye.transform.forward*60);if(sampleWeapon==2){SampleGrenade.Throw(eye.transform.position+eye.transform.forward*.55f,eye.transform.forward);WeaponSound("S_Rifle");return;}
-                if(Physics.Raycast(eye.transform.position,eye.transform.forward,out var hit,180,-1,QueryTriggerInteraction.Ignore)){if(HitBarrier(hit,null))return;if(arena.localMatch&&arena.localMatch.DamageGuest(hit.collider,0,30))return;var npc=hit.collider.GetComponentInParent<Monster>();if(npc)npc.Hit(hit.collider,0,sampleWeapon==0?30:38,2);var target=hit.collider.GetComponentInParent<ArenaObject>();if(target)target.TargetHit(35);}
+                if(Physics.Raycast(eye.transform.position,eye.transform.forward,out var hit,180,-1,QueryTriggerInteraction.Ignore)){if(HitBarrier(hit,null,false)){recoil=.055f;WeaponSound(sampleWeapon==0?"S_Rifle":"S_Pistol");return;}if(arena.localMatch&&arena.localMatch.DamageGuest(hit.collider,0,30))return;var npc=hit.collider.GetComponentInParent<Monster>();if(npc)npc.Hit(hit.collider,0,sampleWeapon==0?30:38,2);var target=hit.collider.GetComponentInParent<ArenaObject>();if(target)target.TargetHit(35);}
                 recoil=.055f;WeaponSound(sampleWeapon==0?"S_Rifle":"S_Pistol");return;
             }
             inspecting=0;bool blade=slot==2;if(!blade && magazine[slot]<=0){Sound("S_Empty");return;}
@@ -161,49 +227,56 @@ A("Use").WasPressedThisFrame())arena.Interact(this);
             else if(slot==0){WeaponSound(redAlternate?"S_RedAlt":"S_Pistol");redAlternate=!redAlternate;}
             else{WeaponSound(blueAlternate?"S_BlueAlt":"S_BluePistol");blueAlternate=!blueAlternate;}
             recoil=.055f;
+            if (UsesOrb(slot)) { MassOrb.Fire(this); return; }
             var rayHits=Physics.RaycastAll(eye.transform.position,eye.transform.forward,blade?2.25f:160,-1,QueryTriggerInteraction.Collide);
             var endpoint=eye.transform.position+eye.transform.forward*90;
             foreach(var hit in rayHits.OrderBy(h=>h.distance)){
                 if(hit.transform.IsChildOf(transform))continue;
                 endpoint=hit.point;
-                GateColor? gun = !blade && arena.IsPolarity ? (GateColor?)slot : null;
-                if (HitBarrier(hit,gun)) break;
-                var button = hit.collider.GetComponentInParent<ColorSwitch>();
-                if (button)
-                {
-                    if (!blade && arena.IsPolarity)
-                    {
-                        bool opened = button.Shoot(slot);
-                        var tint = Effects.Polar((int)button.颜色);
-                        Feedback(opened ? "门禁已触发" : slot != (int)button.颜色 ? "按钮颜色不匹配" : "未连接同色门", tint);
-                        CombatVfx.Burst(hit.point, tint, 5);
-                    }
-                    break;
-                }
-                var bolt=hit.collider.GetComponentInParent<EnemyBolt>();if(bolt){if(!blade&&bolt.Intercept(slot)){Feedback("投射物已击落",Effects.Polar(slot));}break;}
-                var enemy=hit.collider.GetComponentInParent<Monster>();if(enemy){float oldHP=enemy.health;bool wasImmune=enemy.Changing;bool core=enemy.Hit(hit.collider,slot,hitDamage*Mathf.Lerp(1,round.minDamage,Mathf.InverseLerp(round.dropStart,round.dropEnd,hit.distance)),round.headshot);float dealt=oldHP-enemy.health;
-                    attackTime=Time.time;contactPoint=hit.point;critical=core&&dealt>0;confirmed=dealt>0;
-                    if(confirmed){
-                        if(!blade)hits++;damageDealt+=dealt;recent.Enqueue((Time.time,dealt));
-                        if(enemy.firstDamage<0)enemy.firstDamage=Time.time;
-                        if(enemy.health<=0){kills++;lastTTK=Time.time-enemy.firstDamage;}
-                        Feedback(critical?(enemy.Major?$"核心暴击　{dealt:0}":enemy.health<=0?"爆头击杀":"爆头"):"同色穿透",critical?new Color(1,.76f,.24f):Effects.Polar(slot));
-                        CombatVfx.Burst(hit.point,feedbackColor,critical?22:9);
-                        Sound(critical?"S_CoreChime":"S_Hit",critical?1:1.3f);
-                    }else{
-                        bool bounced=!enemy.Major&&enemy.polarity!=slot&&!blade&&!wasImmune;
-                        if(bounced)deflected++;Feedback(bounced?"异色弹开":"免疫 · IMMUNE",bounced?new Color(1,.72f,.24f):Color.gray);
-                        CombatVfx.Burst(hit.point,feedbackColor,7);
-                    }break;}
-                var prop=hit.collider.GetComponentInParent<ArenaObject>();if(prop&&prop.类型==Role.靶子){if(prop.TargetHit(hitDamage))targetsCleared++;confirmed=true;critical=false;attackTime=Time.time;Feedback("命中靶标",Color.white);}CombatVfx.Burst(hit.point,Classic?Color.white:Effects.Polar(slot),5);break;
+                ResolveWeaponHit(hit, slot, blade, round, hitDamage, hit.distance);
+                break;
             }
             if(!blade)ShotVisual(endpoint);
         }
-        bool HitBarrier(RaycastHit hit,GateColor? gun)
+        void ResolveWeaponHit(RaycastHit hit, int color, bool blade, WeaponSettings round, float hitDamage, float distance)
+        {
+            GateColor? gun = !blade && arena.IsPolarity ? (GateColor?)color : null;
+            if (HitBarrier(hit,gun,blade)) return;
+            var button = hit.collider.GetComponentInParent<ColorSwitch>();
+            if (button)
+            {
+                if (!blade && arena.IsPolarity)
+                {
+                    bool opened = button.Shoot(color);
+                    var tint = Effects.Polar((int)button.颜色);
+                    Feedback(opened ? "门禁已触发" : color != (int)button.颜色 ? "按钮颜色不匹配" : "门正在移动或未绑定", tint);
+                    CombatVfx.Burst(hit.point, tint, 5);
+                }
+                return;
+            }
+            var bolt=hit.collider.GetComponentInParent<EnemyBolt>();if(bolt){if(!blade&&bolt.Intercept(color)){Feedback("投射物已击落",Effects.Polar(color));}return;}
+            var enemy=hit.collider.GetComponentInParent<Monster>();if(enemy){float oldHP=enemy.health;bool wasImmune=enemy.Changing;bool core=enemy.Hit(hit.collider,color,hitDamage*Mathf.Lerp(1,round.minDamage,Mathf.InverseLerp(round.dropStart,round.dropEnd,distance)),round.headshot);float dealt=oldHP-enemy.health;
+                attackTime=Time.time;contactPoint=hit.point;critical=core&&dealt>0;confirmed=dealt>0;
+                if(confirmed){
+                    if(!blade)hits++;damageDealt+=dealt;recent.Enqueue((Time.time,dealt));
+                    if(enemy.firstDamage<0)enemy.firstDamage=Time.time;
+                    if(enemy.health<=0){kills++;lastTTK=Time.time-enemy.firstDamage;}
+                    Feedback(critical?(enemy.Major?$"核心暴击　{dealt:0}":enemy.health<=0?"爆头击杀":"爆头"):"同色穿透",critical?new Color(1,.76f,.24f):Effects.Polar(color));
+                    CombatVfx.Burst(hit.point,feedbackColor,critical?22:9);
+                    FieldSound(critical?"Head":"Body",critical?.82f:.68f);
+                }else{
+                    bool bounced=!enemy.Major&&enemy.polarity!=color&&!blade&&!wasImmune;
+                    if(bounced)deflected++;Feedback(bounced?"异色弹开":"免疫 · IMMUNE",bounced?new Color(1,.72f,.24f):Color.gray);
+                    CombatVfx.Burst(hit.point,feedbackColor,7);
+                }return;}
+            var prop=hit.collider.GetComponentInParent<ArenaObject>();if(prop&&prop.类型==Role.靶子){if(prop.TargetHit(hitDamage))targetsCleared++;confirmed=true;critical=false;attackTime=Time.time;Feedback("命中靶标",Color.white);}CombatVfx.Burst(hit.point,Classic?Color.white:Effects.Polar(color),5);return;
+        }
+        bool HitBarrier(RaycastHit hit,GateColor? gun,bool blade)
         {
             var obstacle=hit.collider.GetComponentInParent<BreakableBarrier>();
             if(!obstacle)return false;
             bool accepted=obstacle.Strike(gun);
+            FieldSound(blade?"Scrape":"Impact",.72f);
             Color tint=obstacle.颜色==BarrierColor.黑色?Color.gray:Effects.Polar(obstacle.颜色==BarrierColor.红色?0:1);
             Feedback(accepted?(obstacle.Remaining==0?"障碍物已击破":$"障碍物剩余 {obstacle.Remaining} 击"):"需要"+obstacle.颜色+"手枪",tint);
             CombatVfx.Burst(hit.point,tint,accepted?8:3);
@@ -212,7 +285,7 @@ A("Use").WasPressedThisFrame())arena.Interact(this);
         public void Hit(float damage,int color,Shot shot,Vector3 dir)
         {
 
-            if(health<=0||arena.finished)return;
+            if(health<=0)return;
             incoming++;incomingDir=dir;defenseTime=Time.time;defenseColor=Effects.Polar(color);absorbed=false;
             bool front=Vector3.Angle(transform.forward,-new Vector3(dir.x,0,dir.z))<=balance.正面防护角度*.5f;
             if(guard&&front&&shot!=Shot.机械鼠){
@@ -236,6 +309,7 @@ A("Use").WasPressedThisFrame())arena.Interact(this);
             Sound("S_Hit");if(health==0){guard=false;Lock(false);}
         }
         void Update(){
+            if(health<=0)Respawn();
             Actions();if(!motor)return;
             if(reloadEnd>0&&Time.time>=reloadEnd){if(arena.mode==Arena.Mode.经典靶场){int n=Mathf.Min(Capacity-magazine[pendingReload],classicSpare[pendingReload]);classicSpare[pendingReload]-=n;magazine[pendingReload]+=n;}else 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -286,8 +360,13 @@ magazine[pendingReload]+=pack.Spend((Item)pendingReload,balance.弹匣容量-mag
             ignored=arena.objects.Where(o=>o&&o.类型==Role.弹射浮台).SelectMany(o=>o.GetComponentsInChildren<Collider>()).ToArray();
             foreach(var c in ignored)if(c&&c.enabled)Physics.IgnoreCollision(motor,c,true);
         }
-        void ResetSlide() { Sliding = false; wasSprinting = false; }
-        void RestoreFlight(){ResetSlide();if(ignored!=null&&motor)foreach(var c in ignored)if(c&&c.enabled)Physics.IgnoreCollision(motor,c,false);ignored=null;landing=null;flightEnd=0;}
+        void ResetSlide() { Sliding = wasSprinting = sprintToggled = carryingSlide = false; }
+        void RestoreFlight(){dashRemaining=0;currentSurface=null;ResetSlide();if(ignored!=null&&motor)foreach(var c in ignored)if(c&&c.enabled)Physics.IgnoreCollision(motor,c,false);ignored=null;landing=null;flightEnd=0;}
+        Vector3 SlideVelocity(float duration,float endSpeed)
+        {
+            float t = Mathf.Clamp01((Time.time-slideBegan)/duration);
+            return slideDirection * Mathf.Lerp(balance.滑铲初速,endSpeed,Mathf.SmoothStep(0,1,t));
+        }
         void Move(){
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 if(dev && dev.Flying){ResetSlide();dev.Fly(A("Move").ReadValue<Vector2>(),A("Jump").IsPressed(),A("Crouch").IsPressed(),A("Sprint").IsPressed());return;}
@@ -296,11 +375,19 @@ if(dev && dev.Flying){ResetSlide();dev.Fly(A("Move").ReadValue<Vector2>(),A("Jum
             var axis=wheel?Vector2.zero:A("Move").ReadValue<Vector2>();
             var wish=transform.TransformDirection(new Vector3(axis.x,0,axis.y).normalized);
             bool grounded = Grounded;
+            if (arena.IsPolarity && A("Dash").WasPressedThisFrame()) StartDash();
+            bool wasOnSurface = currentSurface;
+            bool onSurface = DetectSlideSurface(axis.x);
+            if (wasOnSurface && !onSurface) Sliding = false;
+            if(axis.y <= .1f || exhausted) sprintToggled = false;
+            else if(A("Sprint").WasPressedThisFrame()) sprintToggled = !sprintToggled;
+            if(grounded && vertical <= 0) carryingSlide = false;
             bool canSlide = grounded && vertical <= 0 && !landing && Time.time >= flightEnd &&
                 Time.time >= stagger && !guard && !Healing && reloadEnd == 0 && Time.time >= equipEnd;
             float duration = Mathf.Max(.05f, balance.滑铲时长);
-            if (Sliding && (!canSlide || Time.time >= slideBegan + duration)) Sliding = false;
-            if (!Sliding && canSlide && wasSprinting && A("Sprint").IsPressed() && A("Crouch").WasPressedThisFrame() &&
+            if (onSurface) { Sliding = true; sprintToggled = false; }
+            else if (Sliding && (!canSlide || Time.time >= slideBegan + duration)) Sliding = false;
+            if (!Dashing && !Sliding && canSlide && wasSprinting && sprintToggled && A("Crouch").WasPressedThisFrame() &&
                 axis.sqrMagnitude > 0 && !exhausted && stamina >= balance.滑铲体力消耗 && Time.time >= slideReady)
             {
                 Sliding = true;
@@ -308,6 +395,7 @@ if(dev && dev.Flying){ResetSlide();dev.Fly(A("Move").ReadValue<Vector2>(),A("Jum
                 slideBegan = Time.time;
                 slideReady = Time.time + duration + balance.滑铲冷却;
                 stamina -= balance.滑铲体力消耗;
+                FieldSound("Slide",.75f);
             }
             bool duck=Sliding || A("Crouch").IsPressed();float nextCrouch=Mathf.MoveTowards(crouch,duck?1:0,Time.deltaTime/Mathf.Max(.05f,balance.下蹲过渡));
             float wanted=Mathf.Lerp(1.8f,1.06f,Mathf.SmoothStep(0,1,nextCrouch));
@@ -323,25 +411,45 @@ if(dev && dev.Flying){ResetSlide();dev.Fly(A("Move").ReadValue<Vector2>(),A("Jum
                 }
             }
             else duck = true;
-            bool sprint=A("Sprint").IsPressed()&&axis.sqrMagnitude>0&&!guard&&!duck&&!exhausted&&!Healing&&reloadEnd==0&&Time.time>=equipEnd;
+            bool sprint=sprintToggled&&axis.y>.1f&&!guard&&!duck&&!exhausted&&!Healing&&reloadEnd==0&&Time.time>=equipEnd;
             if(stamina<=0)exhausted=true;if(stamina>=balance.体力上限*.2f)exhausted=false;
-            if(sprint&&Grounded)stamina=Mathf.Max(0,stamina-balance.奔跑每秒消耗*Time.deltaTime);else if(!guard && !Sliding)stamina=Mathf.Min(balance.体力上限,stamina+balance.每秒恢复*Time.deltaTime);
+            if(!Dashing && sprint&&Grounded)stamina=Mathf.Max(0,stamina-balance.奔跑每秒消耗*Time.deltaTime);else if(!Dashing && !guard && !Sliding)stamina=Mathf.Min(balance.体力上限,stamina+balance.每秒恢复*Time.deltaTime);
             if(arena.mode==Arena.Mode.恐怖){if(sprint)stamina=Mathf.Max(0,stamina-(balance.体力上限/3-balance.奔跑每秒消耗)*Time.deltaTime);if(exhausted&&stamina<balance.体力上限-.1f)sprint=false;}var speeds=slot==2?balance.持刀走跑蹲:balance.持枪走跑蹲;
             float speed=duck?speeds.z:sprint?speeds.y:speeds.x;if(arena.mode==Arena.Mode.恐怖)speed=sprint?6:exhausted?1.5f:2.5f;
             if(guard)speed*=balance.举盾移速系数;if(reloadEnd>0)speed=Mathf.Min(speed,balance.换弹移速);if(Time.time<equipEnd)speed=Mathf.Min(speed,balance.切换移速);
-            if(Grounded&&vertical<0)vertical=-1;if(!Sliding&&Grounded&&A("Jump").WasPressedThisFrame()&&stamina>=balance.跳跃消耗&&Time.time>=stagger){vertical=6.4f;stamina-=balance.跳跃消耗;}
+            if(Grounded&&vertical<0)vertical=-1;if(!Dashing && grounded && !landing && A("Jump").WasPressedThisFrame() && stamina>=balance.跳跃消耗 && Time.time>=stagger)
+            {
+                if(Sliding)
+                {
+                    carryingSlide = true;
+                    carriedVelocity = onSurface ? surfaceVelocity : SlideVelocity(duration,speeds.z);
+                    Sliding = false;
+                }
+                vertical=6.4f; stamina-=balance.跳跃消耗;
+                FieldSound("Jump",.75f);
+            }
             vertical-=18*Time.deltaTime;
             if(landing){ResetSlide();float t=Mathf.Clamp01((Time.time-flightStart)/flightTime);var point=Vector3.Lerp(launchFrom,flightTarget,t)+Vector3.up*(9*flightTime*flightTime*t*(1-t));motor.Move(point-transform.position);if(t>=1){RestoreFlight();vertical=-1;motor.Move(Vector3.down*.08f);}return;}
             var velocity=flightEnd>Time.time?flight:wish*speed;if(Time.time<stagger)velocity=Vector3.zero;
-            if (Sliding)
+            if (Time.time >= stagger)
             {
-                float t = Mathf.Clamp01((Time.time - slideBegan) / duration);
-                velocity = slideDirection * Mathf.Lerp(balance.滑铲初速, speeds.z, Mathf.SmoothStep(0, 1, t));
+                if (Sliding) velocity = onSurface ? surfaceVelocity : SlideVelocity(duration,speeds.z);
+                else if (carryingSlide) velocity = carriedVelocity;
+            }
+            bool wasDashing = Dashing;
+            if (wasDashing && Time.deltaTime > 0)
+            {
+                float slice = Mathf.Min(dashRemaining, Time.deltaTime);
+                velocity = dashDirection * (balance.冲刺距离 / Mathf.Max(.02f, balance.冲刺时长) * slice / Time.deltaTime);
+                dashRemaining -= slice;
             }
             Vector3 before = transform.position;
             var collisions = motor.Move((velocity+Vector3.up*vertical)*Time.deltaTime);
+            if ((collisions & CollisionFlags.Above) != 0 && vertical>0) vertical=0;
+            if (wasDashing && (collisions & CollisionFlags.Sides) != 0) dashRemaining = 0;
+            if (!wasDashing && !onSurface) FollowStepDown(grounded,velocity);
             float advanced = Vector3.Dot(transform.position - before, Sliding ? slideDirection : wish);
-            if (Sliding && (collisions & CollisionFlags.Sides) != 0 && advanced < velocity.magnitude * Time.deltaTime * .25f)
+            if (!onSurface && Sliding && (collisions & CollisionFlags.Sides) != 0 && advanced < velocity.magnitude * Time.deltaTime * .25f)
                 Sliding = false;
             wasSprinting = sprint && grounded && vertical <= 0 && advanced > speed * Time.deltaTime * .4f;
             if(landing&&Time.time>=flightEnd)RestoreFlight();

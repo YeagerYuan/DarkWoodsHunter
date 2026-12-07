@@ -106,7 +106,9 @@ if(DevDebugController.FrozenAI)return;
                 shutters[i].localPosition=closed[i]+(Vector3.up*.89f+outwards*.12f)*lift*scale;
                 shutters[i].localRotation=closedRot[i]*Quaternion.Euler(-72*lift,0,0);
             }
-            if(!player||health<=0||!data||Major||dummy||!arena||arena.finished || (spawnSettings != null && !spawnSettings.允许移动))return;
+            var field = arena && data && FieldAffectsMovement ? arena.ActiveMassOrb : null;
+            if (field && health > 0 && field.Displace(this)) return;
+            if(!player||health<=0||!data||Major||dummy||!arena || (spawnSettings != null && !spawnSettings.允许移动))return;
             var d=player.transform.position-transform.position;d.y=0;if(d.sqrMagnitude>.01f)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(d),Time.deltaTime*155);
             Vector3 move=d.magnitude>9?d.normalized:d.magnitude<4?-d.normalized:transform.right*.38f;
             if(!flyingWorker && d.magnitude>8 && arena.GetComponent<ArenaNavigation>()){
@@ -115,7 +117,7 @@ if(DevDebugController.FrozenAI)return;
                 if(path!=null && path.corners.Length>1){Vector3 corner=path.corners.Skip(1).FirstOrDefault(c=>Vector3.Distance(new Vector3(c.x,0,c.z),new Vector3(transform.position.x,0,transform.position.z))>.45f);if(corner!=Vector3.zero){move=corner-transform.position;move.y=0;move.Normalize();}}
             }
             var anim=GetComponentInChildren<Animator>();if(anim&&anim.runtimeAnimatorController)anim.SetFloat("Speed",data.移速);
-            if(!Physics.SphereCast(transform.position+Vector3.up*.35f,.28f,move,out _,.62f,-1,QueryTriggerInteraction.Ignore))transform.position+=move*data.移速*Time.deltaTime;
+            if(!(field && field.BlocksStep(transform.position,transform.position+move*data.移速*Time.deltaTime)) && !Physics.SphereCast(transform.position+Vector3.up*.35f,.28f,move,out _,.62f,-1,QueryTriggerInteraction.Ignore))transform.position+=move*data.移速*Time.deltaTime;
             if(Physics.Raycast(transform.position+Vector3.up*.3f,Vector3.down,out var g,4,-1,QueryTriggerInteraction.Ignore)&&!g.transform.IsChildOf(transform))transform.position=new Vector3(transform.position.x,g.point.y+(flyingWorker?1.4f:.66f),transform.position.z);
         }
         void Shoot(Shot kind,int color,float speed,float damage,Vector3? mount=null,float turn=120){
@@ -202,8 +204,13 @@ if(health<=0||!data)return false;int eye=eyes.FindIndex(e=>e&&hit.transform.IsCh
                 else {if(data.种类==Family.蜂王||data.种类==Family.叹息之塔)return false;damage*=1-Mathf.Clamp01(data.装甲抵抗);}
             }
             else{if(changing)return false;if(!blade&&polarity!=2&&gun!=polarity&&data.种类!=Family.射击敌人){RunAI(Change());return false;}if(eye>=0&&!blade)damage*=multiplier;}
+            ApplyHealthDamage(damage);
+            return eye>=0;
+        }
+        void ApplyHealthDamage(float damage)
+        {
             float next=health-damage;if(Major&&data.种类!=Family.叹息之石&&PhaseIndex<2){float fraction=data.阶段.Length>PhaseIndex+1?data.阶段[PhaseIndex+1].生命比例:(PhaseIndex==0?.67f:.34f);float bound=data.生命*fraction;if(next<=bound){next=bound;PhaseIndex++;threshold=true;}}
-            health=Mathf.Max(0,next);if(health<=0){if(data.种类==Family.射击敌人)arena.teamKills++;gameObject.SetActive(false);Destroy(gameObject);}return eye>=0;
+            health=Mathf.Max(0,next);if(health<=0){if(data.种类==Family.射击敌人)arena.teamKills++;gameObject.SetActive(false);Destroy(gameObject);}
         }
     }
 }

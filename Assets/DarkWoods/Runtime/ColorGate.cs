@@ -13,11 +13,29 @@ namespace DarkWoods
         public bool 限时门;
         [Min(0)] public float 全开停留秒数 = 3;
 
-        public event System.Action Opened;
+        public event System.Action Opened, FullyOpened;
         public bool HasOpened { get; private set; }
         Vector3 closed;
         float progress, hold;
         bool requested;
+        AudioSource drive;
+        void DriveSound(bool moving)
+        {
+            if (!drive && moving)
+            {
+                drive = MovingPart.gameObject.AddComponent<AudioSource>();
+                drive.playOnAwake = false;
+                drive.loop = true;
+                drive.spatialBlend = 1;
+                drive.minDistance = 2;
+                drive.volume = .46f;
+                drive.clip = Resources.Load<AudioClip>("FieldAudio/Door");
+            }
+            if (!drive) return;
+            if (!moving) drive.Stop();
+            else if (!drive.isPlaying && drive.clip) drive.Play();
+        }
+        void OnDisable() { if (drive) drive.Stop(); }
         public Transform MovingPart => 移动门体 ? 移动门体.transform : null;
 
         void Awake()
@@ -28,8 +46,9 @@ namespace DarkWoods
         public bool TryOpen(GateColor signal)
         {
             if (!isActiveAndEnabled || signal != 颜色 || !移动门体 || 开门路径 == null || 开门路径.Length == 0) return false;
-            requested = true;
-            hold = 全开停留秒数;
+            if (requested != (progress >= 1f) || (progress > 0 && progress < 1)) return false;
+            requested = !requested;
+            hold = requested ? 全开停留秒数 : 0;
             return true;
         }
 
@@ -43,8 +62,10 @@ namespace DarkWoods
             }
             float next = Mathf.MoveTowards(progress, requested ? 1f : 0f, Time.fixedDeltaTime / Mathf.Max(.01f, requested ? 开门用时 : 关门用时));
             if (next == progress) return;
+            DriveSound(next > 0 && next < 1);
             progress = next;
             移动门体.MovePosition(transform.TransformPoint(closed + OffsetAt(progress)));
+            if (progress >= 1f) FullyOpened?.Invoke();
             if (progress >= 1f && !HasOpened)
             {
                 HasOpened = true;

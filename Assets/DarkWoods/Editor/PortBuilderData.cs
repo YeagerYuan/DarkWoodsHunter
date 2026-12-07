@@ -61,7 +61,7 @@ namespace DarkWoods.EditorTools
                 string cls=(string)row["type"];var v=row["props"];
                 if(cls=="PillarCore"||cls.Contains("BossCoreActor"))continue;
                 if(cls.Contains("GymManager")){
-                    a.手工波次=(bool?)v["authored_waves"]??false;a.同屏上限=(int?)v["default_density"]??3;a.自动进波=(bool?)v["default_auto_advance"]??true;a.训练场补给=(bool?)v["training_supplies"]??false;a.显示结算=(bool?)v["show_report"]??true;a.波次延迟=Num(v,"wave_delay",1.25f);a.工蜂权重=new Vector3(Num(v,"standard_weight",60),Num(v,"striker_weight",25),Num(v,"tanker_weight",15));
+                    a.手工波次=(bool?)v["authored_waves"]??false;a.同屏上限=(int?)v["default_density"]??3;a.自动进波=(bool?)v["default_auto_advance"]??true;a.训练场补给=(bool?)v["training_supplies"]??false;a.波次延迟=Num(v,"wave_delay",1.25f);a.工蜂权重=new Vector3(Num(v,"standard_weight",60),Num(v,"striker_weight",25),Num(v,"tanker_weight",15));
                     if(row["balance"] is JObject bal)a.balance=Balance(bal,name+"玩家数值");
                     var list=new List<MonsterData>();foreach(var entry in v["monster_roster"] as JArray??new JArray()){var m=Asset(Generated+"/Data/"+name+"_自定义"+list.Count+".asset",()=>ScriptableObject.CreateInstance<MonsterData>());m.名称=Str(entry,"Name","新怪物");m.外观=prefabs["PolarityDrone"];ApplyStats(m,entry["Stats"]);list.Add(m);EditorUtility.SetDirty(m);}
                     foreach(var w in v["waves"] as JArray??new JArray()){var wave=new Wave{名称=Str(w,"Name","波次")};

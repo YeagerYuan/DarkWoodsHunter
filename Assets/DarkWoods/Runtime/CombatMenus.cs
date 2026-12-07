@@ -11,51 +11,125 @@ namespace DarkWoods
         Stack dragging;
         int tab;
         Label dragLabel;
+        FieldPack dragOwner;
+        int dragPointer=-1;
+        LootContainer shownBox;
+        int shownCells=-1;
+        sealed class PackCell
+        {
+            public FieldPack owner;
+            public int cell;
+        }
+
         void SetupPack()
         {
             dragLabel=labels["drag"];dragLabel.pickingMode=PickingMode.Ignore;Show(dragLabel,false);
-            bag.RegisterCallback<PointerMoveEvent>(evt=>{if(dragging!=null){dragLabel.style.left=evt.localPosition.x+12;dragLabel.style.top=evt.localPosition.y+10;}});
+            bag.RegisterCallback<PointerMoveEvent>(evt=>{
+                if(dragging==null)return;
+                var at=bag.WorldToLocal(evt.position);
+                dragLabel.style.left=at.x+12;dragLabel.style.top=at.y+10;
+            });
             bag.RegisterCallback<PointerUpEvent>(evt=>{
-                if(dragging==null||evt.button!=0)return;
-                var cell=bag.panel.Pick(evt.position);
-                while(cell!=null&&!(cell.userData is int))cell=cell.parent;
-                if(cell?.userData is int target)packNotice=h.pack.Move(dragging,target)?"已整理":"格子被占用、空间不足或类型不符";
+                if(dragging==null || evt.button!=0)return;
+                var element=bag.panel.Pick(evt.position);
+                while(element!=null && !(element.userData is PackCell))element=element.parent;
+                var target=element?.userData as PackCell;
+                if(target==null || (target.owner==dragOwner && target.owner.At(target.cell)==dragging)){EndDrag();return;}
+                int limit=target.owner==h.pack?int.MaxValue:h.Searching.Revealed;
+                bool moved;
+                if(target.owner==dragOwner)
+                {
+                    var probe=new Stack{kind=dragging.kind,vertical=dragging.vertical,cell=target.cell};
+                    moved=(target.owner==h.pack || target.owner.Visible(probe,limit)) && target.owner.Move(dragging,target.cell);
+                }
+                else moved=dragOwner.Transfer(dragging,target.owner,target.cell,limit);
+                packNotice=moved?"已移动":"空间不足、尚未搜索或槽位不符";
                 EndDrag();RefreshPack();
             });
+            bag.RegisterCallback<PointerCaptureOutEvent>(evt=>{if(evt.pointerId==dragPointer)EndDrag();});
         }
-        void EndDrag(){dragging=null;if(dragLabel!=null)Show(dragLabel,false);}
+        void EndDrag()
+        {
+            int id=dragPointer;dragPointer=-1;dragging=null;dragOwner=null;
+            if(id>=0 && bag.HasPointerCapture(id))bag.ReleasePointer(id);
+            if(dragLabel!=null)Show(dragLabel,false);
+        }
+        void UpdateSearch()
+        {
+            if(!h.bag || !h.Searching){shownBox=null;shownCells=-1;return;}
+            var box=h.Searching;
+            box.SearchFor(Time.deltaTime);
+            if(dragging==null && (shownBox!=box || shownCells!=box.Revealed))
+            {
+                shownBox=box;shownCells=box.Revealed;RefreshPack();
+            }
+        }
         void RefreshPack()
         {
             var grids=root.Q("grids");grids.Clear();
-            PackGrid(grids,"装备　1 / 2 / 3",h.pack.GearStart,1,3,true);
-            PackGrid(grids,"装备区 · 换弹 / 道具栏",0,h.pack.tactical.x,h.pack.tactical.y,false);
-            PackGrid(grids,"背包 · 需先移至装备区",h.pack.StorageStart,h.pack.storage.x,h.pack.storage.y,false);
+            var left=new VisualElement();left.style.flexDirection=FlexDirection.Row;grids.Add(left);
+            PackGrid(left,"装备",h.pack,h.pack.GearStart,1,3,true);
+            PackGrid(left,"装备区",h.pack,0,h.pack.tactical.x,h.pack.tactical.y,false);
+            PackGrid(left,"背包仓储",h.pack,h.pack.StorageStart,h.pack.storage.x,h.pack.storage.y,false);
+            if(h.Searching)
+            {
+                var box=h.Searching;var inv=box.Inventory;
+                string caption=box.Revealed==inv.GearStart?"容器 · 搜索完毕":$"搜索中　{box.Revealed}/{inv.GearStart}";
+                PackGrid(grids,caption,inv,0,inv.storage.x,inv.storage.y,false);
+            }
             string Stock(int i){
                 var kind=(Item)i;int stored=h.pack.items.Where(s=>s.kind==kind&&s.cell>=h.pack.StorageStart&&s.cell<h.pack.GearStart).Sum(s=>s.count);
                 return $"{h.magazine[i]} / {h.pack.Count(kind)} / {stored}";
             }
-            Write("stock",$"弹匣 / 装备区备弹 / 背包备弹　　 红　{Stock(0)}　　 蓝　{Stock(1)}");Write("packNotice",packNotice??"");
+            Write("stock",$"弹匣 / 装备区备弹 / 背包备弹　　 红　{Stock(0)}　　 蓝　{Stock(1)}");
+            Write("packNotice",packNotice??"");
         }
-        void PackGrid(VisualElement parent,string title,int start,int width,int height,bool gear)
+
+        void PackGrid(VisualElement parent,string title,FieldPack owner,int start,int width,int height,bool gear)
         {
             var col=new VisualElement();col.AddToClassList("column");col.Add(new Label(title));parent.Add(col);
-            for(int y=0;y<height;y++){
+            bool chest=owner!=h.pack;
+            int revealed=chest?h.Searching.Revealed:int.MaxValue;
+            for(int y=0;y<height;y++)
+            {
                 var row=new VisualElement();row.AddToClassList("row");col.Add(row);
-                for(int x=0;x<width;x++){
-                    int n=start+y*width+x;var s=h.pack.At(n);
-                    string caption=s==null?(gear?"空武器槽":""):s.cell!=n?"▪":names[(int)s.kind]+((int)s.kind<2?" ×"+s.count:"");
-                    var cell=new Label(caption){userData=n};cell.AddToClassList("cell");if(gear)cell.AddToClassList("equipped");
-                    if(!gear)cell.style.width=Mathf.Min(57,260f/width);cell.style.height=Mathf.Min(47,250f/height);
-                    if(s!=null)cell.style.borderBottomColor=s.kind==Item.红弹||s.kind==Item.红枪?Effects.Polar(0):s.kind==Item.蓝弹||s.kind==Item.蓝枪?Effects.Polar(1):mint;
-                    row.Add(cell);
+                for(int x=0;x<width;x++)
+                {
+                    int n=start+y*width+x;var stack=owner.At(n);
+                    bool hidden=chest && (n>=revealed || (stack!=null && !owner.Visible(stack,revealed)));
+                    string caption=hidden?(n==revealed?"搜索…":"·"):stack==null?(gear?"空槽":""):stack.cell!=n?"▪":stack.kind.Label()+((int)stack.kind<2?" ×"+stack.count:"");
+                    var cell=new Label(caption);cell.AddToClassList("cell");if(gear)cell.AddToClassList("equipped");
+                    if(!gear)cell.style.width=Mathf.Min(57,(chest?225f:260f)/width);
+                    cell.style.height=Mathf.Min(47,250f/height);row.Add(cell);
+                    if(hidden){cell.style.opacity=.5f;continue;}
+                    cell.userData=new PackCell{owner=owner,cell=n};
+                    if(stack==null)continue;
+                    cell.style.borderBottomColor=stack.kind==Item.红弹||stack.kind.Slot()==0?Effects.Polar(0):stack.kind==Item.蓝弹||stack.kind.Slot()==1?Effects.Polar(1):mint;
                     cell.RegisterCallback<PointerDownEvent>(evt=>{
-                        if(s==null)return;
-                        if(evt.button==1){packNotice=h.pack.Rotate(s)?"已旋转":"无法旋转";RefreshPack();return;}
-                        if(evt.button!=0)return;dragging=s;dragLabel.text=names[(int)s.kind];var at=bag.WorldToLocal(evt.position);dragLabel.style.left=at.x+12;dragLabel.style.top=at.y+10;Show(dragLabel,true);
+                        if(evt.button==1)
+                        {
+                            var rotated=new Stack{kind=stack.kind,cell=stack.cell,vertical=!stack.vertical};
+                            packNotice=(!chest || owner.Visible(rotated,revealed)) && owner.Rotate(stack)?"已旋转":"无法旋转";
+                            RefreshPack();return;
+                        }
+                        if(evt.button!=0)return;
+                        if(h.Searching && lastClicked==stack && Time.unscaledTime-lastClickTime<.35f)
+                        {
+                            var dest=chest?h.pack:h.Searching.Inventory;
+                            bool moved=owner.Transfer(stack,dest,-1,chest?int.MaxValue:h.Searching.Revealed);
+                            packNotice=moved?"已快速移动":"没有可用空间或槽位不符";
+                            lastClicked=null;EndDrag();RefreshPack();return;
+                        }
+                        lastClicked=stack;lastClickTime=Time.unscaledTime;
+                        dragging=stack;dragOwner=owner;dragPointer=evt.pointerId;bag.CapturePointer(dragPointer);
+                        dragLabel.text=stack.kind.Label();var at=bag.WorldToLocal(evt.position);
+                        dragLabel.style.left=at.x+12;dragLabel.style.top=at.y+10;Show(dragLabel,true);
                     });
                 }
             }
         }
+        Stack lastClicked;
+        float lastClickTime;
         void SetupSettings()
         {
             root.Q<Button>("traces").clicked+=()=>{h.showTraces=!h.showTraces;BuildOptions();};
@@ -89,6 +163,17 @@ if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);if(tab==4)return;
                 Number("追踪弹体力消耗",0,100,b.追踪弹消耗,v=>b.追踪弹消耗=v);
                 Number("破盾停用（秒）",0,3,b.破盾时长,v=>b.破盾时长=v);
             }else if(tab==1){
+                if (h.arena.IsPolarity)
+                {
+                    foreach (int color in new[] { 0, 1 })
+                    {
+                        var choices = color == 0 ? new System.Collections.Generic.List<string> { "赤焰手枪", "壹之反转" } :
+                            new System.Collections.Generic.List<string> { "蓝弧手枪", "零之顺转" };
+                        var picker = new DropdownField(color == 0 ? "红色武器" : "蓝色武器", choices, h.UsesOrb(color) ? 1 : 0);
+                        picker.RegisterValueChangedCallback(e => { h.SetOrbWeapon(color, e.newValue == choices[1]); BuildOptions(); });
+                        area.Add(picker);
+                    }
+                }
                 Number("视角灵敏度",.1f,4,h.sensitivity,v=>{h.sensitivity=v;PlayerPrefs.SetFloat("DarkWoods.Mouse",v);PlayerPrefs.Save();});
                 Number("玩家生命上限",50,500,b.生命上限,v=>{b.生命上限=v;h.health=Mathf.Min(h.health,v);});
                 Number("共享体力上限",50,500,b.体力上限,v=>{b.体力上限=v;h.stamina=Mathf.Min(h.stamina,v);});

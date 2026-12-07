@@ -202,6 +202,15 @@
           "processors": "",
           "interactions": "",
           "initialStateCheck": false
+        },
+        {
+          "name": "Dash",
+          "type": "Button",
+          "id": "0386d6cb-6e64-527f-8b48-fdcb80b14beb",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": false
         }
       ],
       "bindings": [
@@ -653,6 +662,17 @@
           "processors": "",
           "groups": "",
           "action": "Mode3",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "34fbac94-7a64-5b81-9541-4c1fb024654f",
+          "path": "<Keyboard>/q",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Dash",
           "isComposite": false,
           "isPartOfComposite": false
         }

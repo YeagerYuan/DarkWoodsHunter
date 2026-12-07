@@ -1,0 +1,31 @@
+using UnityEngine;
+
+namespace DarkWoods
+{
+    public partial class Monster
+    {
+        bool FieldAffectsMovement => data.力场位移 == FieldResponse.可以位移 ||
+            (data.力场位移 == FieldResponse.依怪物类型 && !Major && !dummy && (spawnSettings == null || spawnSettings.允许移动));
+
+        internal void MoveByField(Vector3 move)
+        {
+            float distance = move.magnitude;
+            if (distance < .0001f) return;
+            var dir = move / distance;
+            var center = transform.position + Vector3.up * .25f;
+            foreach (var hit in Physics.SphereCastAll(center, .23f, dir, distance, -1, QueryTriggerInteraction.Ignore))
+                if (!hit.transform.IsChildOf(transform)) distance = Mathf.Min(distance, Mathf.Max(0,hit.distance - .015f));
+            var next = transform.position + dir * distance;
+            if (!flyingWorker && Physics.Raycast(next + Vector3.up * .3f, Vector3.down, out var ground, 4, -1, QueryTriggerInteraction.Ignore)
+                && !ground.transform.IsChildOf(transform) && ground.normal.y > .5f)
+                next.y = ground.point.y + (Major ? 0 : .66f);
+            transform.position = next;
+        }
+        internal void FusionDamage(float damage)
+        {
+            if (!data || health <= 0 || damage <= 0) return;
+            if (Major && (threshold || Pulsing || ((data.种类 == Family.蜂王 || data.种类 == Family.叹息之塔) && !Vulnerable))) return;
+            ApplyHealthDamage(damage);
+        }
+    }
+}

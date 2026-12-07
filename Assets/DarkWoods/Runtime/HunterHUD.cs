@@ -10,7 +10,7 @@ namespace DarkWoods
     {
         Hunter h;
         UIDocument document;
-        VisualElement root, battle, wheel, dial, bag, settings, report, ink;
+        VisualElement root, battle, wheel, dial, bag, settings, ink;
         readonly Dictionary<string, Label> labels = new();
         readonly Dictionary<string, VisualElement> bars = new();
         readonly List<Label> enemies = new();
@@ -20,7 +20,6 @@ namespace DarkWoods
         float guardAmount, nextReadout;
         bool wasBag, wasTuning;
         static readonly Color mint = new(.46f,.90f,.67f), gold = new(1,.76f,.32f), muted = new(.64f,.74f,.75f);
-        static readonly string[] names = {"红弹","蓝弹","急救包","赤焰手枪","蓝弧手枪","战斗刀"};
         void Awake()
         {
             h = GetComponent<Hunter>();
@@ -37,11 +36,10 @@ namespace DarkWoods
                 if (!string.IsNullOrEmpty(label.name)) labels[label.name] = label;
             foreach (var bar in root.Query(className:"bar").ToList()) bars[bar.name] = bar;
             battle = root.Q("battle"); wheel = root.Q("wheel"); dial = root.Q("dial");
-            bag = root.Q("bag"); settings = root.Q("settings"); report = root.Q("report"); ink = root.Q("aim");
+            bag = root.Q("bag"); settings = root.Q("settings"); ink = root.Q("aim");
             ink.generateVisualContent += PaintCombat; dial.generateVisualContent += PaintWheel;
             root.Q<Button>("closeBag").clicked += () => { h.bag=false; h.Lock(true); };
             root.Q<Button>("closeSettings").clicked += () => { h.tuning=false; h.Lock(true); };
-            root.Q<Button>("retry").clicked += () => SceneManager.LoadScene(gameObject.scene.path);
             foreach(var element in battle.Query<VisualElement>().ToList())element.pickingMode=PickingMode.Ignore;
             root.pickingMode=PickingMode.Ignore;document.rootVisualElement.pickingMode=PickingMode.Ignore;
             SetupPack(); SetupSettings();
@@ -76,14 +74,13 @@ namespace DarkWoods
         void LateUpdate()
         {
             if(root==null||!h.arena||h.pack==null)return;
-            bool ended=h.health<=0||h.arena.finished&&h.arena.显示结算;
-            Show(bag,h.bag&&!ended);Show(settings,h.tuning&&!ended);Show(wheel,h.wheel&&!ended);
+            UpdateSearch();
+            Show(bag,h.bag);Show(settings,h.tuning);Show(wheel,h.wheel);
             bool visible=true;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 visible=!(h.dev && (h.dev.HideHud||h.dev.Popup));
 #endif
-Show(report,ended && visible);Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel);
-            if(ended){Write("result",h.health<=0?"训练失败":"战斗完成");Write("reportNumbers",$"红弹消耗 {h.spent[0]}　 蓝弹消耗 {h.spent[1]}　 护盾吸收 {h.blocks} 次");}
+Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel);
             if(h.bag&&!wasBag){packNotice="";RefreshPack();}
             if(h.tuning&&!wasTuning)BuildOptions();
             if(!h.bag && wasBag)EndDrag();
@@ -96,6 +93,7 @@ Show(report,ended && visible);Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel
             if(h.bag||h.tuning)return;
             guardAmount=Mathf.MoveTowards(guardAmount,h.guard?1:0,Time.deltaTime*8);
             ink.MarkDirtyRepaint();
+            UpdateLootMark(h.Armed && (h.arena.IsPolarity || h.Classic) ? h.arena.Nearby(h) : null);
             if(Time.unscaledTime>=nextReadout) { nextReadout=Time.unscaledTime+.075f; UpdateReadouts(); }
         }
         void UpdateReadouts()
@@ -110,8 +108,8 @@ Show(report,ended && visible);Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel
             string mode=h.arena.刷怪模式==2?"静止木桩":h.arena.刷怪模式==1?"无限补怪":$"第 {h.arena.wave:00} 波";
             Write("scenario",polarity?$"{(boss?"首领挑战":mode)}　／　击倒 {h.kills:00}":h.arena.mode==Arena.Mode.射击?$"蓝队 {h.arena.localMatch?.scores[1]??0}　红队 {(h.arena.localMatch?.scores[0]??0)+h.arena.teamKills}":h.arena.mode==Arena.Mode.恐怖?"体力耗尽后须恢复":"移动与交互");
             root.Q("encounter").style.borderLeftColor=color;
-            Write("polarity",new[]{"△　红极性　／　手枪","○　蓝极性　／　手枪","◇　战斗刀　／　无极性"}[h.slot]);labels["polarity"].style.color=color;
-            Write("shieldHint",h.slot==2?"右键中立战术力场":"按住右键展开能量盾");
+            Write("polarity",!h.Armed?"空手":h.UsesOrb(h.slot)?h.SlotName(h.slot):new[]{"△　红极性　／　手枪","○　蓝极性　／　手枪","◇　战斗刀　／　无极性"}[h.slot]);labels["polarity"].style.color=color;
+            Write("shieldHint",!h.Armed?"请先装备武器":h.slot==2?"右键中立战术力场":"按住右键展开能量盾");
             Write("killTime",$"击杀 {(h.lastTTK<0?"—":h.lastTTK.ToString("0.0")+" 秒")}　秒伤 {h.Dps:0.0}");
             Write("accuracy",$"有效命中率 {Rate(h.hits,h.fired):0}%");Write("deflection",$"弹刀率 {Rate(h.deflected,h.fired):0}%");Write("blockRate",$"投射物格挡率 {Rate(h.blocks,h.incoming):0}%");
             float energy=h.stamina/Mathf.Max(1,h.balance.体力上限);
@@ -121,11 +119,10 @@ Show(report,ended && visible);Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel
             Write("weapon",h.WeaponName);Write("rounds",h.Equipping?"切换装备中":h.slot==2&&!h.Classic?"左键近身挥刀":h.AmmoReadout);
             Show(root.Q("reloadTrack"),h.ReloadFraction>=0);Bar("reloadBar",h.ReloadFraction);
             Show(labels["spent"],polarity);Write("spent",h.AmmoReport);
-            Write("bindings",polarity?"1 红枪　2 蓝枪　3 刀　右键护罩　R 换弹　B 背包":h.arena.mode==Arena.Mode.经典靶场?"1 AK　2 USP　3 M9　R 换弹":h.arena.mode==Arena.Mode.射击?"左键开火　R 换弹　E 拾取":"WASD 移动　Shift 奔跑");
-            Write("shortcuts",polarity?"按住 Tab 道具轮盘　 I 调优　 P 重新挑战":"I 设置　 P 重新挑战");
+            Write("bindings",polarity?"1 红枪　2 蓝枪　3 刀　右键护罩　R 换弹　B 背包":h.arena.mode==Arena.Mode.经典靶场?"1 AK　2 USP　3 M9　R 换弹":h.arena.mode==Arena.Mode.射击?"左键开火　R 换弹　E 拾取":"WASD 移动　Shift 切换疾跑");
+            Write("shortcuts",polarity?"Q 冲刺　F 开门　按住 Tab 道具轮盘　I 调优　P 重新挑战":"I 设置　 P 重新挑战");
             Write("outcome",Time.time-h.feedbackTime<.62f?h.feedback:"");labels["outcome"].style.color=h.feedbackColor;
-            var prop=h.arena.Nearby(h);
-            Write("nearby",prop?prop.Prompt:"");Write("notice",h.Healing?$"正在急救　{h.HealFraction:0%}":Time.time<h.messageEnd?h.message:"");
+            Write("nearby",PassageDoor.Nearby(h)?.Prompt ?? "");Write("notice",h.Healing?$"正在急救　{h.HealFraction:0%}":Time.time<h.messageEnd?h.message:"");
             Show(root.Q("healTrack"),h.Healing);Bar("healBar",h.HealFraction);
             UpdateSampleHUD(polarity);
             UpdateEnemyLabels();
