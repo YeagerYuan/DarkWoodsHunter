@@ -122,7 +122,7 @@ Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel);
             Write("bindings",polarity?"1 红枪　2 蓝枪　3 刀　右键护罩　R 换弹　B 背包":h.arena.mode==Arena.Mode.经典靶场?"1 AK　2 USP　3 M9　R 换弹":h.arena.mode==Arena.Mode.射击?"左键开火　R 换弹　E 拾取":"WASD 移动　Shift 切换疾跑");
             Write("shortcuts",polarity?"Q 冲刺　F 开门　按住 Tab 道具轮盘　I 调优　P 重新挑战":"I 设置　 P 重新挑战");
             Write("outcome",Time.time-h.feedbackTime<.62f?h.feedback:"");labels["outcome"].style.color=h.feedbackColor;
-            Write("nearby",PassageDoor.Nearby(h)?.Prompt ?? "");Write("notice",h.Healing?$"正在急救　{h.HealFraction:0%}":Time.time<h.messageEnd?h.message:"");
+            Write("nearby",MemoryTerminal.Nearby(h) ? "[F] 上传记忆体" : PassageDoor.Nearby(h)?.Prompt ?? "");Write("notice",h.Healing?$"正在急救　{h.HealFraction:0%}":Time.time<h.messageEnd?h.message:"");
             Show(root.Q("healTrack"),h.Healing);Bar("healBar",h.HealFraction);
             UpdateSampleHUD(polarity);
             UpdateEnemyLabels();

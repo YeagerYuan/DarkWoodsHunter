@@ -51,9 +51,16 @@ Shader "DarkWoods/Obstacle Panels"
                 float radius=min(length(p-float2(.075,.075)),length(p-(pitch-float2(.075,.075))));
                 base=lerp(base,half3(.16,.18,.2),1-smoothstep(.018-aa,.018+aa,radius));
                 float3 n=normalize(i.normal);
+                float3 v=normalize(GetWorldSpaceViewDir(i.world));
                 Light key=GetMainLight(TransformWorldToShadowCoord(i.world));
-                half3 light=.30+max(half3(0,0,0),SampleSH(n))+.9*saturate(dot(n,key.direction))*key.color*key.shadowAttenuation;
-                return half4(MixFog(base*light,i.fog),1);
+                half ndl=(dot(n,key.direction)*0.5h+0.5h)*lerp(0.38h,1.0h,key.shadowAttenuation);
+                half cel=smoothstep(0.40h,0.46h,ndl)*0.72h+smoothstep(0.68h,0.74h,ndl)*0.28h;
+                half3 amb=max(half3(0.20h,0.22h,0.28h),SampleSH(n));
+                half3 darkCol=base*half3(0.48h,0.52h,0.65h)*(0.58h+amb*0.55h);
+                half3 litCol=base*(amb*0.42h+key.color*0.95h);
+                half rimLight=smoothstep(0.50h,0.62h,pow(1.0h-saturate(dot(n,v)),3.2h))*0.28h;
+                half3 col=lerp(darkCol,litCol,cel)+(_Tint.rgb+0.35h)*rimLight;
+                return half4(MixFog(col,i.fog),1);
             }
             ENDHLSL
         }

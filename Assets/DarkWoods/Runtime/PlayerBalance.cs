@@ -8,9 +8,12 @@ namespace DarkWoods
         [InspectorName("基础伤害")] public float damage = 35;
         [InspectorName("爆头倍率")] public float headshot = 2.5f;
         [InspectorName("每分钟射速")] public float rpm = 450;
-        [InspectorName("衰减起点（米）")]public float dropStart=15;
-        [InspectorName("衰减终点（米）")]public float dropEnd=30;
-        [InspectorName("远距离伤害比例")]public float minDamage=.4f;
+        [InspectorName("全自动连发")] public bool fullAuto = false;
+        [InspectorName("弹匣容量（0沿用全局）")] public int magCapacity = 0;
+        [InspectorName("后坐力幅度")] public float recoil = 0.055f;
+        [InspectorName("衰减起点（米）")] public float dropStart = 15;
+        [InspectorName("衰减终点（米）")] public float dropEnd = 30;
+        [InspectorName("远距离伤害比例")] public float minDamage = .4f;
         [InspectorName("切换时间")] public float draw = 1.2f;
         [InspectorName("战术换弹时间")] public float reload = 1.25f;
         [InspectorName("空仓换弹时间")] public float emptyReload = 1.65f;
@@ -29,6 +32,17 @@ namespace DarkWoods
         [Header("质量球发射器")]
         public AttractionSettings 零之顺转 = new AttractionSettings { rpm = 100 };
         public OrbSettings 壹之反转 = new OrbSettings { rpm = 100 };
+        [Header("冲锋枪 · 沙漠之蝎")]
+        public WeaponSettings 沙漠之蝎红 = new WeaponSettings
+        {
+            damage = 14, headshot = 2.2f, rpm = 900, fullAuto = true, magCapacity = 24, recoil = 0.026f,
+            dropStart = 12, dropEnd = 26, minDamage = .45f, draw = .65f, reload = 1.05f, emptyReload = 1.35f
+        };
+        public WeaponSettings 沙漠之蝎蓝 = new WeaponSettings
+        {
+            damage = 14, headshot = 2.2f, rpm = 900, fullAuto = true, magCapacity = 24, recoil = 0.026f,
+            dropStart = 12, dropEnd = 26, minDamage = .45f, draw = .65f, reload = 1.05f, emptyReload = 1.35f
+        };
         [Header("冲刺滑铲")]
         [Min(.05f)] public float 滑铲时长 = .72f;
         [Min(.1f)] public float 滑铲初速 = 9f;

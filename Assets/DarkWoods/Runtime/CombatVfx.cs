@@ -62,6 +62,8 @@ namespace DarkWoods
             camera.allowHDR=true;camera.GetUniversalAdditionalCameraData().renderPostProcessing=true;
             var volume=arena.gameObject.AddComponent<Volume>();volume.isGlobal=true;volume.priority=5;
             var profile=volume.profile;var bloom=profile.Add<Bloom>();bloom.threshold.Override(1.05f);bloom.intensity.Override(.43f);bloom.scatter.Override(.62f);
+            var colorAdj=profile.Add<ColorAdjustments>();colorAdj.contrast.Override(10f);colorAdj.saturation.Override(14f);
+            var tone=profile.Add<Tonemapping>();tone.mode.Override(TonemappingMode.Neutral);
             if(arena.mode==Arena.Mode.恐怖)foreach(var fixture in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)){
                 if(fixture.gameObject.scene!=arena.gameObject.scene || !fixture.transform.Find("Cylinder1") || !fixture.transform.Find("Cylinder"))continue;
                 var source=Lamp(fixture.transform,fixture.color,fixture.range,fixture.intensity);

@@ -14,7 +14,7 @@ namespace DarkWoods.EditorTools
         [MenuItem("工具/极性玩家编辑器")]static void Player(){var w=GetWindow<DarkWoodsWorkshop>("极性关卡编辑器");w.tab=2;}
         [MenuItem("工具/极性怪物编辑器")]static void Monster(){var w=GetWindow<DarkWoodsWorkshop>("极性关卡编辑器");w.tab=1;}
         int gunChoice;
-        static readonly string[] gunNames={"赤焰手枪","蓝弧手枪","壹之反转","零之顺转"};
+        static readonly string[] gunNames={"赤焰手枪","蓝弧手枪","壹之反转","零之顺转","沙漠之蝎（红）","沙漠之蝎（蓝）"};
         void OnEnable(){db=AssetDatabase.LoadAssetAtPath<GameLibrary>(Root+"/游戏资源.asset");}
         void OnDisable(){if(inspector)DestroyImmediate(inspector);}
         void OnGUI(){
@@ -26,6 +26,7 @@ namespace DarkWoods.EditorTools
                 foreach(var path in db.自建关卡路径)if(GUILayout.Button(Path.GetFileNameWithoutExtension(path))&&EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())EditorSceneManager.OpenScene(path);if(arena){EditorGUILayout.Space();EditorGUILayout.LabelField("摆放物体",EditorStyles.boldLabel);
                     EditorGUILayout.BeginHorizontal();if(GUILayout.Button("弹射浮台"))Place(db.浮台);if(GUILayout.Button("弹药桌"))Place(db.补给台);if(GUILayout.Button("急救包"))Place(db.回血包);EditorGUILayout.EndHorizontal();
                     EditorGUILayout.BeginHorizontal();
+                    if (GUILayout.Button("放置存档电脑")) Place(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Prefabs/关卡物资/记忆体电脑.prefab"));
                     if (GUILayout.Button("放置散落物资")) PlaceLoot(false);
                     if (GUILayout.Button("放置宝箱")) Place(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Prefabs/关卡物资/宝箱.prefab"));
                     EditorGUILayout.EndHorizontal();
@@ -40,6 +41,11 @@ namespace DarkWoods.EditorTools
                     EditorGUILayout.BeginHorizontal();
                     foreach (string barrier in new[]{"黑色障碍物","红色障碍物","蓝色障碍物"})
                         if (GUILayout.Button(barrier)) Place(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Prefabs/可破坏障碍物/"+barrier+".prefab"));
+                    EditorGUILayout.EndHorizontal();
+                    EditorGUILayout.BeginHorizontal();
+                    if (GUILayout.Button("岩浆地块")) LevelKitEditor.LavaTile();
+                    if (GUILayout.Button("地刺地块")) LevelKitEditor.SpikeTile();
+                    if (GUILayout.Button("移动锤")) LevelKitEditor.Hammer();
                     EditorGUILayout.EndHorizontal();
                     EditorGUILayout.BeginHorizontal();
                     if(GUILayout.Button("喷射装置"))Place(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Prefabs/颜色机关/喷射装置.prefab"));
@@ -66,16 +72,16 @@ namespace DarkWoods.EditorTools
                     {
                         var obj = new GameObject("怪物出生点");
                         UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(obj, arena.gameObject.scene);
-                        obj.transform.position = Position();
                         var point = obj.AddComponent<EncounterSpawnPoint>();
                         point.怪物清单[0].怪物类型 = chosen ? chosen : db.Get("DA_Drone_Standard");
-                        Undo.RegisterCreatedObjectUndo(obj, "添加怪物出生点");
-                        Selection.activeGameObject = obj;
+                        LevelKitEditor.PlaceAtSceneCenter(obj);
                     }
                     foreach(var mob in db.怪物)if(GUILayout.Button("放置 "+mob.名称)){chosen=mob;Point(Role.怪物布设,mob);}
                     if(chosen&&GUILayout.Button("放置所选原型"))Point(Role.怪物布设,chosen);
                     var selected=Selection.activeGameObject?Selection.activeGameObject.GetComponentInParent<ArenaObject>():null;
                     if (selectedGate) EditorOf(selectedGate);
+                    else if (selection && selection.TryGetComponent<MovingHammer>(out var hammer)) EditorOf(hammer);
+                    else if (selection && selection.TryGetComponent<HazardTile>(out var hazard)) EditorOf(hazard);
                     else if (selection && selection.TryGetComponent<PlayerRegion>(out var region)) EditorOf(region);
                     else if (selection && selection.TryGetComponent<PassageDoor>(out var door)) EditorOf(door);
                     else if (selection && selection.TryGetComponent<SlideSurface>(out var slide)) EditorOf(slide);
@@ -94,20 +100,18 @@ namespace DarkWoods.EditorTools
             EditorGUILayout.EndScrollView();if(GUILayout.Button("保存当前关卡与数值")){EditorSceneManager.SaveOpenScenes();AssetDatabase.SaveAssets();}}
         }
         void EditorOf(Object obj){if(obj!=inspected||!inspector){UnityEditor.Editor.CreateCachedEditor(obj,null,ref inspector);inspected=obj;}if(inspector)inspector.OnInspectorGUI();}
-        Vector3 Position(){var view=SceneView.lastActiveSceneView;return view?view.pivot:Vector3.zero;}
+        Vector3 Position()=>LevelKitEditor.SceneCenterPosition(out _);
         void PlaceLoot(bool box)
         {
             var obj=GameObject.CreatePrimitive(PrimitiveType.Cube);
             obj.name=box?"物资箱":"散落物资";
-            obj.transform.position=Position();
             obj.transform.localScale=box?new Vector3(1.1f,.68f,.72f):new Vector3(.36f,.14f,.24f);
             obj.AddComponent<ArenaObject>().类型=box?Role.搜索容器:Role.散落物资;
             if(box)obj.AddComponent<LootContainer>();
-            Undo.RegisterCreatedObjectUndo(obj,"放置"+obj.name);
-            Selection.activeGameObject=obj;
+            LevelKitEditor.PlaceAtSceneCenter(obj);
         }
-        void Place(GameObject prefab){if(!prefab)return;var obj=(GameObject)PrefabUtility.InstantiatePrefab(prefab);obj.transform.position=Position();Undo.RegisterCreatedObjectUndo(obj,"放置 "+obj.name);Selection.activeGameObject=obj;}
-        void Point(Role role,MonsterData m){var obj=new GameObject(m?m.名称+" 出生点":"通用怪物出生点");obj.transform.position=Position();var p=obj.AddComponent<ArenaObject>();p.类型=role;p.怪物=m;Undo.RegisterCreatedObjectUndo(obj,"放置出生点");Selection.activeGameObject=obj;}
+        void Place(GameObject prefab){if(!prefab)return;var obj=(GameObject)PrefabUtility.InstantiatePrefab(prefab);LevelKitEditor.PlaceAtSceneCenter(obj);}
+        void Point(Role role,MonsterData m){var obj=new GameObject(m?m.名称+" 出生点":"通用怪物出生点");var p=obj.AddComponent<ArenaObject>();p.类型=role;p.怪物=m;LevelKitEditor.PlaceAtSceneCenter(obj);}
         void NewLevel(){
             string path=EditorUtility.SaveFilePanelInProject("新建关卡","新战斗关","unity","选择位置",Root+"/Scenes");if(string.IsNullOrEmpty(path)||File.Exists(path)||!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);var arena=new GameObject("关卡规则").AddComponent<Arena>();arena.library=db;arena.balance=db.玩家;arena.手工波次=true;

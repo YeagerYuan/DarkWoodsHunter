@@ -23,6 +23,78 @@ MonoBehaviour:
   "\u5207\u6362\u79FB\u901F": 1.5
   "\u6362\u5F39\u79FB\u901F": 1.8
   "\u4E3E\u76FE\u79FB\u901F\u7CFB\u6570": 0.48
+  "\u6700\u5927\u53F0\u9636\u9AD8\u5EA6": 0.48
+  "\u6700\u5927\u6B65\u884C\u5761\u5EA6": 52
+  "\u51B2\u523A\u8DDD\u79BB": 4.5
+  "\u51B2\u523A\u65F6\u957F": 0.22
+  "\u96F6\u4E4B\u987A\u8F6C":
+    damage: 35
+    headshot: 2.5
+    rpm: 100
+    fullAuto: 0
+    magCapacity: 0
+    recoil: 0.055
+    dropStart: 15
+    dropEnd: 30
+    minDamage: 0.4
+    draw: 1.2
+    reload: 1.25
+    emptyReload: 1.65
+    "\u7403\u901F": 26
+    "\u5C04\u7A0B": 42
+    "\u573A\u534A\u5F84": 4
+    "\u5B58\u7EED\u65F6\u95F4": 5
+    "\u7275\u5F15\u901F\u5EA6": 8
+    "\u878D\u5408\u7206\u70B8\u534A\u5F84": 5
+    "\u878D\u5408\u7206\u70B8\u4F24\u5BB3": 95
+  "\u58F9\u4E4B\u53CD\u8F6C":
+    damage: 35
+    headshot: 2.5
+    rpm: 100
+    fullAuto: 0
+    magCapacity: 0
+    recoil: 0.055
+    dropStart: 15
+    dropEnd: 30
+    minDamage: 0.4
+    draw: 1.2
+    reload: 1.25
+    emptyReload: 1.65
+    "\u7403\u901F": 26
+    "\u5C04\u7A0B": 42
+    "\u573A\u534A\u5F84": 4
+    "\u5B58\u7EED\u65F6\u95F4": 5
+    "\u7275\u5F15\u901F\u5EA6": 8
+  "\u6C99\u6F20\u4E4B\u874E\u7EA2":
+    damage: 6
+    headshot: 2.2
+    rpm: 900
+    fullAuto: 1
+    magCapacity: 30
+    recoil: 0.025
+    dropStart: 12
+    dropEnd: 26
+    minDamage: 0.45
+    draw: 0.65
+    reload: 1.05
+    emptyReload: 1.35
+  "\u6C99\u6F20\u4E4B\u874E\u84DD":
+    damage: 6
+    headshot: 2.2
+    rpm: 900
+    fullAuto: 1
+    magCapacity: 30
+    recoil: 0.025
+    dropStart: 12
+    dropEnd: 26
+    minDamage: 0.45
+    draw: 0.65
+    reload: 1.05
+    emptyReload: 1.35
+  "\u6ED1\u94F2\u65F6\u957F": 0.72
+  "\u6ED1\u94F2\u521D\u901F": 9
+  "\u6ED1\u94F2\u4F53\u529B\u6D88\u8017": 15
+  "\u6ED1\u94F2\u51B7\u5374": 0.85
   "\u6B63\u9762\u9632\u62A4\u89D2\u5EA6": 120
   "\u76F4\u7EBF\u5F39\u6D88\u8017": 15
   "\u8FFD\u8E2A\u5F39\u6D88\u8017": 25
@@ -33,6 +105,12 @@ MonoBehaviour:
     damage: 10
     headshot: 2.5
     rpm: 200
+    fullAuto: 0
+    magCapacity: 0
+    recoil: 0.055
+    dropStart: 15
+    dropEnd: 30
+    minDamage: 0.4
     draw: 1.2
     reload: 1.25
     emptyReload: 1.65
@@ -40,6 +118,12 @@ MonoBehaviour:
     damage: 10
     headshot: 2.5
     rpm: 200
+    fullAuto: 0
+    magCapacity: 0
+    recoil: 0.055
+    dropStart: 15
+    dropEnd: 30
+    minDamage: 0.4
     draw: 1.2
     reload: 1.25
     emptyReload: 1.65
@@ -47,6 +131,12 @@ MonoBehaviour:
     damage: 60
     headshot: 2.5
     rpm: 125
+    fullAuto: 0
+    magCapacity: 0
+    recoil: 0.055
+    dropStart: 15
+    dropEnd: 30
+    minDamage: 0.4
     draw: 1.2
     reload: 1.25
     emptyReload: 1.65

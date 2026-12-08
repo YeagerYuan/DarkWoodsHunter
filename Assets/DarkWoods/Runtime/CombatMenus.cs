@@ -167,10 +167,19 @@ if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);if(tab==4)return;
                 {
                     foreach (int color in new[] { 0, 1 })
                     {
-                        var choices = color == 0 ? new System.Collections.Generic.List<string> { "赤焰手枪", "壹之反转" } :
-                            new System.Collections.Generic.List<string> { "蓝弧手枪", "零之顺转" };
-                        var picker = new DropdownField(color == 0 ? "红色武器" : "蓝色武器", choices, h.UsesOrb(color) ? 1 : 0);
-                        picker.RegisterValueChangedCallback(e => { h.SetOrbWeapon(color, e.newValue == choices[1]); BuildOptions(); });
+                        var kinds = color == 0
+                            ? new[] { Item.红枪, Item.壹之反转, Item.沙漠之蝎红 }
+                            : new[] { Item.蓝枪, Item.零之顺转, Item.沙漠之蝎蓝 };
+                        var choices = kinds.Select(k => k.Label()).ToList();
+                        var cur = h.EquippedKind(color) ?? kinds[0];
+                        int idx = Mathf.Max(0, Array.IndexOf(kinds, cur));
+                        var picker = new DropdownField(color == 0 ? "红色武器" : "蓝色武器", choices, idx);
+                        picker.RegisterValueChangedCallback(e =>
+                        {
+                            int picked = choices.IndexOf(e.newValue);
+                            if (picked >= 0) h.SetSlotWeapon(color, kinds[picked]);
+                            BuildOptions();
+                        });
                         area.Add(picker);
                     }
                 }
@@ -182,7 +191,7 @@ if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);if(tab==4)return;
                 Number("爆头倍率",1,8,h.Weapon.headshot,v=>h.Weapon.headshot=v);
                 Number("战术换弹（秒）",.1f,4,h.Weapon.reload,v=>h.Weapon.reload=v);
                 Number("空仓换弹（秒）",.1f,5,h.Weapon.emptyReload,v=>h.Weapon.emptyReload=v);
-                Number("射速（发/分）",40,900,h.Weapon.rpm,v=>h.Weapon.rpm=v);
+                Number("射速（发/分）",40,1200,h.Weapon.rpm,v=>h.Weapon.rpm=v);
             }else if(tab==2){
                 var drone=h.arena.Monsters.FirstOrDefault(e=>e&&e.data&&e.data.种类==Family.工蜂);
                 if(!drone){area.Add(new Label("场上暂无工蜂"));return;}

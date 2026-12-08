@@ -12,7 +12,7 @@ Shader "DarkWoods/Prototype Grid"
     SubShader {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" }
         Pass {
-            Tags { "LightMode"="UniversalForward" }
+            Tags { "LightMode"="UniversalForwardOnly" }
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -38,7 +38,12 @@ Shader "DarkWoods/Prototype Grid"
                 color=lerp(color,lerp(_Minor.rgb,_TopMinor.rgb,top),grid(uv*5,_Lines.y*5));
                 color=lerp(color,lerp(_Major.rgb,_TopMajor.rgb,top),grid(uv,_Lines.x));
                 Light light=GetMainLight(TransformWorldToShadowCoord(i.world));
-                return half4(color*(max(SampleSH(n),.12)+light.color*saturate(dot(n,light.direction))*light.shadowAttenuation),1);
+                half ndl=(dot(n,light.direction)*0.5h+0.5h)*lerp(0.38h,1.0h,light.shadowAttenuation);
+                half cel=smoothstep(0.38h,0.44h,ndl)*0.68h+smoothstep(0.66h,0.72h,ndl)*0.32h;
+                half3 amb=max(SampleSH(n),half3(0.18h,0.20h,0.25h));
+                half3 shadowCol=color*half3(0.48h,0.52h,0.65h)*(0.58h+amb*0.55h);
+                half3 litCol=color*(amb*0.42h+light.color*0.95h);
+                return half4(lerp(shadowCol,litCol,cel),1);
             }
             ENDHLSL
         }

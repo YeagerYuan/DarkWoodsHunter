@@ -9,7 +9,10 @@ namespace DarkWoods
         public MonsterData data; public float health; public bool dummy; public int polarity;
         public string cue; public bool Vulnerable {get;private set;}
         public int PhaseIndex {get;private set;}
-        public bool Major=>data&&data.种类!=Family.工蜂&&data.种类!=Family.射击敌人;
+        public bool Major=>data&&data.种类!=Family.工蜂&&data.种类!=Family.射击敌人&&data.种类!=Family.共享单车;
+        public bool SpawnStunned => AIClock < spawnStunEnd;
+        float spawnStunEnd, nextMeleeTime;
+        Transform wheelFront, wheelRear;
         readonly List<GameObject> eyes=new List<GameObject>();readonly List<float> cooldown=new List<float>{0,0,0};
         public float firstDamage=-1;public float MaxLife{get;private set;}=1;public bool Changing=>changing;public string Signal{get;private set;}="";
         LamentVisuals visuals;MonsterData liveData;Renderer beacon;Transform[] shutters;Vector3[] closed;Quaternion[] closedRot;float[] lifts;bool[] opening;bool changing,threshold;int real=-1;
@@ -27,13 +30,26 @@ namespace DarkWoods
                 data.生命 *= Mathf.Max(.01f, spawnSettings.生命倍率);
                 data.移速 *= Mathf.Max(0, spawnSettings.移速倍率);
             }
-            if(health<=0)health=data.生命;MaxLife=health;polarity=startingColor>=0?startingColor:Random.Range(0,2);
+            if(health<=0)health=data.生命;MaxLife=health;
+            polarity=startingColor>=0?startingColor:(data.固定极性>=0?data.固定极性:Random.Range(0,2));
+            float stun = spawnSettings != null && spawnSettings.出生僵直覆写 >= 0 ? spawnSettings.出生僵直覆写 : Mathf.Max(0f, data.出生僵直时间);
+            spawnStunEnd = AIClock + stun;
             var shape=GetComponentsInChildren<Renderer>(true);
             beacon=shape.FirstOrDefault(r=>r.name=="AttackBeacon"||r.name=="WarningStripe");
             shutters=shape.Where(r=>r.name.StartsWith("HydraulicShutter")).Select(r=>r.transform).ToArray();closed=shutters.Select(t=>t.localPosition).ToArray();closedRot=shutters.Select(t=>t.localRotation).ToArray();lifts=new float[closed.Length];opening=new bool[closed.Length];
             visuals=gameObject.AddComponent<LamentVisuals>();visuals.Bind(this,shape,beacon);
-            if(!Major){if(data.种类==Family.射击敌人 && !GetComponent<CharacterPoseRig>())gameObject.AddComponent<CharacterPoseRig>();
+            if(!Major){
+                if(data.种类==Family.射击敌人 && !GetComponent<CharacterPoseRig>())gameObject.AddComponent<CharacterPoseRig>();
                 foreach(var r in shape.Where(r=>r.name=="ImmuneField"))r.gameObject.SetActive(false);
+                if(data.种类==Family.共享单车){
+                    wheelFront = transform.Find("WheelFront");
+                    wheelRear = transform.Find("WheelRear");
+                    var headlight = transform.Find("头部弱点");
+                    if(headlight) eyes.Add(headlight.gameObject);
+                    else eyes.Add(Effects.Shape("头部弱点",PrimitiveType.Sphere,transform,data.核心挂点.Length>0?data.核心挂点[0]:new Vector3(0,1.02f,.52f),Vector3.one*.28f,Effects.Polar(polarity),true));
+                    if(!GetComponent<Collider>()){var box=gameObject.AddComponent<BoxCollider>();box.center=new Vector3(0,.62f,0);box.size=new Vector3(.62f,1.18f,1.62f);}
+                    SetColor();RunAI(BikeAI());return;
+                }
                 var eye=Effects.Shape("头部弱点",PrimitiveType.Sphere,transform,data.核心挂点.Length>0?data.核心挂点[0]:new Vector3(0,.45f,.40f),Vector3.one*.36f,Effects.Polar(polarity),true);eyes.Add(eye);
                 var body=gameObject.AddComponent<CapsuleCollider>();body.radius=.42f;body.height=1.05f;body.center=Vector3.up*.22f;
                 SetColor();RunAI(Drone());return;
@@ -68,10 +84,38 @@ namespace DarkWoods
             return new WaitForSeconds(seconds);
 #endif
         }
-        void SetColor(){foreach(var r in GetComponentsInChildren<Renderer>())if(r.name=="ChargeCore"||r.name=="PolarArmor"||r.name=="头部弱点")Effects.Tint(r,Effects.Polar(changing?2:polarity));}
+        void SetColor(){foreach(var r in GetComponentsInChildren<Renderer>())if(r.name=="ChargeCore"||r.name=="PolarArmor"||r.name=="头部弱点"||r.name=="BikeFrame")Effects.Tint(r,Effects.Polar(changing?2:polarity));}
         void Glow(bool on,int color){visuals.Warn(on,color,Pulsing);if(!on)Signal="";}
         void OnDestroy(){if(liveData)Destroy(liveData);}
+        IEnumerator WaitSpawnStun(){
+            if (!SpawnStunned) yield break;
+            Signal = "出生僵直";
+            while (SpawnStunned && health > 0) yield return null;
+            if (Signal == "出生僵直") Signal = "";
+        }
+        IEnumerator BikeAI(){
+            yield return WaitSpawnStun();
+            while (health > 0)
+            {
+                if (!player || player.health <= 0 || dummy || (spawnSettings != null && !spawnSettings.允许攻击)) { yield return null; continue; }
+                Vector3 delta = player.transform.position - transform.position;
+                float flatDist = new Vector2(delta.x, delta.z).magnitude;
+                float heightDiff = Mathf.Abs(delta.y);
+                if (flatDist <= Mathf.Max(.5f, data.近战攻击距离) && heightDiff <= 1.65f && AIClock >= nextMeleeTime)
+                {
+                    nextMeleeTime = AIClock + Mathf.Max(.15f, data.近战攻击冷却);
+                    Vector3 pushDir = new Vector3(delta.x, 0f, delta.z);
+                    if (pushDir.sqrMagnitude < .0001f) pushDir = transform.forward;
+                    pushDir.Normalize();
+                    CombatVfx.Burst(player.transform.position + Vector3.up * .85f, Effects.Polar(polarity), 14, .11f);
+                    player.Hit(data.伤害 * DamageScale, polarity, Shot.近战, pushDir);
+                    player.ApplyKnockback(pushDir, data.近战击退力度, .22f);
+                }
+                yield return null;
+            }
+        }
         IEnumerator Drone(){
+            yield return WaitSpawnStun();
             yield return WaitAI(.8f);float swap=AIClock+data.换色间隔;
             while(health>0){
                 if(!player||player.health<=0||dummy){yield return null;continue;}
@@ -108,17 +152,32 @@ if(DevDebugController.FrozenAI)return;
             }
             var field = arena && data && FieldAffectsMovement ? arena.ActiveMassOrb : null;
             if (field && health > 0 && field.Displace(this)) return;
+            if(SpawnStunned)return;
             if(!player||health<=0||!data||Major||dummy||!arena || (spawnSettings != null && !spawnSettings.允许移动))return;
-            var d=player.transform.position-transform.position;d.y=0;if(d.sqrMagnitude>.01f)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(d),Time.deltaTime*155);
-            Vector3 move=d.magnitude>9?d.normalized:d.magnitude<4?-d.normalized:transform.right*.38f;
-            if(!flyingWorker && d.magnitude>8 && arena.GetComponent<ArenaNavigation>()){
+            bool bike = data.种类 == Family.共享单车;
+            var d=player.transform.position-transform.position;d.y=0;
+            if(d.sqrMagnitude>.01f)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(d),Time.deltaTime*(bike?260:155));
+            Vector3 move = bike ? (d.magnitude > .75f ? d.normalized : Vector3.zero) : (d.magnitude>9?d.normalized:d.magnitude<4?-d.normalized:transform.right*.38f);
+            if(!flyingWorker && d.magnitude>(bike?4.5f:8f) && arena.GetComponent<ArenaNavigation>()){
                 if(AIClock>=replan){replan=AIClock+.6f;path??=new UnityEngine.AI.NavMeshPath();
                     if(UnityEngine.AI.NavMesh.SamplePosition(transform.position,out var start,2,-1)&&UnityEngine.AI.NavMesh.SamplePosition(player.transform.position,out var end,2,-1))UnityEngine.AI.NavMesh.CalculatePath(start.position,end.position,-1,path);}
                 if(path!=null && path.corners.Length>1){Vector3 corner=path.corners.Skip(1).FirstOrDefault(c=>Vector3.Distance(new Vector3(c.x,0,c.z),new Vector3(transform.position.x,0,transform.position.z))>.45f);if(corner!=Vector3.zero){move=corner-transform.position;move.y=0;move.Normalize();}}
             }
             var anim=GetComponentInChildren<Animator>();if(anim&&anim.runtimeAnimatorController)anim.SetFloat("Speed",data.移速);
-            if(!(field && field.BlocksStep(transform.position,transform.position+move*data.移速*Time.deltaTime)) && !Physics.SphereCast(transform.position+Vector3.up*.35f,.28f,move,out _,.62f,-1,QueryTriggerInteraction.Ignore))transform.position+=move*data.移速*Time.deltaTime;
-            if(Physics.Raycast(transform.position+Vector3.up*.3f,Vector3.down,out var g,4,-1,QueryTriggerInteraction.Ignore)&&!g.transform.IsChildOf(transform))transform.position=new Vector3(transform.position.x,g.point.y+(flyingWorker?1.4f:.66f),transform.position.z);
+            Vector3 step = move * data.移速 * Time.deltaTime;
+            bool blocked = (field && field.BlocksStep(transform.position, transform.position + step)) ||
+                (move.sqrMagnitude > .001f && Physics.SphereCast(transform.position + Vector3.up * (bike ? .55f : .35f), bike ? .36f : .28f, move, out var obs, bike ? .72f : .62f, -1, QueryTriggerInteraction.Ignore) && !obs.transform.IsChildOf(player.transform) && !obs.transform.IsChildOf(transform));
+            if(!blocked)
+            {
+                transform.position += step;
+                if(bike && step.sqrMagnitude > .00001f)
+                {
+                    float spin = step.magnitude * 210f;
+                    if(wheelFront) wheelFront.Rotate(spin, 0, 0, Space.Self);
+                    if(wheelRear) wheelRear.Rotate(spin, 0, 0, Space.Self);
+                }
+            }
+            if(Physics.Raycast(transform.position+Vector3.up*.5f,Vector3.down,out var g,4,-1,QueryTriggerInteraction.Ignore)&&!g.transform.IsChildOf(transform))transform.position=new Vector3(transform.position.x,g.point.y+(bike?0f:flyingWorker?1.4f:.66f),transform.position.z);
         }
         void Shoot(Shot kind,int color,float speed,float damage,Vector3? mount=null,float turn=120){
             if(!player)return;var target=player.transform.position+Vector3.up*(kind==Shot.机械鼠?.1f:1.1f);
@@ -126,6 +185,7 @@ if(DevDebugController.FrozenAI)return;
             var dir=(target-p).normalized;EnemyBolt.Fire(this,kind,color,p+dir*.55f,target,Mathf.Max(.1f,speed)*BoltSpeedScale,damage*DamageScale,turn);
         }
         IEnumerator Pillar(){
+            yield return WaitSpawnStun();
             yield return WaitAI(2);
             while(health>0){var phases=data.阶段;var phase=phases.Length==0?new Phase():phases[Mathf.Min(PhaseIndex,phases.Length-1)];
                 for(int loop=0;loop<Mathf.Max(1,phase.轮数);loop++){
@@ -184,6 +244,7 @@ Random.Range(0,2);var indices=new List<int>();
             while (health > 0 && eyes.Count > 0) { yield return Open(float.PositiveInfinity); yield return null; }
         }
         IEnumerator Queen(){
+            yield return WaitSpawnStun();
             yield return WaitAI(1.5f);while(health>0){
                 cue="蜂群护卫 · 本体无敌";var guards=new List<Monster>();int n=data.蜂群数量[PhaseIndex];
                 for(int i=0;i<n;i++){float a=2*Mathf.PI*i/n;var g=arena.Spawn(arena.library.Get("Grunt_Drone"),transform.position+new Vector3(Mathf.Sin(a)*4,1.3f,Mathf.Cos(a)*4));if(g){g.forcedShot=(Shot)((i+PhaseIndex)%3);g.flyingWorker=true;guards.Add(g);}}
@@ -203,7 +264,7 @@ if(health<=0||!data)return false;int eye=eyes.FindIndex(e=>e&&hit.transform.IsCh
                 if(eye>=0){if(!Vulnerable||eye!=real||gun!=polarity)return false;damage*=multiplier*(data.核心伤害/35f);}
                 else {if(data.种类==Family.蜂王||data.种类==Family.叹息之塔)return false;damage*=1-Mathf.Clamp01(data.装甲抵抗);}
             }
-            else{if(changing)return false;if(!blade&&polarity!=2&&gun!=polarity&&data.种类!=Family.射击敌人){RunAI(Change());return false;}if(eye>=0&&!blade)damage*=multiplier;}
+            else{if(changing)return false;if(!blade&&polarity!=2&&gun!=polarity&&data.种类!=Family.射击敌人){if(data.种类!=Family.共享单车&&data.固定极性<0)RunAI(Change());return false;}if(eye>=0&&!blade)damage*=multiplier;}
             ApplyHealthDamage(damage);
             return eye>=0;
         }

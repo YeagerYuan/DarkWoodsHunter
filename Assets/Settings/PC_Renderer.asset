@@ -118,6 +118,7 @@ MonoBehaviour:
   - {fileID: 2898082860457705461}
   - {fileID: 1131069770322373578}
   - {fileID: -2316097416229365301}
+  - {fileID: 3267767912543870518}
   m_RendererFeatureMap: bcafd725950876dd7f20bc67dcfee5c95973dfbebec47152f5bf3ac3010f3828ca6b3fa4f65db20fcbd972d0ab91dbdf
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
@@ -231,6 +232,26 @@ MonoBehaviour:
       restoreCamera: 1
       offset: {x: 0, y: 0, z: 0, w: 0}
       cameraFieldOfView: 40
+--- !u!114 &3267767912543870518
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b00045f12942b46c698459096c89274e, type: 3}
+  m_Name: DarkWoodsToonOutline
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.FullScreenPassRendererFeature
+  m_Active: 1
+  injectionPoint: 550
+  fetchColorBuffer: 1
+  requirements: 7
+  passMaterial: {fileID: 2100000, guid: 71e74c800d5802f4a9930eda2e4c4633, type: 2}
+  passIndex: 0
+  bindDepthStencilAttachment: 0
+  m_Version: 1
 --- !u!114 &5940745707003540313
 MonoBehaviour:
   m_ObjectHideFlags: 0

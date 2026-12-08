@@ -3,19 +3,21 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace DarkWoods
 {
-    public enum Item { 红弹, 蓝弹, 急救包, 红枪, 蓝枪, 刀, 壹之反转, 零之顺转 }
+    public enum Item { 红弹, 蓝弹, 急救包, 红枪, 蓝枪, 刀, 壹之反转, 零之顺转, 沙漠之蝎红, 沙漠之蝎蓝 }
     public static class LootItems
     {
         public static int Slot(this Item kind) => kind switch
         {
-            Item.红枪 or Item.壹之反转 => 0,
-            Item.蓝枪 or Item.零之顺转 => 1,
+            Item.红枪 or Item.壹之反转 or Item.沙漠之蝎红 => 0,
+            Item.蓝枪 or Item.零之顺转 or Item.沙漠之蝎蓝 => 1,
             Item.刀 => 2,
             _ => -1
         };
         public static string Label(this Item kind) => kind switch
         {
-            Item.红枪 => "赤焰手枪", Item.蓝枪 => "蓝弧手枪", Item.刀 => "战斗刀", _ => kind.ToString()
+            Item.红枪 => "赤焰手枪", Item.蓝枪 => "蓝弧手枪", Item.刀 => "战斗刀",
+            Item.沙漠之蝎红 => "沙漠之蝎（红）", Item.沙漠之蝎蓝 => "沙漠之蝎（蓝）",
+            _ => kind.ToString()
         };
     }
     [Serializable] public class Stack

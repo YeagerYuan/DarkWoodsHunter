@@ -11,9 +11,12 @@ namespace DarkWoods.EditorTools
         {
             var root = new GameObject("位置触发点");
             root.AddComponent<PlayerRegion>();
-            Place(root);
+            PlaceAtSceneCenter(root);
         }
-        [MenuItem("GameObject/极性关卡/将选中物体设为滑铲表面", false, 13)] public static void Surface()
+        [MenuItem("GameObject/极性关卡/岩浆地块", false, 13)] public static void LavaTile() => PlacePrefab("Assets/DarkWoods/Game/Prefabs/陷阱机关/岩浆地块.prefab");
+        [MenuItem("GameObject/极性关卡/地刺地块", false, 14)] public static void SpikeTile() => PlacePrefab("Assets/DarkWoods/Game/Prefabs/陷阱机关/地刺地块.prefab");
+        [MenuItem("GameObject/极性关卡/移动锤", false, 15)] public static void Hammer() => PlacePrefab("Assets/DarkWoods/Game/Prefabs/陷阱机关/移动锤.prefab");
+        [MenuItem("GameObject/极性关卡/将选中物体设为滑铲表面", false, 20)] public static void Surface()
         {
             foreach (var obj in Selection.gameObjects)
             {
@@ -23,12 +26,99 @@ namespace DarkWoods.EditorTools
         }
         [MenuItem("GameObject/极性关卡/将选中物体设为滑铲表面", true)]
         static bool CanSurface() => Selection.activeGameObject && !EditorUtility.IsPersistent(Selection.activeGameObject);
-        static void Place(GameObject obj)
+
+        [MenuItem("GameObject/极性关卡/将选中物体移至视野中心", false, 21)]
+        public static void MoveSelectionToCenter()
         {
-            if (SceneView.lastActiveSceneView) obj.transform.position = SceneView.lastActiveSceneView.pivot;
+            foreach (var obj in Selection.gameObjects)
+            {
+                if (EditorUtility.IsPersistent(obj)) continue;
+                Undo.RecordObject(obj.transform, "移至视野中心");
+                SnapToSceneCenter(obj);
+            }
+        }
+        [MenuItem("GameObject/极性关卡/将选中物体移至视野中心", true)]
+        static bool CanMoveSelection() => Selection.activeGameObject && !EditorUtility.IsPersistent(Selection.activeGameObject);
+
+        public static GameObject PlacePrefab(string assetPath)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+            if (!prefab) { Debug.LogWarning("未找到预制体: " + assetPath); return null; }
+            var obj = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            PlaceAtSceneCenter(obj);
+            return obj;
+        }
+
+        public static Vector3 SceneCenterPosition(out bool snapped, float fallbackDistance = 5f)
+        {
+            snapped = false;
+            var view = SceneView.lastActiveSceneView;
+            if (!view && SceneView.sceneViews.Count > 0) view = SceneView.sceneViews[0] as SceneView;
+            if (!view || !view.camera) return Vector3.zero;
+
+            var cam = view.camera.transform;
+            var ray = new Ray(cam.position, cam.forward);
+
+            object meshHit = HandleUtility.RaySnap(ray);
+            if (meshHit is RaycastHit snap && snap.distance >= 0.4f && snap.distance <= 28f)
+            {
+                snapped = true;
+                return snap.point;
+            }
+            if (Physics.Raycast(ray, out var physHit, 28f, ~0, QueryTriggerInteraction.Ignore) && physHit.distance >= 0.4f)
+            {
+                snapped = true;
+                return physHit.point;
+            }
+            var ground = new Plane(Vector3.up, Vector3.zero);
+            if (ground.Raycast(ray, out float enter) && enter >= 1.2f && enter <= 18f)
+            {
+                snapped = true;
+                return ray.GetPoint(enter);
+            }
+            return cam.position + cam.forward * fallbackDistance;
+        }
+
+        public static void SnapToSceneCenter(GameObject obj, float fallbackDistance = 5f)
+        {
+            if (!obj) return;
+            Vector3 target = SceneCenterPosition(out bool snapped, fallbackDistance);
+            obj.transform.position = target;
+            if (!snapped) return;
+
+            var renderers = obj.GetComponentsInChildren<Renderer>(true);
+            Bounds bounds = default;
+            bool hasBounds = false;
+            foreach (var r in renderers)
+            {
+                if (!r) continue;
+                if (!hasBounds) { bounds = r.bounds; hasBounds = true; }
+                else bounds.Encapsulate(r.bounds);
+            }
+            if (!hasBounds)
+            {
+                var cols = obj.GetComponentsInChildren<Collider>(true);
+                foreach (var c in cols)
+                {
+                    if (!c) continue;
+                    if (!hasBounds) { bounds = c.bounds; hasBounds = true; }
+                    else bounds.Encapsulate(c.bounds);
+                }
+            }
+            if (hasBounds)
+            {
+                float lift = target.y - bounds.min.y;
+                obj.transform.position = target + Vector3.up * lift;
+            }
+        }
+
+        public static void PlaceAtSceneCenter(GameObject obj)
+        {
+            SnapToSceneCenter(obj);
             Undo.RegisterCreatedObjectUndo(obj, "放置" + obj.name);
             Selection.activeGameObject = obj;
         }
+        static void Place(GameObject obj) => PlaceAtSceneCenter(obj);
         static GameObject Part(Transform parent, string name, Vector3 local, Vector3 scale, bool solid)
         {
             var obj = GameObject.CreatePrimitive(PrimitiveType.Cube);

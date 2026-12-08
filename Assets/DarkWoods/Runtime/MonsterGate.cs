@@ -44,6 +44,7 @@ namespace DarkWoods
     {
         public string 名称;
         [Tooltip("上一波清空后才接受该事件。自动表示清空后立即生成。")] public WaveCondition 开始条件 = new();
+        [Tooltip("可选旧清单。推荐改用「绑定的出生点」并在出生点里指定所属波次。")]
         public List<GateGroup> 怪物清单 = new();
     }
 
@@ -51,35 +52,64 @@ namespace DarkWoods
     public class MonsterGate : MonoBehaviour
     {
         public WaveCondition 遭遇启动条件 = new();
+        [Tooltip("绑定所有由本怪物门控制的怪物出生点。各出生点可为每只怪配置所属波次（1, 2, 3...）和详细倍率。")]
+        public List<EncounterSpawnPoint> 绑定的出生点 = new();
+        [Tooltip("按顺序配置第 1、2、3... 波的触发条件。若波次数量少于出生点最大波次，超出部分将在上波清空后自动触发。")]
         public List<GateWave> 波次 = new();
         public GameObject 骷髅标志;
         public bool Unlocked { get; private set; }
         public int WavesStarted { get; private set; }
-        public string Status => !started ? "战斗门已锁定" : living.Exists(Alive) ? "清除本波敌人" : "等待波次触发";
+        public int TotalWaves
+        {
+            get
+            {
+                int max = 波次.Count;
+                foreach (var point in 绑定的出生点)
+                    if (point) max = Mathf.Max(max, point.MaxWave);
+                return max;
+            }
+        }
+        public string Status => !started ? "战斗门已锁定" : living.Exists(Alive) ? $"清除第 {WavesStarted}/{Mathf.Max(1, TotalWaves)} 波敌人" : "等待波次触发";
         readonly List<Monster> living = new();
         Arena arena;
         bool started, initialized;
         WaveCondition waiting;
         static bool Alive(Monster monster) => monster && monster.health > 0;
 
+        void Awake()
+        {
+            BindSpawnPoints();
+        }
+
+        internal void BindSpawnPoints()
+        {
+            foreach (var point in 绑定的出生点)
+                if (point) point.BindGate(this);
+        }
+
         void OnEnable()
         {
+            BindSpawnPoints();
             if (!started) 遭遇启动条件.Listen(Activate, true);
             if (waiting != null) waiting.Listen(OnNextSignal, true);
         }
+
         void OnDisable()
         {
             遭遇启动条件.Listen(Activate, false);
             if (waiting != null) waiting.Listen(OnNextSignal, false);
         }
+
         void Start()
         {
             foreach (var a in FindObjectsByType<Arena>(FindObjectsSortMode.None))
                 if (a.gameObject.scene == gameObject.scene) { arena = a; break; }
+            BindSpawnPoints();
             initialized = true;
             if (骷髅标志) 骷髅标志.SetActive(true);
             if (遭遇启动条件.条件 == EncounterSignal.自动) Activate();
         }
+
         public void Activate()
         {
             if (started || !isActiveAndEnabled) return;
@@ -87,45 +117,72 @@ namespace DarkWoods
             遭遇启动条件.Listen(Activate, false);
             WatchNext();
         }
+
         void WatchNext()
         {
             if (waiting != null) waiting.Listen(OnNextSignal, false);
             waiting = WavesStarted < 波次.Count ? 波次[WavesStarted].开始条件 : null;
             if (waiting != null) waiting.Listen(OnNextSignal, true);
         }
+
         void OnNextSignal()
         {
             if (initialized && started && !Unlocked && !living.Exists(Alive)) BeginWave();
         }
+
         void Update()
         {
             if (!arena || !started || Unlocked || living.Exists(Alive)) return;
-            if (WavesStarted == 波次.Count)
+            if (WavesStarted >= TotalWaves)
             {
                 Unlocked = true;
                 if (骷髅标志) 骷髅标志.SetActive(false);
             }
             else if (waiting == null || waiting.条件 == EncounterSignal.自动) BeginWave();
         }
+
         void BeginWave()
         {
-            if (!arena || WavesStarted >= 波次.Count) return;
-            var wave = 波次[WavesStarted++];
+            int total = TotalWaves;
+            if (!arena || WavesStarted >= total) return;
+            int waveNumber = ++WavesStarted;
             living.Clear();
-            foreach (var group in wave.怪物清单)
+
+            // 1. 从所有绑定的怪物出生点刷出属于本波次的怪物
+            foreach (var point in 绑定的出生点)
+                if (point && point.gameObject.activeInHierarchy)
+                    point.SpawnWave(arena, waveNumber, living);
+
+            // 2. 向后兼容旧的波次怪物清单
+            if (waveNumber - 1 < 波次.Count)
             {
-                if (group == null || !group.怪物) continue;
-                var anchor = group.出生位置 ? group.出生位置 : transform;
-                Vector3 origin = group.出生位置 ? anchor.position : transform.TransformPoint(new Vector3(0, .7f, -4));
-                for (int i = 0; i < group.数量; i++)
+                var wave = 波次[waveNumber - 1];
+                if (wave != null && wave.怪物清单 != null)
                 {
-                    var unit = arena.Spawn(group.怪物, origin + anchor.rotation * (group.每只间距 * i));
-                    if (unit) { unit.transform.rotation = anchor.rotation; living.Add(unit); }
+                    foreach (var group in wave.怪物清单)
+                    {
+                        if (group == null || !group.怪物) continue;
+                        var anchor = group.出生位置 ? group.出生位置 : transform;
+                        Vector3 origin = group.出生位置 ? anchor.position : transform.TransformPoint(new Vector3(0, .7f, -4));
+                        for (int i = 0; i < group.数量; i++)
+                        {
+                            var unit = arena.Spawn(group.怪物, origin + anchor.rotation * (group.每只间距 * i));
+                            if (unit) { unit.transform.rotation = anchor.rotation; living.Add(unit); }
+                        }
+                    }
                 }
             }
+
             arena.wave = WavesStarted;
             Hunter.Current?.WaveChanged(WavesStarted);
             WatchNext();
+        }
+
+        void OnDrawGizmosSelected()
+        {
+            Gizmos.color = new Color(1f, 0.35f, 0.15f, 0.85f);
+            foreach (var point in 绑定的出生点)
+                if (point) Gizmos.DrawLine(transform.position + Vector3.up * 1.8f, point.transform.position + Vector3.up * 0.25f);
         }
     }
 }

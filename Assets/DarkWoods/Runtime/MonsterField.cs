@@ -18,7 +18,7 @@ namespace DarkWoods
             var next = transform.position + dir * distance;
             if (!flyingWorker && Physics.Raycast(next + Vector3.up * .3f, Vector3.down, out var ground, 4, -1, QueryTriggerInteraction.Ignore)
                 && !ground.transform.IsChildOf(transform) && ground.normal.y > .5f)
-                next.y = ground.point.y + (Major ? 0 : .66f);
+                next.y = ground.point.y + (Major || data.种类 == Family.共享单车 ? 0 : .66f);
             transform.position = next;
         }
         internal void FusionDamage(float damage)

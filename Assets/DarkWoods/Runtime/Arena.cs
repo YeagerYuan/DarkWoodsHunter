@@ -44,6 +44,8 @@ namespace DarkWoods
             foreach(var point in objects.Where(o=>o.类型==Role.怪物布设&&o.波次==0))FromPoint(point);
             if(训练场补给&&!objects.Any(o=>o.类型==Role.弹药桌)&&library.补给台){var table=Instantiate(library.补给台,spawnPosition+player.transform.forward*2+player.transform.right*1.5f,player.transform.rotation);RefreshObjects();}
             if(mode==Mode.白盒)Whitebox(0);
+            foreach (var gate in FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (gate.gameObject.scene == gameObject.scene) gate.BindSpawnPoints();
             encounterPoints = FindObjectsByType<EncounterSpawnPoint>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .Where(p => p.gameObject.scene == gameObject.scene).ToArray();
             foreach (var point in encounterPoints) point.Initialize(this);
