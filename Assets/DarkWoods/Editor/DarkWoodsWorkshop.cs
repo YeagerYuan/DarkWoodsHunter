@@ -48,6 +48,11 @@ namespace DarkWoods.EditorTools
                     if (GUILayout.Button("移动锤")) LevelKitEditor.Hammer();
                     EditorGUILayout.EndHorizontal();
                     EditorGUILayout.BeginHorizontal();
+                    if (GUILayout.Button("停机坪大厦")) LevelKitEditor.HelipadBuilding();
+                    if (GUILayout.Button("直升机")) LevelKitEditor.Helicopter();
+                    if (GUILayout.Button("升降梯")) LevelKitEditor.Elevator();
+                    EditorGUILayout.EndHorizontal();
+                    EditorGUILayout.BeginHorizontal();
                     if(GUILayout.Button("喷射装置"))Place(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Prefabs/颜色机关/喷射装置.prefab"));
                     if(GUILayout.Button("普通双扇门"))LevelKitEditor.Door();
                     if(GUILayout.Button("怪物门"))LevelKitEditor.MonsterDoor();
@@ -80,6 +85,7 @@ namespace DarkWoods.EditorTools
                     if(chosen&&GUILayout.Button("放置所选原型"))Point(Role.怪物布设,chosen);
                     var selected=Selection.activeGameObject?Selection.activeGameObject.GetComponentInParent<ArenaObject>():null;
                     if (selectedGate) EditorOf(selectedGate);
+                    else if (selection && selection.TryGetComponent<Elevator>(out var elevator)) EditorOf(elevator);
                     else if (selection && selection.TryGetComponent<MovingHammer>(out var hammer)) EditorOf(hammer);
                     else if (selection && selection.TryGetComponent<HazardTile>(out var hazard)) EditorOf(hazard);
                     else if (selection && selection.TryGetComponent<PlayerRegion>(out var region)) EditorOf(region);

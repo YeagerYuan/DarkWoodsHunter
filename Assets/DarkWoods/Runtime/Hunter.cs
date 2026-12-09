@@ -302,7 +302,7 @@ A("Use").WasPressedThisFrame()){arena.Interact(this);if(bag)return;}
                 {
                     bool opened = button.Shoot(color);
                     var tint = Effects.Polar((int)button.颜色);
-                    Feedback(opened ? "门禁已触发" : color != (int)button.颜色 ? "按钮颜色不匹配" : "门正在移动或未绑定", tint);
+                    Feedback(opened ? "机关已触发" : color != (int)button.颜色 ? "按钮颜色不匹配" : "机关正在运行或未绑定", tint);
                     CombatVfx.Burst(hit.point, tint, 5);
                 }
                 return;

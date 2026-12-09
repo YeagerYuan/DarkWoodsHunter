@@ -16,6 +16,9 @@ namespace DarkWoods.EditorTools
         [MenuItem("GameObject/极性关卡/岩浆地块", false, 13)] public static void LavaTile() => PlacePrefab("Assets/DarkWoods/Game/Prefabs/陷阱机关/岩浆地块.prefab");
         [MenuItem("GameObject/极性关卡/地刺地块", false, 14)] public static void SpikeTile() => PlacePrefab("Assets/DarkWoods/Game/Prefabs/陷阱机关/地刺地块.prefab");
         [MenuItem("GameObject/极性关卡/移动锤", false, 15)] public static void Hammer() => PlacePrefab("Assets/DarkWoods/Game/Prefabs/陷阱机关/移动锤.prefab");
+        [MenuItem("GameObject/极性关卡/停机坪大厦", false, 16)] public static void HelipadBuilding() => PlacePrefab("Assets/DarkWoods/prefab/停机坪大厦.prefab");
+        [MenuItem("GameObject/极性关卡/直升机", false, 17)] public static void Helicopter() => PlacePrefab("Assets/DarkWoods/prefab/直升机.prefab");
+        [MenuItem("GameObject/极性关卡/升降梯", false, 18)] public static void Elevator() => PlacePrefab("Assets/DarkWoods/prefab/升降梯.prefab");
         [MenuItem("GameObject/极性关卡/将选中物体设为滑铲表面", false, 20)] public static void Surface()
         {
             foreach (var obj in Selection.gameObjects)
