@@ -45,7 +45,8 @@
 - **已知待办**：
   - **跨会话持久存档**：记忆体电脑当前仅在本次游玩当前关卡内有效（按 `P` 重开或退出清除），后续打包版本需要接入本地持久化存档文件（复活点已单独管理以方便接入）。
   - 刀刃划障碍物的新原创金属擦划音效已验证导入，听感待用户实机试听微调。
-- **美术方向**：黑暗科幻三渲二风格（已全面接入 `DarkWoods/Toon Surface`、`DarkWoods/Toon Lava` 及 `DarkWoods/Toon Post Outline` 全屏墨线描边）；对外描述核心玩法时避免生硬术语（如直接写“红蓝极性对抗”）。
+- **美术方向**：2026-12-10 起按用户决定改为写实方向（后末世、雾中的粗粝混凝土巨构），**三渲二与全屏描边已全项目关闭**：两个 Renderer 上的 `DarkWoodsToonOutline` 特性已停用，`Assets/DarkWoods/Game/Materials` 与 `Assets/Art` 下原用 `DarkWoods/Toon Surface` 的 106 个材质已改回 URP Lit（效果等同 `工具 → 渲染风格 → 恢复标准 URP Lit 材质`）。不要再执行「应用全项目三渲二风格」。`Effects.cs` 运行时生成的物体和 `M_ToonLava` 仍在用三渲二着色器，等对应美术重做时再替换。新手关的美术在 `新手教程关_巨构版.unity` 上制作，该场景已定稿并锁定（`工具 → 巨构重构 → 1` 在场景存在时不再重建）；只沿用白盒结构，其余美术素材从头制作，原始素材放在仓库根目录的 `美术素材/`（不进 git）。对外描述核心玩法时避免生硬术语（如直接写“红蓝极性对抗”）。
 
 ## 4. 记忆同步约定
+- HUD、开发者出生点弹窗和触屏按钮共用项目内的 Noto Sans CJK SC 字体。字体由 Git LFS 管理，许可证在 `ThirdPartyNotices/NotoSansCJK-OFL.txt`。
 - 后续在 Codex 或 Antigravity 中完成新功能、数值规则变更或处理待办后，请同步更新本文件与 `DEVLOG.md`。

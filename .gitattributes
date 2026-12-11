@@ -159,6 +159,11 @@ Packages/packages-lock.json linguist-generated
 # Documents
 *.pdf                   lfs
 
+# 光照烘焙数据（APV 探针 Cell 数据），单文件可达数十 MB
+*.CellData.bytes        lfs
+*.CellOptionalData.bytes lfs
+*.CellSupportData.bytes lfs
+
 # ETC
 *.a                     lfs
 *.reason                lfs

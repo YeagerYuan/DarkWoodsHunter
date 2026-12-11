@@ -43,12 +43,11 @@ namespace DarkWoods
             foreach(var element in battle.Query<VisualElement>().ToList())element.pickingMode=PickingMode.Ignore;
             root.pickingMode=PickingMode.Ignore;document.rootVisualElement.pickingMode=PickingMode.Ignore;
             SetupPack(); SetupSettings();
-            // Native font fallback covers dynamic monster names and player-created levels on Windows.
-            var face = Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","PingFang SC","Noto Sans CJK SC","SimHei","Arial"}, 18);
-            if(face) {runtimeFont=face;root.style.unityFontDefinition = FontDefinition.FromFont(face);}
+            root.style.unityFontDefinition = FontDefinition.FromFont(UiFont);
         }
-        Font runtimeFont;
-        void OnDestroy(){if(runtimeFont)Destroy(runtimeFont);}
+
+        internal static Font UiFont => Resources.Load<Font>("DarkWoodsUI/NotoSansCJKsc-Regular");
+
         static void Show(VisualElement e,bool on){var value=on?DisplayStyle.Flex:DisplayStyle.None;if(e.style.display.value!=value||e.style.display.keyword==StyleKeyword.Null)e.style.display=value;}
         void Write(string key,string value){var label=labels[key];if(label.text!=value)label.text=value;}
         void Bar(string key,float fraction){bars[key].style.width=Length.Percent(100*Mathf.Clamp01(fraction));}

@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: "M_\u5DE8\u6784\u6DF7\u51DD\u571F"
+  m_Shader: {fileID: 4800000, guid: 5df0ed7f92eb946b89c3587adb18c4ba, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _AlbedoArray:
+        m_Texture: {fileID: 4738237435396139916, guid: b492d862dde8b4677aac719485d69399, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskArray:
+        m_Texture: {fileID: 4738237435396139916, guid: 4e0796257079e428f891b246fd68d9b5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalArray:
+        m_Texture: {fileID: 4738237435396139916, guid: 504169ca7b8a94a35ac9398f0bc6e828, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoofHeights:
+        m_Texture: {fileID: 2800000, guid: aa3c7841075584ddca98fcd193f6cd22, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SunDepths:
+        m_Texture: {fileID: 2800000, guid: e3e6adabba393442f93a8f76d003e871, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BrushedAmount: 0.48
+    - _BrushedMeters: 2.5
+    - _DamageAmount: 0.78
+    - _DamagedMeters: 5
+    - _FloorMeters: 3
+    - _LayerAmount: 0.62
+    - _LayerMeters: 1.55
+    - _MacroAmount: 0.9
+    - _MossAmount: 0.76
+    - _MossMeters: 3
+    - _StainedMeters: 2
+    - _WallMeters: 2.71
+    - _WetAmount: 0.75
+    m_Colors:
+    - _OverallTint: {r: 0.97999996, g: 0.98499995, b: 0.98999995, a: 1}
+    - _RoofRect: {r: -401, g: -91, b: 0.0012468828, a: 0.002762431}
+    - _SunRect: {r: -172.3428, g: -464.3994, b: 0.0019203529, a: 0.001133758}
+    - _SunU: {r: -0.20829198, g: 0, b: 0.97806674, a: 0}
+    - _SunV: {r: 0.4586416, g: 0.8832371, b: 0.09767366, a: 0}
+    - _ToSun: {r: -0.8638648, g: 0.46892667, b: -0.1839712, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

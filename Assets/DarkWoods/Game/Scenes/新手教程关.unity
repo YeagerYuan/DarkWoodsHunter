@@ -31860,7 +31860,7 @@ MeshCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 5
   m_Convex: 0
   m_CookingOptions: 30
@@ -72150,7 +72150,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8634703267171878352, guid: 3b5816e84bc25ed41a6ac252ca999478, type: 3}
       propertyPath: m_LocalScale.x
-      value: -13.885806
+      value: 13.885806
       objectReference: {fileID: 0}
     - target: {fileID: 8634703267171878352, guid: 3b5816e84bc25ed41a6ac252ca999478, type: 3}
       propertyPath: m_LocalScale.z

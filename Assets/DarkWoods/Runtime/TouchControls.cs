@@ -39,7 +39,7 @@ namespace DarkWoods
         }
         void Build(Arena world){
             thumb=SpriteFrom("VirtualJoystick_Thumb");background=SpriteFrom("VirtualJoystick_Background");
-            font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Arial"},19);
+            font=HunterHUD.UiFont;
             foreach(bool left in new[]{true,false}){
                 var pad=ImageAt(transform,left?"移动摇杆":"视角摇杆",new Vector2(left?0:1,0),new Vector2(left?108:-145,125),Vector2.one*160,background);
                 var handle=ImageAt(pad,"摇杆帽",Vector2.one*.5f,Vector2.zero,Vector2.one*72,thumb);
@@ -55,7 +55,7 @@ namespace DarkWoods
             Button("护盾",new Vector2(-153,265),"leftTrigger");Button("蹲",new Vector2(-245,107),"buttonEast");
             Button("红",new Vector2(-520,47),"dpad/left");Button("蓝",new Vector2(-440,47),"dpad/right");Button("刀",new Vector2(-360,47),"dpad/down");
         }
-        void OnDestroy(){if(thumb)Destroy(thumb);if(background)Destroy(background);if(font)Destroy(font);}
+        void OnDestroy(){if(thumb)Destroy(thumb);if(background)Destroy(background);}
     }
 }
 

@@ -20,7 +20,7 @@ namespace DarkWoods
             var label=t.gameObject.AddComponent<Text>();label.font=font;label.fontSize=20;label.text=value;label.color=Color.white;label.alignment=TextAnchor.MiddleCenter;label.raycastTarget=false;return label;
         }
         public void Init(DevDebugController controller){
-            dev=controller;font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","SimHei","Arial"},20);
+            dev=controller;font=HunterHUD.UiFont;
             var c=Rect("开发者传送与读数",transform);var cv=c.gameObject.AddComponent<Canvas>();cv.renderMode=RenderMode.ScreenSpaceOverlay;cv.sortingOrder=20;
             var scale=c.gameObject.AddComponent<CanvasScaler>();scale.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scale.referenceResolution=new Vector2(1280,720);scale.matchWidthOrHeight=.5f;
             c.gameObject.AddComponent<GraphicRaycaster>();var p=Rect("出生点列表",c);panel=p.gameObject;Place(p,Vector2.one*.5f,Vector2.one*.5f,new Vector2(-210,-175),new Vector2(210,175));
@@ -41,7 +41,6 @@ namespace DarkWoods
                 var b=r.gameObject.AddComponent<Button>();b.onClick.AddListener(()=>dev.Teleport(index));Caption(r,dev.Label(i));}
         }
         public void Status(string text){status.text=text;}
-        void OnDestroy(){if(font)Destroy(font);}
     }
 }
 #endif
