@@ -183,6 +183,7 @@ if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);if(tab==4)return;
                         area.Add(picker);
                     }
                 }
+                ActionButton("视角模式（快捷键 C）：" + (h.ThirdPersonPreview ? "第三人称预览" : "第一人称"), () => { h.SetThirdPersonPreview(!h.ThirdPersonPreview); BuildOptions(); });
                 Number("视角灵敏度",.1f,4,h.sensitivity,v=>{h.sensitivity=v;PlayerPrefs.SetFloat("DarkWoods.Mouse",v);PlayerPrefs.Save();});
                 Number("玩家生命上限",50,500,b.生命上限,v=>{b.生命上限=v;h.health=Mathf.Min(h.health,v);});
                 Number("共享体力上限",50,500,b.体力上限,v=>{b.体力上限=v;h.stamina=Mathf.Min(h.stamina,v);});

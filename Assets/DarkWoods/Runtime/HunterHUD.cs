@@ -73,6 +73,7 @@ namespace DarkWoods
         void LateUpdate()
         {
             if(root==null||!h.arena||h.pack==null)return;
+            if(DriveUi())return;
             UpdateSearch();
             Show(bag,h.bag);Show(settings,h.tuning);Show(wheel,h.wheel);
             bool visible=true;

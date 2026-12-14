@@ -1,0 +1,108 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: "\u76D0\u8680\u6DF7\u51DD\u571F\u4E0E\u70E4\u6F06"
+  m_Shader: {fileID: 4800000, guid: ae8c14c64ba542b44a37528082031bb8, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Basin:
+        m_Texture: {fileID: 8900000, guid: 524abc009cf6b8240a0a71296a018e61, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Cage:
+        m_Texture: {fileID: 2800000, guid: 3e24eb380b1775542bec39c44cc9d02e, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CastBase:
+        m_Texture: {fileID: 2800000, guid: 3e1a3e6a23fc5ee282cc4bfc4fa2768b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CastMicro:
+        m_Texture: {fileID: 2800000, guid: 8e77090765215a30b573ef2b0b422ba1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CastRough:
+        m_Texture: {fileID: 2800000, guid: e16501808a1d58dcab8caacac9709d01, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _IronBase:
+        m_Texture: {fileID: 2800000, guid: 3c34bdb4c2d45c5b932074e8cd11b814, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _IronMicro:
+        m_Texture: {fileID: 2800000, guid: 1707058f51bd51db942c23970a281a08, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _IronRough:
+        m_Texture: {fileID: 2800000, guid: 9b5fa4a16b3a507093b698aa529945a0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Lower:
+        m_Texture: {fileID: 8900000, guid: ad88dfd8b02f6c243b826c3a021602de, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _North:
+        m_Texture: {fileID: 8900000, guid: bdee0bd551fb70f43aa103f9d3af9392, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Quay:
+        m_Texture: {fileID: 8900000, guid: 7e4ff6b4bb917c24b882773bc1c74bb4, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoadBase:
+        m_Texture: {fileID: 2800000, guid: bb5e3d2d10415769a56ec78e45cbf1f6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoadMicro:
+        m_Texture: {fileID: 2800000, guid: b55d1a6ded3051f59f0efdf4c7421f25, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoadRough:
+        m_Texture: {fileID: 2800000, guid: 198c08525ab9593d892aa4d97f0aec05, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Shelter:
+        m_Texture: {fileID: 11700000, guid: f980180f454ebeb489ad4d5684bdf833, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SlabBase:
+        m_Texture: {fileID: 2800000, guid: f1249b46ac905df382fe0ac32a8b84a3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SlabMicro:
+        m_Texture: {fileID: 2800000, guid: 2aacac3ee8d659e39f4ea9341ca0fd41, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SlabRough:
+        m_Texture: {fileID: 2800000, guid: 9372528d27e252c2bdae58c942a4f60a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Tidal:
+        m_Texture: {fileID: 2800000, guid: 5349c1c628a593b47947a902bfdd940b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _MarineAge: 0.86
+    - _ShelterMix: 0.91
+    m_Colors: []
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

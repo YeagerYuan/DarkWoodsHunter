@@ -174,3 +174,8 @@ Packages/packages-lock.json linguist-generated
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
+
+# 灰潮港自定义二进制网格与二进制烘焙数据
+*.bwmesh                   lfs
+HarbourNav.asset           lfs
+OcclusionCullingData.asset lfs

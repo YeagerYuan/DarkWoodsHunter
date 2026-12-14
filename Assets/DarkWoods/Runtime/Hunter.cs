@@ -84,7 +84,20 @@ namespace DarkWoods
         void ShotVisual(Vector3 endpoint){var muzzle=eye.transform.TransformPoint(new Vector3(.17f,-.14f,.55f));CombatVfx.Shot(muzzle,endpoint,Classic?new Color(1,.72f,.27f):Effects.Polar(slot),showTraces);}
         GameObject dressing;float guardPose;
         CharacterController motor; AudioSource audioOut; Transform weaponMount; GameObject held;
+        HunterBody body;
         public bool Sliding { get; private set; }
+        public Vector3 LocalMoveVelocity { get; private set; }
+        public bool IsSprinting => wasSprinting;
+        public float WalkReferenceSpeed => balance ? (slot == 2 ? balance.持刀走跑蹲.x : balance.持枪走跑蹲.x) : 4.5f;
+        public bool ThirdPersonPreview { get; private set; }
+        public event System.Action Jumped;
+        public event System.Action WeaponFired;
+        public void SetThirdPersonPreview(bool enabled)
+        {
+            if (ThirdPersonPreview == enabled) return;
+            ThirdPersonPreview = enabled;
+            Notice(enabled ? "已切换：第三人称视角预览（按 C 切回）" : "已切换：第一人称视角");
+        }
         bool wasSprinting, sprintToggled, carryingSlide;
         Vector3 carriedVelocity;
         public LootContainer Searching { get; private set; }
@@ -128,6 +141,7 @@ namespace DarkWoods
             health = balance.生命上限; stamina = balance.体力上限;
             guard = exhausted = bag = tuning = wheel = false;
             pitch = crouch = slideLean = recoil = vertical = stagger = broken = reloadEnd = slideReady = 0;
+            LocalMoveVelocity = Vector3.zero;
             healStart = -100; selectedKit = null; Searching = null;
             Lock(true); Notice(checkpoint.HasValue ? "已在记忆体电脑旁复活" : "已在关卡入口复活");
         }
@@ -157,6 +171,8 @@ namespace DarkWoods
             dressing=Effects.Shape("急救绷带",PrimitiveType.Cylinder,eye.transform,Vector3.zero,new Vector3(.055f,.0425f,.055f),new Color(.92f,.91f,.80f));dressing.SetActive(false);
             if(arena.mode==Arena.Mode.恐怖){var l=eye.gameObject.AddComponent<Light>();l.type=LightType.Spot;l.range=12;l.spotAngle=50;l.intensity=3;}
             SetView();Lock(true);
+            body = gameObject.AddComponent<HunterBody>();
+            body.Bind(this);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 dev=gameObject.AddComponent<DevDebugController>();
 #endif
@@ -237,6 +253,7 @@ if(dev && dev.InputTick()){guard=false;return;}
             if (!bag) Searching = null;
             if (bag && Searching && A("Use").WasPressedThisFrame()) { bag=false; Searching=null; Lock(true); return; }
             if(bag||tuning){guard=false;return;}CheckEquippedWeapon();
+            if(Keyboard.current!=null && Keyboard.current.cKey.wasPressedThisFrame && !wheel) SetThirdPersonPreview(!ThirdPersonPreview);
             if(arena.IsPolarity&&A("Wheel").WasPressedThisFrame()){wheel=true;Lock(false);selectedKit=null;GetComponent<HunterHUD>().BeginWheel();}
             if(wheel){GetComponent<HunterHUD>().TrackWheel(Look());if(A("Guard").WasPressedThisFrame()){wheel=false;Lock(true);return;}if(A("Wheel").WasReleasedThisFrame()){wheel=false;Lock(true);Heal(selectedKit);}guard=false;return;}
             if(A("Red").WasPressedThisFrame())Select(0);if(A("Blue").WasPressedThisFrame())Select(1);if(A("Knife").WasPressedThisFrame())Select(2);
@@ -266,13 +283,13 @@ A("Use").WasPressedThisFrame()){arena.Interact(this);if(bag)return;}
         {
             if(!Armed||guard||Healing||reloadEnd>0||Time.time<equipEnd||Time.time<nextShot||arena.mode==Arena.Mode.恐怖||arena.mode==Arena.Mode.基础)return;
             if(arena.mode==Arena.Mode.射击){
-                if(sampleAmmo[sampleWeapon]<=0){Sound("S_Empty");return;}sampleAmmo[sampleWeapon]--;nextShot=Time.time+(sampleWeapon==0?.12f:.3f);
+                if(sampleAmmo[sampleWeapon]<=0){Sound("S_Empty");return;}sampleAmmo[sampleWeapon]--;nextShot=Time.time+(sampleWeapon==0?.12f:.3f);WeaponFired?.Invoke();
                 ShotVisual(eye.transform.position+eye.transform.forward*60);if(sampleWeapon==2){SampleGrenade.Throw(eye.transform.position+eye.transform.forward*.55f,eye.transform.forward);WeaponSound("S_Rifle");return;}
                 if(Physics.Raycast(eye.transform.position,eye.transform.forward,out var hit,180,-1,QueryTriggerInteraction.Ignore)){if(HitBarrier(hit,null,false)){recoil=.055f;WeaponSound(sampleWeapon==0?"S_Rifle":"S_Pistol");return;}if(arena.localMatch&&arena.localMatch.DamageGuest(hit.collider,0,30))return;var npc=hit.collider.GetComponentInParent<Monster>();if(npc)npc.Hit(hit.collider,0,sampleWeapon==0?30:38,2);var target=hit.collider.GetComponentInParent<ArenaObject>();if(target)target.TargetHit(35);}
                 recoil=.055f;WeaponSound(sampleWeapon==0?"S_Rifle":"S_Pistol");return;
             }
             inspecting=0;bool blade=slot==2;if(!blade && magazine[slot]<=0){Sound("S_Empty");return;}
-            if(!blade){magazine[slot]--;spent[slot]++;fired++;}
+            if(!blade){magazine[slot]--;spent[slot]++;fired++;WeaponFired?.Invoke();}
             var round=Weapon;float hitDamage=arena.mode==Arena.Mode.经典靶场?(blade?(heavy?100:50):slot==0?36:26):round.damage;nextShot=Time.time+60/Mathf.Max(1,Classic&&slot==0?600:round.rpm);
             if(blade)WeaponSound(bayonet.Attack(heavy));
             else if(Classic)WeaponSound(slot==0?"S_Rifle":suppressed?"S_Suppressed":"S_Pistol");
@@ -362,6 +379,7 @@ A("Use").WasPressedThisFrame()){arena.Interact(this);if(bag)return;}
             Sound("S_Hit");if(health==0){guard=false;Lock(false);}
         }
         void Update(){
+            if(DriveTick())return;
             if(health<=0)Respawn();
             Actions();if(!motor)return;
             if(reloadEnd>0&&Time.time>=reloadEnd){if(arena.mode==Arena.Mode.经典靶场){int n=Mathf.Min(Capacity-magazine[pendingReload],classicSpare[pendingReload]);classicSpare[pendingReload]-=n;magazine[pendingReload]+=n;}else 
@@ -374,7 +392,7 @@ magazine[pendingReload]+=pack.Spend((Item)pendingReload,CapacityFor(pendingReloa
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 && !(dev && dev.Popup)
 #endif
-) Move(); else ResetSlide();
+) Move(); else { ResetSlide(); LocalMoveVelocity = Vector3.zero; }
             recoil=Mathf.MoveTowards(recoil,0,Time.deltaTime*.3f);
             float lift=equipEnd>Time.time?Mathf.Clamp01((equipEnd-Time.time)/Mathf.Max(.02f,equipEnd-equipStart)):0;
             if(outgoing){
@@ -397,17 +415,52 @@ magazine[pendingReload]+=pack.Spend((Item)pendingReload,CapacityFor(pendingReloa
                 float dressingPose=Healing?Mathf.Clamp01(Mathf.Min(HealFraction,1-HealFraction)*12):0;
                 weaponMount.localPosition+=Vector3.down*(guardPose*.24f+reloadPose*.06f+dressingPose*.46f);
                 weaponMount.localRotation*=Quaternion.Euler(18*guardPose+reloadPose*12,0,guardPose*21+reloadPose*24+dressingPose*28);
-                dressing.SetActive(Healing);if(Healing){float t=Time.time-healStart;dressing.transform.localPosition=new Vector3(.01f,-.12f+.02f*Mathf.Sin(t*9),.33f);dressing.transform.localRotation=Quaternion.Euler(20,10,80+15*Mathf.Sin(t*6));}
+                dressing.SetActive(Healing && !ThirdPersonPreview);if(Healing){float t=Time.time-healStart;dressing.transform.localPosition=new Vector3(.01f,-.12f+.02f*Mathf.Sin(t*9),.33f);dressing.transform.localRotation=Quaternion.Euler(20,10,80+15*Mathf.Sin(t*6));}
                 eye.fieldOfView=77-2*Mathf.Clamp01(1-(Time.time-defenseTime)*8)*(absorbed?1:0)-recoil*18;
             }
+            if (weaponMount) weaponMount.gameObject.SetActive(!ThirdPersonPreview);
             slideLean = Mathf.MoveTowards(slideLean, Sliding ? 1f : 0f, Time.deltaTime * 7);
-            eye.transform.localPosition=Vector3.up*(motor.height-.14f);eye.transform.localRotation=Quaternion.Euler(pitch-recoil*24,0,-3f*slideLean);
+            UpdateCameraTransform();
+        }
+        void UpdateCameraTransform()
+        {
+            if (!ThirdPersonPreview)
+            {
+                eye.transform.localPosition = Vector3.up * (motor.height - .14f);
+                eye.transform.localRotation = Quaternion.Euler(pitch - recoil * 24, 0, -3f * slideLean);
+                return;
+            }
+
+            Quaternion aimRot = Quaternion.Euler(pitch, 0f, -2.5f * slideLean);
+            Vector3 pivotLocal = Vector3.up * Mathf.Lerp(1.48f, 0.94f, crouch);
+            Vector3 desiredLocal = pivotLocal + aimRot * new Vector3(0.42f, 0.08f, -2.55f);
+
+            Vector3 pivotWorld = transform.TransformPoint(pivotLocal);
+            Vector3 desiredWorld = transform.TransformPoint(desiredLocal);
+            Vector3 toCam = desiredWorld - pivotWorld;
+            float maxDist = toCam.magnitude;
+            Vector3 finalWorld = desiredWorld;
+
+            if (maxDist > 0.05f)
+            {
+                Vector3 dir = toCam / maxDist;
+                float closest = maxDist;
+                foreach (var hit in Physics.SphereCastAll(pivotWorld, 0.16f, dir, maxDist, -1, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.transform.IsChildOf(transform)) continue;
+                    if (hit.distance < closest) closest = hit.distance;
+                }
+                finalWorld = pivotWorld + dir * Mathf.Max(0.35f, closest - 0.05f);
+            }
+
+            eye.transform.position = finalWorld;
+            eye.transform.localRotation = aimRot;
         }
         public void Launch(ArenaObject target,float time,float height){
             #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if(dev && dev.Flying)return;
 #endif
-            RestoreFlight();vertical=Mathf.Sqrt(2*18*Mathf.Max(.5f,height));if(!target)return;
+            RestoreFlight();vertical=Mathf.Sqrt(2*18*Mathf.Max(.5f,height));Jumped?.Invoke();if(!target)return;
             var diff=target.transform.position-transform.position;time=Mathf.Max(time,new Vector2(diff.x,diff.z).magnitude/11.5f,Mathf.Sqrt(2*Mathf.Abs(diff.y)/18)+.48f);
             launchFrom=transform.position;flightTarget=target.transform.position+Vector3.up*.025f;flightStart=Time.time;flightTime=time;flight=new Vector3(diff.x,0,diff.z)/time;vertical=diff.y/time+9*time;flightEnd=Time.time+time;landing=target;
             ignored=arena.objects.Where(o=>o&&o.类型==Role.弹射浮台).SelectMany(o=>o.GetComponentsInChildren<Collider>()).ToArray();
@@ -501,6 +554,7 @@ if(dev && dev.Flying){ResetSlide();dev.Fly(A("Move").ReadValue<Vector2>(),A("Jum
                     Sliding = false;
                 }
                 vertical=6.4f; stamina-=balance.跳跃消耗;
+                Jumped?.Invoke();
                 FieldSound("Jump",.75f);
             }
             vertical-=18*Time.deltaTime;
@@ -523,7 +577,9 @@ if(dev && dev.Flying){ResetSlide();dev.Fly(A("Move").ReadValue<Vector2>(),A("Jum
             if ((collisions & CollisionFlags.Above) != 0 && vertical>0) vertical=0;
             if (wasDashing && (collisions & CollisionFlags.Sides) != 0) dashRemaining = 0;
             if (!wasDashing && !onSurface) FollowStepDown(grounded,velocity);
-            float advanced = Vector3.Dot(transform.position - before, Sliding ? slideDirection : wish);
+            Vector3 frameDelta = transform.position - before;
+            LocalMoveVelocity = Time.deltaTime > 1e-4f ? transform.InverseTransformDirection(frameDelta / Time.deltaTime) : Vector3.zero;
+            float advanced = Vector3.Dot(frameDelta, Sliding ? slideDirection : wish);
             if (!onSurface && Sliding && (collisions & CollisionFlags.Sides) != 0 && advanced < velocity.magnitude * Time.deltaTime * .25f)
                 Sliding = false;
             wasSprinting = sprint && grounded && vertical <= 0 && advanced > speed * Time.deltaTime * .4f;
