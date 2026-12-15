@@ -15,7 +15,7 @@ namespace DarkWoods
         public void PickupSample(int type){sampleWeapon=Mathf.Clamp(type,0,2);sampleAmmo[sampleWeapon]=sampleWeapon==0?30:sampleWeapon==1?12:4;SetView();Notice(new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]);WeaponSound("S_Draw");}
          public int hits,fired; public float damageDealt;public string message=""; public float messageEnd;
         public bool Grounded=>motor && motor.enabled && (motor.isGrounded || (vertical<=0 && Physics.Raycast(transform.position+Vector3.up*.08f,Vector3.down,.20f,-1,QueryTriggerInteraction.Ignore)));
-        public bool Frozen=>bag||tuning||map||cinematic||health<=0;
+        public bool Frozen=>bag||tuning||map||cinematic||health<=0||framingPanel!=null;
         // 全屏地图打开、特殊区域过场播放时冻结角色操作。
         public bool map,cinematic;
         public bool Armed => !arena.IsPolarity || pack.Equipped(slot)!=null;
@@ -33,7 +33,7 @@ namespace DarkWoods
                 return;
             }
             guard=false; reloadEnd=0;
-            if (held) { Destroy(held); held=null; }
+            if (held) { Destroy(held); held=null; orchid=null; }
             for (int i=2;i>=0;i--)
             {
                 if (pack.At(pack.GearStart+i)==null) continue;
@@ -83,7 +83,18 @@ namespace DarkWoods
         readonly System.Collections.Generic.Queue<(float when,float damage)> recent=new();
         public float Dps {get{while(recent.Count>0&&Time.time-recent.Peek().when>1)recent.Dequeue();return recent.Sum(p=>p.damage);}}
         void Feedback(string text,Color tint){feedback=text;feedbackColor=tint;feedbackTime=Time.time;}
-        void ShotVisual(Vector3 endpoint){var muzzle=eye.transform.TransformPoint(new Vector3(.17f,-.14f,.55f));CombatVfx.Shot(muzzle,endpoint,Classic?new Color(1,.72f,.27f):Effects.Polar(slot),showTraces);}
+        OrchidView orchid;
+        void ShotVisual(Vector3 endpoint)
+        {
+            if (orchid && orchid.isActiveAndEnabled)
+            {
+                // The imported clip already includes the flash and sparks.
+                if (showTraces) CombatVfx.Trace(orchid.PulseOrigin, endpoint, Effects.Polar(slot));
+                return;
+            }
+            var muzzle = eye.transform.TransformPoint(new Vector3(.17f,-.14f,.55f));
+            CombatVfx.Shot(muzzle,endpoint,Classic?new Color(1,.72f,.27f):Effects.Polar(slot),showTraces);
+        }
         GameObject dressing;float guardPose;
         CharacterController motor; AudioSource audioOut; Transform weaponMount; GameObject held;
         HunterBody body;
@@ -206,8 +217,19 @@ dev=gameObject.AddComponent<DevDebugController>();
         void SetView(){
             heldKind = EquippedKind(slot);
             if(held)Destroy(held);
+            orchid = null;
             if(!Armed)return;
             if(arena.mode==Arena.Mode.基础||arena.mode==Arena.Mode.恐怖)return;
+            if (heldKind == Item.红枪 && arena.gameObject.scene.path == "Assets/DarkWoods/Game/Scenes/灰潮港.unity")
+            {
+                var prefab = Resources.Load<GameObject>("OrchidFPS");
+                if (prefab && prefab.TryGetComponent<OrchidView>(out var view))
+                {
+                    orchid = Instantiate(view, weaponMount, false);
+                    held = orchid.gameObject;
+                    return;
+                }
+            }
             if(arena.IsPolarity && UsesScorpion(slot))
             {
                 held = BuildScorpionGeometry(weaponMount, slot, true);
@@ -406,16 +428,18 @@ A("Use").WasPressedThisFrame()){arena.Interact(this);if(bag)return;}
             Sound("S_Hit");if(health==0){guard=false;Lock(false);}
         }
         void Update(){
-            if(DriveTick())return;
+            bool editingView = FramingInput();
+            if(!editingView && DriveTick())return;
             if(health<=0)Respawn();
-            Actions();if(!motor)return;
+            if(!editingView)Actions();
+            if(!motor)return;
             if(reloadEnd>0&&Time.time>=reloadEnd){if(arena.mode==Arena.Mode.经典靶场){int n=Mathf.Min(Capacity-magazine[pendingReload],classicSpare[pendingReload]);classicSpare[pendingReload]-=n;magazine[pendingReload]+=n;}else 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 if(dev && dev.Ammo)magazine[pendingReload]=CapacityFor(pendingReload);else
 #endif
 magazine[pendingReload]+=pack.Spend((Item)pendingReload,CapacityFor(pendingReload)-magazine[pendingReload]);reloadEnd=0;}
             if(Healing){float elapsed=(Time.time-healStart)/Mathf.Max(.1f,balance.治疗时间);if(elapsed>=.9f&&!healPaid&&selectedKit!=null&&pack.items.Remove(selectedKit)){health=Mathf.Min(balance.生命上限,health+balance.治疗量);healPaid=true;}if(elapsed>=1)healStart=-100;}
-            if(!Frozen && !wheel
+            if(!editingView && !Frozen && !wheel
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 && !(dev && dev.Popup)
 #endif
@@ -430,8 +454,10 @@ magazine[pendingReload]+=pack.Spend((Item)pendingReload,CapacityFor(pendingReloa
             }
             bool knife=slot==2 && arena.mode!=Arena.Mode.射击;
             float gunLift=knife?0:lift;
-            weaponMount.localPosition=new Vector3(.16f,-.19f-gunLift*.4f-(reloadEnd>0?.12f:0),.34f-recoil);
-            weaponMount.localRotation=Quaternion.Euler(gunLift*34,0,Mathf.Sin(sway)*1.4f);
+            // Orchid was animated relative to the eye. Its clips include sway and kick.
+            weaponMount.localPosition=orchid ? Vector3.down*(gunLift*.4f) :
+                new Vector3(.16f,-.19f-gunLift*.4f-(reloadEnd>0?.12f:0),.34f-recoil);
+            weaponMount.localRotation=Quaternion.Euler(gunLift*34,0,orchid ? 0 : Mathf.Sin(sway)*1.4f);
             if(held){var silencer=held.transform.Find("SM_USP_Suppressor");if(silencer)silencer.gameObject.SetActive(suppressed);
                 float inspect=Mathf.Sin(Mathf.Clamp01((inspecting-Time.time)/1.4f)*Mathf.PI);
                 weaponMount.localRotation*=Quaternion.Euler(-15*inspect,40*inspect,24*inspect);

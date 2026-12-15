@@ -42,7 +42,10 @@ namespace DarkWoods
         }
         public static void Shot(Vector3 start,Vector3 end,Color tint,bool tracer){
             var g=new GameObject("枪口闪光");g.transform.position=start;Lamp(g.transform,tint,2.5f,5);Object.Destroy(g,.045f);
-            Burst(start,tint,5,.07f);if(!tracer)return;
+            Burst(start,tint,5,.07f);
+            if(tracer)Trace(start,end,tint);
+        }
+        internal static void Trace(Vector3 start,Vector3 end,Color tint){
             var go=new GameObject("极性弹道");var line=go.AddComponent<LineRenderer>();line.sharedMaterial=Beam;line.useWorldSpace=true;line.positionCount=2;
             line.startWidth=.018f;line.endWidth=.009f;line.SetPosition(0,start);line.SetPosition(1,end);
             line.startColor=tint;line.endColor=new Color(tint.r,tint.g,tint.b,.25f);Object.Destroy(go,.075f);

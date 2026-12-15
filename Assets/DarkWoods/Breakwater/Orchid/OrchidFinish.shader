@@ -1,0 +1,131 @@
+Shader "DarkWoods/Orchid Finish"
+{
+    Properties
+    {
+        [MainTexture] _BaseMap("涂装", 2D) = "white" {}
+        [MainColor] _BaseColor("底色", Color) = (1,1,1,1)
+        [Toggle(_ARM_SURFACE)] _ArmSurface("手臂贴图", Float) = 0
+        [Normal] _BumpMap("法线", 2D) = "bump" {}
+        _MetallicGlossMap("表面参数 · 金属 / 光滑 / 遮蔽", 2D) = "white" {}
+        _ArmCoat("手臂涂装", 2D) = "white" {}
+        _Fill("近景补光", Range(0, 1)) = .41
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" }
+        Pass
+        {
+            Tags { "LightMode"="UniversalForwardOnly" }
+            HLSLPROGRAM
+            #pragma editor_sync_compilation
+            #pragma target 3.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma shader_feature_local _ARM_SURFACE
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            TEXTURE2D(_BaseMap);
+            SAMPLER(sampler_BaseMap);
+            TEXTURE2D(_BumpMap);
+            SAMPLER(sampler_BumpMap);
+            TEXTURE2D(_MetallicGlossMap);
+            SAMPLER(sampler_MetallicGlossMap);
+            #if defined(_ARM_SURFACE)
+                TEXTURE2D(_ArmCoat);
+            #endif
+            CBUFFER_START(UnityPerMaterial)
+                half4 _BaseColor;
+                half _Fill;
+            CBUFFER_END
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                half3 normalWS : TEXCOORD1;
+                float2 uv : TEXCOORD2;
+                half4 tangentWS : TEXCOORD3;
+            };
+            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL, float2 uv : TEXCOORD0, float4 tangent : TANGENT)
+            {
+                Varyings o;
+                o.positionWS = TransformObjectToWorld(position);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.normalWS = TransformObjectToWorldNormal(normal);
+                o.uv = uv;
+                o.tangentWS = half4(TransformObjectToWorldDir(tangent.xyz), tangent.w * GetOddNegativeScale());
+                return o;
+            }
+            half4 Frag(Varyings i) : SV_Target
+            {
+                InputData inputData = (InputData)0;
+                inputData.positionWS = i.positionWS;
+                half3 face = NormalizeNormalPerPixel(i.normalWS);
+                half3 tangent = normalize(i.tangentWS.xyz);
+                half3 bitangent = cross(face, tangent) * i.tangentWS.w;
+                half3 detail = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), .74h);
+                inputData.normalWS = normalize(mul(detail, half3x3(tangent, bitangent, face)));
+                inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.positionWS);
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
+                #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
+                    inputData.shadowCoord = ComputeScreenPos(TransformWorldToHClip(i.positionWS));
+                #else
+                    inputData.shadowCoord = TransformWorldToShadowCoord(i.positionWS);
+                #endif
+                inputData.shadowMask = 1;
+                inputData.bakedGI = SampleSH(inputData.normalWS);
+                SurfaceData surface = (SurfaceData)0;
+                surface.albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
+                half4 mask = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, i.uv);
+                #if defined(_ARM_SURFACE)
+                    // Preserve the authored arm panel and joint boundaries beneath the new finish.
+                    surface.albedo *= SAMPLE_TEXTURE2D(_ArmCoat, sampler_BaseMap, i.uv).rgb * 2.55h;
+                #endif
+                surface.metallic = mask.r;
+                surface.smoothness = mask.g;
+                surface.occlusion = mask.b;
+                surface.alpha = 1;
+                half4 lit = UniversalFragmentPBR(inputData, surface);
+                // Low-level skylight for the near field. Broad rough lobes on the glove,
+                // tighter reflections on the exposed alloy. Preserve dark recesses.
+                half3 n = TransformWorldToViewDir(inputData.normalWS);
+                half3 v = TransformWorldToViewDir(inputData.viewDirectionWS);
+                half3 key = normalize(half3(-.64h, .78h, .51h));
+                half gloss = surface.smoothness;
+                half sheen = pow(saturate(dot(n,normalize(key+v))), 14.0h + 124.0h * gloss * gloss);
+                half rim = Pow4(1-saturate(dot(n,v))) * saturate(n.y+.39h);
+                half wrap = saturate(dot(n,key)*.68h+.32h);
+                half visibility = lerp(.18h,1.0h,surface.occlusion);
+                // Use the local probe's broad colour, including the garage and gate.
+                half3 ambient = GlossyEnvironmentReflection(inputData.normalWS, i.positionWS,
+                    .86h, 1.0h, inputData.normalizedScreenSpaceUV);
+                half3 environment = .56h + .56h * saturate(sqrt(max(ambient, 0.0h)) * 1.9h);
+                half3 tint = lerp(half3(.86h,.91h,1),sqrt(saturate(surface.albedo)),surface.metallic*.68h);
+                half3 diffuse = surface.albedo * (.17h + wrap * .67h) * (1-.39h*surface.metallic);
+                half3 spec = tint * (.10h * rim + (.08h+.36h*surface.metallic) * sheen * gloss);
+                // The long, soft reflection is visible mainly on upward-facing satin edges.
+                half3 reflected = reflect(-v,n);
+                half band = 1.0h - smoothstep(.05h, .58h, abs(reflected.y-.57h));
+                half sky = saturate(n.y*.83h + .4h);
+                spec += tint * (.13h * sky * band * gloss * surface.metallic);
+                #if defined(_ARM_SURFACE)
+                    // Soft grazing reflection on the rounded fingers, strongest on the outer edge.
+                    half grazing = 1.0h - saturate(dot(n,v));
+                    spec += half3(.055h,.072h,.086h) * grazing * grazing * (.45h+.55h*sky);
+                #endif
+                lit.rgb = lit.rgb * (.67h+.33h*visibility) + _Fill * environment * visibility * (diffuse+spec);
+                return lit;
+            }
+            ENDHLSL
+        }
+        UsePass "Universal Render Pipeline/Lit/DepthOnly"
+        UsePass "Universal Render Pipeline/Lit/DepthNormals"
+    }
+}

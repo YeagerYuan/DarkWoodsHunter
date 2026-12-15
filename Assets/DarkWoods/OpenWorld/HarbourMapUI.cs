@@ -85,7 +85,7 @@ namespace DarkWoods
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if (kb.mKey.wasPressedThisFrame && !h.bag && !h.tuning && !h.wheel)
+                if (kb.mKey.wasPressedThisFrame && !h.bag && !h.tuning && !h.wheel && (IsOpen || !h.Frozen))
                     Toggle();
                 else if (IsOpen && kb.escapeKey.wasPressedThisFrame)
                     SetOpen(false);
