@@ -57,7 +57,8 @@ namespace DarkWoods
             Show(dash,show&&car);Show(controlsHint,show&&car);
             bool notice=Time.unscaledTime<h.StatusEnd;
             Show(drivePrompt,show&&(notice || !car && near || car && car.RearView));
-            drivePrompt.style.top=Length.Percent(car?9:68);
+            // The long boarding prompt used to cover the hands in the harbour.
+            drivePrompt.style.top=Length.Percent(car ? 9 : harbourHints ? 33 : 68);
             if(car && car.RearView)drivePrompt.text="后视影像    /    松开右键返回";
             else if(notice) drivePrompt.text=h.DriveStatus;
             else if(near)drivePrompt.text="F   /   驾驶  "+near.车型;
