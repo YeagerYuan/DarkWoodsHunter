@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 94ee9c92c3670a6429600a0252fed0a9, type: 3}
+  m_Name: TrafficCarConfig
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.TrafficCarConfig
+  "\u57FA\u7840\u8F66\u9884\u5236\u4F53": {fileID: 3310276049037528282, guid: 14f3d9bcbed4bf9459c8b7694e20aa6e, type: 3}
+  "\u7EA2\u8272\u8F66\u6570\u91CF": 8
+  "\u84DD\u8272\u8F66\u6570\u91CF": 8
+  "\u57FA\u7840\u751F\u547D": 120
+  "\u5DE1\u822A\u901F\u5EA6": 34
+  "\u9003\u7A9C\u901F\u5EA6": 62
+  "\u9003\u7A9C\u6301\u7EED\u79D2": 8
+  "\u8865\u5237\u95F4\u9694\u79D2": 12
+  "\u7EA2\u8272\u6389\u843D\u8868":
+  - "\u7269\u54C1": 0
+    "\u6700\u5C0F\u6570\u91CF": 30
+    "\u6700\u5927\u6570\u91CF": 30
+    "\u6389\u843D\u6982\u7387": 1
+    "\u81EA\u5B9A\u4E49\u9884\u5236\u4F53": {fileID: 0}
+  - "\u7269\u54C1": 2
+    "\u6700\u5C0F\u6570\u91CF": 1
+    "\u6700\u5927\u6570\u91CF": 1
+    "\u6389\u843D\u6982\u7387": 0.55
+    "\u81EA\u5B9A\u4E49\u9884\u5236\u4F53": {fileID: 0}
+  - "\u7269\u54C1": 8
+    "\u6700\u5C0F\u6570\u91CF": 1
+    "\u6700\u5927\u6570\u91CF": 1
+    "\u6389\u843D\u6982\u7387": 0.12
+    "\u81EA\u5B9A\u4E49\u9884\u5236\u4F53": {fileID: 0}
+  - "\u7269\u54C1": 6
+    "\u6700\u5C0F\u6570\u91CF": 1
+    "\u6700\u5927\u6570\u91CF": 1
+    "\u6389\u843D\u6982\u7387": 0.08
+    "\u81EA\u5B9A\u4E49\u9884\u5236\u4F53": {fileID: 0}
+  "\u84DD\u8272\u6389\u843D\u8868":
+  - "\u7269\u54C1": 1
+    "\u6700\u5C0F\u6570\u91CF": 30
+    "\u6700\u5927\u6570\u91CF": 30
+    "\u6389\u843D\u6982\u7387": 1
+    "\u81EA\u5B9A\u4E49\u9884\u5236\u4F53": {fileID: 0}
+  - "\u7269\u54C1": 2
+    "\u6700\u5C0F\u6570\u91CF": 1
+    "\u6700\u5927\u6570\u91CF": 1
+    "\u6389\u843D\u6982\u7387": 0.55
+    "\u81EA\u5B9A\u4E49\u9884\u5236\u4F53": {fileID: 0}
+  - "\u7269\u54C1": 9
+    "\u6700\u5C0F\u6570\u91CF": 1
+    "\u6700\u5927\u6570\u91CF": 1
+    "\u6389\u843D\u6982\u7387": 0.12
+    "\u81EA\u5B9A\u4E49\u9884\u5236\u4F53": {fileID: 0}
+  - "\u7269\u54C1": 7
+    "\u6700\u5C0F\u6570\u91CF": 1
+    "\u6700\u5927\u6570\u91CF": 1
+    "\u6389\u843D\u6982\u7387": 0.08
+    "\u81EA\u5B9A\u4E49\u9884\u5236\u4F53": {fileID: 0}
+  "\u6025\u6551\u5305\u9884\u5236\u4F53": {fileID: 8659272859510622793, guid: 3e5174f2b8793c045b420aba3fa5dcb6, type: 3}
+  "\u7EA2\u67AA\u9884\u5236\u4F53": {fileID: 1830615601437255065, guid: 537df9fc299fb5e45a8fb446e1ec8548, type: 3}
+  "\u84DD\u67AA\u9884\u5236\u4F53": {fileID: 239432997977625471, guid: 43946d4479865d24f9aae71343e7d49d, type: 3}
+  "\u6C99\u6F20\u4E4B\u874E\u7EA2\u9884\u5236\u4F53": {fileID: 7995918457618992323, guid: 7d57f779d5c3623458c850e39514f562, type: 3}
+  "\u6C99\u6F20\u4E4B\u874E\u84DD\u9884\u5236\u4F53": {fileID: 4195177767340632244, guid: 6ae64d68d77f13541aa9f7e1a6aca695, type: 3}
+  "\u58F9\u4E4B\u53CD\u8F6C\u9884\u5236\u4F53": {fileID: 4649636634847894414, guid: e2ecdf3bf7726c542ba6bbcadcb3ff16, type: 3}
+  "\u96F6\u4E4B\u987A\u8F6C\u9884\u5236\u4F53": {fileID: 8708931185413495542, guid: 89ac936c842be664985b8386dca988e4, type: 3}

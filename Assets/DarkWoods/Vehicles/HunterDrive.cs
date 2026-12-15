@@ -99,6 +99,8 @@ namespace DarkWoods
         internal void ResumeWalking(Vector3 position,Quaternion heading)
         {
             if(!Vehicle)return;
+            var ap=Vehicle.GetComponent<TideCarAutopilot>();
+            if(ap&&ap.Active)ap.Cancel(null);
             var car=Vehicle;Vehicle=null;
             car.Park(doorSide);resetHeld=0;
             transform.SetPositionAndRotation(position,heading);
@@ -132,6 +134,12 @@ namespace DarkWoods
                 if(kb!=null && kb.gKey.wasPressedThisFrame)SummonCar();
                 return false;
             }
+            if(cinematic)return true;
+            var autopilot=Vehicle.GetComponent<TideCarAutopilot>();
+            if(map){
+                if(!autopilot||!autopilot.Active)Vehicle.SetDrive(Vector2.zero,false);
+                return true;
+            }
             if(A("Restart").WasPressedThisFrame()){
                 ResumeWalking(arena.spawnPosition,arena.EntryRotation);
                 SceneManager.LoadScene(gameObject.scene.name);return true;
@@ -146,13 +154,23 @@ namespace DarkWoods
                 resetHeld+=Time.deltaTime;
                 if(resetHeld>.12f&&resetHeld<1.05f)DriveNotice("复位中  "+Mathf.RoundToInt(resetHeld/1.05f*100)+"%",.2f);
                 if(resetHeld>=1.05f&&resetHeld<5){
+                    if(autopilot&&autopilot.Active)autopilot.Cancel(null);
                     DriveNotice(Vehicle.Recover()?"车辆已复位":"附近没有安全位置");
                     resetHeld=10;
                 }
             }else resetHeld=0;
             Vehicle.RearView=Mouse.current!=null&&Mouse.current.rightButton.isPressed;
             if(!Vehicle.RearView)Vehicle.Look(Look()*(.094f*sensitivity));
-            Vehicle.SetDrive(A("Move").ReadValue<Vector2>(),A("Jump").IsPressed());
+            var move=A("Move").ReadValue<Vector2>();
+            bool hand=A("Jump").IsPressed();
+            if(autopilot&&autopilot.Active){
+                if(move.sqrMagnitude>.04f||hand){
+                    autopilot.Cancel("已切换回手动驾驶");
+                    Vehicle.SetDrive(move,hand);
+                }
+            }else{
+                Vehicle.SetDrive(move,hand);
+            }
             return true;
         }
     }

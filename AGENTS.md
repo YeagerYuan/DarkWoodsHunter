@@ -26,7 +26,7 @@
    - 疾跑中按 `Ctrl` 滑铲，滑铲中按空格可带水平速度起跳；支持滑铲表面（自动下滑 + `A/D` 横移免体力）。
    - `Q` 沿面朝方向冲刺（默认 0.22s / 4.5m，消耗 30% 体力上限）；支持带碰撞的 ProBuilder 楼梯行走。
    - `P` 重新挑战当前关卡（已从 F1 改为 P）；`I` 打开游戏内调优与选关菜单（已从 Tab 改为 I）；`C` 切换第一人称 / 第三人称动作预览（避开已被开发者调试占用的 `V` 自由飞行键）。
-   - **主角「兰」预制动画接入（`Assets/Art/Characters/兰/`）**：由 `LanPresetBuilder.cs` 自动配置原 FBX 与 URP Lit 材质（`M_ToonLan.mat`），提取去漂移原位 `.anim` 片段并构建 `ABP_LanPreset.controller`（基础层：`Idle` / `Walk` / `Run` / `RunUpstairs` / `Jump`，上半身遮罩层：`Fire`）与 `Resources/PlayerThirdPersonBody.prefab`；运行时由 `HunterBody` 自动同步 `WASD` 行走、`Shift`/`Q` 奔跑、上楼梯、空格跳跃与左键开火，按 **`C`** 可随时切换第三人称预览视角。
+   - **主角「兰」精修模型与 Humanoid 动画接入（`Assets/Art/Characters/兰_Refined/`）**：已于 2026-12-14 替换为精修版 `Lan_Game.fbx`（60 骨骼、4K `Lan_Color.png` 贴图、含眨眼/微笑形态键）+ URP Lit 双面材质（`M_ToonLan.mat`）；`LanPresetBuilder.cs` 为精修模型与旧动作源双端构建 T-Pose Humanoid Avatar，重定向复用 `Walk` / `Run` / `RunUpstairs` / `Jump` / `Fire` 并生成自然垂臂呼吸 `Idle`，附加 `LanExpressionDriver` 自动眨眼，输出至 `Resources/PlayerThirdPersonBody.prefab`；按 **`C`** 可切换第三人称预览。
 3. **背包、物资与拾取**：
    - `B` 打开三角洲风格网格背包（武器槽、装备区、仓储区）；换弹 `R` 仅消耗装备区同色备弹；按住 `Tab` 呼出道具轮盘使用装备区急救包。
    - 露天物资与 4 种纯枪械预制体：仅持枪/持刀且准星对准、未被墙遮挡时显示 `[E] 拾取 ...` 图标，**整组能装下才拾取**；宝箱/搜索容器支持**逐格搜索揭示**，关闭后保留搜索进度。
@@ -107,6 +107,17 @@
 - QuayContact.cs 按相机传入车体逆矩阵，车型尺寸取自潮汐 09，最多四辆，当前场景三辆。它只影响灰潮港主材质上的车底和轮胎接触阴影，不参与物理或驾驶判定。
 
 - HarbourWater.cs 在灰潮港运行时创建反射相机。北闸和东码头的积水使用局部平面反射，其他区域使用环境贴图。范围与地面高度改动需同步到着色器。测试步骤见 美术素材/灰潮港写实复测/遮光/积水.md。
+
+### 灰潮港开放世界系统（64 街区 / 地图任务 / 道路自动导航 / 特殊区域）· 2026-12-14
+
+- **64 街区子场景架构**（代码位于 `Assets/DarkWoods/OpenWorld/`）：灰潮港按 80m 道路网格拆分为 64 个独立子场景（`Assets/DarkWoods/Game/Scenes/灰潮港/街区/街区_A1.unity`..`H8.unity`），拆分后的网格资源位于 `Assets/DarkWoods/Breakwater/Regions/R_*.bwmesh`，目录资产为 `Assets/DarkWoods/OpenWorld/灰潮港区域目录.asset`。主场景保留道路、海岸线、光照/水体/反射、载具、空气墙（「城市边界 · 空气墙」）与 `HarbourWorld` 装载器；运行时由 `HarbourWorld` 自动附加加载全部 64 街区（所有 64 街区与关联 Boss 场景已登记在 `EditorBuildSettings`）。拆分前主场景备份位于 `美术素材/灰潮港区域拆分前备份/`。
+- **区域编辑器与 ProBuilder 流程**：菜单「工具 → 灰潮港 → 区域编辑器」（`HarbourRegionWindow`）提供 8×8 二维街区图，支持单街区聚焦编辑、从此街区直接 Play 测试（通过 `SessionState` `HarbourWorld.TestRegionKey` / `TestOnlyKey`）、建筑一键转 `ProBuilderMesh`、新建白盒建筑以及「统一灰潮港写实美术处理」（不改变 Transform 位置，写入 `盐蚀混凝土与烤漆` 与顶点色材质 ID）。跨街区大型设施（北部城轨 `A6..H6`、工地塔吊 `C5`、闸体检修悬线 `D4/D5/E5`）共 12 个街区自动标记为 `禁止特殊区域`。
+- **可破坏街道小物件**：`HarbourBreakable` + `BreakableDirector` 覆盖 4 类小物件（路灯/杆件、防撞柱/护栏、长椅/垃圾桶/单车架、街区小杂物，共 1,228+ 个），可被载具撞飞或子弹/刀打飞，约 8 秒后下沉消失、重进关卡恢复。
+- **二维地图、任务与自动导航**：按 `M` 键开关 `HarbourMapUI`（步行/驾驶通用，底图由「工具 → 灰潮港 → 烘焙二维地图底图」生成至 `Resources/HarbourMap.png`），支持尼尔风格红色（首领）/黄色（一般任务）圆圈、点击查看与追踪、HUD 方向距离提示与抵达横幅。驾车时点击地图马路启动 `TideCarAutopilot`（`HarbourRoadGraph` 9×9 路网 A* + 靠右车道 + 弯道圆角，限速 50 km/h，障碍避让/刹停，按 `WASD` 或 `Space` 立即切回手动）。
+- **特殊区域无缝切换**：`SpecialZoneDefinition` / `SpecialZoneEntrance` / `SpecialZoneSession`（默认配置与入口预制体位于 `Assets/DarkWoods/OpenWorld/SpecialZones/`；原示例放置的 `E4` 已恢复为原街区建筑，保留预制体与配置供用户在区域编辑器自行选址放置）。步入入口播放 6 秒环绕镜头与标题过场并后台加载战斗场景；击败首领或按 `P` 放弃后保留 `FieldPack` 背包与生命值返回灰潮港入口。
+- **3A 级 LOD、遮挡剔除与运行时优化（2026-12-14）**：`HarbourQualityAudit.cs`（「工具 → 灰潮港 → 3A 品质优化与体检」）清除全部错位简模、按真实 56.5° FOV 校准 4,418 组 `LODGroup`（零错位、零过近剔除）、校验 9×9 道路碰撞连续性 100%、保持 `BreakwaterImporter` 区域网格可读以支持联合 65 场景烘焙 **1.70 MB `OcclusionCullingData.asset`** 与 `NavMeshSurface`，并由 `HarbourWorld` 在运行期自动对 64 街区静态建筑执行 `StaticBatchingUtility.Combine`。区域编辑器打开单街区时始终保持 `灰潮港.unity` 为 `ActiveScene`，确保原天空盒与雾效渲染不受影响。
+- **白色追踪弹规则（2026-12-14）**：全项目空中追踪弹（`Shot.空中追踪`）统一为纯白外观（`polarity = -1`），**不可用枪击落**，可由任意颜色护盾格挡（耗 25 体力）或闪避；地面机械鼠维持同色枪击落规则。
+- **红 / 蓝 GTA 风格交通车怪物（2026-12-14）**：`TrafficCarMonster` + `TrafficCarDirector` + `Assets/DarkWoods/OpenWorld/Resources/TrafficCarConfig.asset`。基于 `潮汐09.prefab` 替换 `潮汐蓝` 车漆为红/蓝涂装，默认全城巡航 16 辆（红 8 蓝 8），靠右行驶且礼让玩家不攻击；仅受同色子弹伤害（120 HP），受击后惊慌加速逃窜，打爆后爆炸并按 `TrafficCarConfig` 可自由配置的掉落表生成 `[E]` 可拾取地面物资。
 
 ## 4. 记忆同步约定
 - HUD、开发者出生点弹窗和触屏按钮共用项目内的 Noto Sans CJK SC 字体。字体由 Git LFS 管理，许可证在 `ThirdPartyNotices/NotoSansCJK-OFL.txt`。

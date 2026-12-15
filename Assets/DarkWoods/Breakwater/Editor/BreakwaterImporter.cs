@@ -52,7 +52,9 @@ namespace Breakwater
             Buffer.BlockCopy(Bytes(r,ni*4),0,indices,0,ni*4);
             m.SetIndices(indices,MeshTopology.Triangles,0,true);
             if(uv) m.RecalculateTangents();
-            if(!physics) m.UploadMeshData(true);
+            // Keep visual meshes readable so Static Occlusion Culling (Umbra), Static Batching,
+            // and ProBuilder mesh conversion work cleanly across the 64 harbour regions.
+            if(!physics) m.UploadMeshData(false);
             return m;
         }
         public override void OnImportAsset(AssetImportContext ctx)

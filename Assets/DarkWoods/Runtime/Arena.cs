@@ -29,9 +29,11 @@ namespace DarkWoods
         public bool UsesMonsterGates { get; private set; }
         float next;int spawnSlot; bool started;
         public bool IsPolarity=>mode==Mode.极性战斗||mode==Mode.首领遭遇||mode==Mode.白盒;
-        public void RefreshObjects()=>objects=FindObjectsByType<ArenaObject>(FindObjectsInactive.Exclude,FindObjectsSortMode.None).Where(o=>o.gameObject.scene==gameObject.scene).ToArray();
+        // 灰潮港的街区子场景与主场景属于同一个世界。
+        bool InWorld(GameObject o)=>o.scene==gameObject.scene||HarbourWorld.SameWorld(o,gameObject);
+        public void RefreshObjects()=>objects=FindObjectsByType<ArenaObject>(FindObjectsInactive.Exclude,FindObjectsSortMode.None).Where(o=>InWorld(o.gameObject)).ToArray();
         void Awake(){
-            UsesMonsterGates = FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(g => g.gameObject.scene == gameObject.scene);
+            UsesMonsterGates = FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(g => InWorld(g.gameObject));
             RefreshObjects();var start=objects.FirstOrDefault(p=>p.类型==Role.出生点);
             spawnPosition=start?start.transform.position:new Vector3(0,.2f,0);
             if(start&&Physics.Raycast(spawnPosition+Vector3.up*.15f,Vector3.down,out var ground,2.2f,-1,QueryTriggerInteraction.Ignore))spawnPosition=ground.point+Vector3.up*.025f;
@@ -39,15 +41,19 @@ namespace DarkWoods
             var c=new GameObject("第一人称相机");c.tag="MainCamera";c.transform.SetParent(p.transform,false);var cam=c.AddComponent<Camera>();cam.nearClipPlane=.035f;cam.farClipPlane=400;cam.fieldOfView=77;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.14f,.19f,.25f);c.AddComponent<AudioListener>();
             CombatVfx.Install(this,cam);player=p.AddComponent<Hunter>();player.arena=this;player.eye=cam;p.AddComponent<HunterHUD>();p.SetActive(true);TouchControls.Install(gameObject);if(mode==Mode.射击){localMatch=gameObject.AddComponent<LocalShooterSession>();localMatch.Configure(this,player,射击示例本地玩家数);}
         }
-        void Start(){
+        void Start(){HarbourWorld.WhenReady(Begin);}
+        void Begin(){
+            if(!this)return;
+            RefreshObjects();
+            UsesMonsterGates = FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(g => InWorld(g.gameObject));
             tracked.AddRange(FindObjectsByType<Monster>(FindObjectsSortMode.None));
             foreach(var point in objects.Where(o=>o.类型==Role.怪物布设&&o.波次==0))FromPoint(point);
             if(训练场补给&&!objects.Any(o=>o.类型==Role.弹药桌)&&library.补给台){var table=Instantiate(library.补给台,spawnPosition+player.transform.forward*2+player.transform.right*1.5f,player.transform.rotation);RefreshObjects();}
             if(mode==Mode.白盒)Whitebox(0);
             foreach (var gate in FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if (gate.gameObject.scene == gameObject.scene) gate.BindSpawnPoints();
+                if (InWorld(gate.gameObject)) gate.BindSpawnPoints();
             encounterPoints = FindObjectsByType<EncounterSpawnPoint>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-                .Where(p => p.gameObject.scene == gameObject.scene).ToArray();
+                .Where(p => InWorld(p.gameObject)).ToArray();
             foreach (var point in encounterPoints) point.Initialize(this);
             next=Time.time+波次延迟;
         }

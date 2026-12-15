@@ -15,7 +15,9 @@ namespace DarkWoods
         public void PickupSample(int type){sampleWeapon=Mathf.Clamp(type,0,2);sampleAmmo[sampleWeapon]=sampleWeapon==0?30:sampleWeapon==1?12:4;SetView();Notice(new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]);WeaponSound("S_Draw");}
          public int hits,fired; public float damageDealt;public string message=""; public float messageEnd;
         public bool Grounded=>motor && motor.enabled && (motor.isGrounded || (vertical<=0 && Physics.Raycast(transform.position+Vector3.up*.08f,Vector3.down,.20f,-1,QueryTriggerInteraction.Ignore)));
-        public bool Frozen=>bag||tuning||health<=0;
+        public bool Frozen=>bag||tuning||map||cinematic||health<=0;
+        // 全屏地图打开、特殊区域过场播放时冻结角色操作。
+        public bool map,cinematic;
         public bool Armed => !arena.IsPolarity || pack.Equipped(slot)!=null;
         void CheckEquippedWeapon()
         {
@@ -96,6 +98,7 @@ namespace DarkWoods
         {
             if (ThirdPersonPreview == enabled) return;
             ThirdPersonPreview = enabled;
+            if (weaponMount && !Driving) weaponMount.gameObject.SetActive(!enabled);
             Notice(enabled ? "已切换：第三人称视角预览（按 C 切回）" : "已切换：第一人称视角");
         }
         bool wasSprinting, sprintToggled, carryingSlide;
@@ -245,8 +248,10 @@ pack.Count((Item)slot))==0)return;pendingReload=slot;reloadLength=magazine[slot]
 if(dev && dev.InputTick()){guard=false;return;}
 #endif
 
-            if(A("Restart").WasPressedThisFrame()){SceneManager.LoadScene(gameObject.scene.name);return;}
+            if(cinematic){guard=false;return;}
+            if(A("Restart").WasPressedThisFrame()){if(SpecialZoneSession.TryAbandon())return;SceneManager.LoadScene(gameObject.scene.name);return;}
             if(health<=0)return;
+            if(map){guard=false;return;}
             if(arena.IsPolarity&&A("Pack").WasPressedThisFrame()){bag=!bag;tuning=wheel=false;Lock(!bag);}
             if(A("Debug").WasPressedThisFrame()){tuning=!tuning;bag=wheel=false;Lock(!tuning);}
             if(A("Cancel").WasPressedThisFrame()){if(wheel){wheel=false;selectedKit=null;}bag=tuning=false;Lock(true);}
@@ -324,7 +329,29 @@ A("Use").WasPressedThisFrame()){arena.Interact(this);if(bag)return;}
                 }
                 return;
             }
-            var bolt=hit.collider.GetComponentInParent<EnemyBolt>();if(bolt){if(!blade&&bolt.Intercept(color)){Feedback("投射物已击落",Effects.Polar(color));}return;}
+            var bolt=hit.collider.GetComponentInParent<EnemyBolt>();if(bolt){if(!blade){if(bolt.Intercept(color))Feedback("投射物已击落",Effects.Polar(color));else if(bolt.kind==Shot.空中追踪)Feedback("白色追踪弹不可击落（举盾格挡）",Color.white);}return;}
+            var loose=hit.collider.GetComponentInParent<HarbourBreakable>();if(loose){loose.Shot(eye.transform.forward,hit.point,hitDamage);CombatVfx.Burst(hit.point,Classic?Color.white:Effects.Polar(color),6);FieldSound(blade?"Scrape":"Impact",.6f);return;}
+            var traffic=hit.collider.GetComponentInParent<TrafficCarMonster>();
+            if(traffic){
+                if(!blade && arena.IsPolarity){
+                    float dealt=hitDamage*Mathf.Lerp(1,round.minDamage,Mathf.InverseLerp(round.dropStart,round.dropEnd,distance));
+                    bool hurt=traffic.Hit(color,dealt,hit.point);
+                    attackTime=Time.time;contactPoint=hit.point;critical=false;confirmed=hurt;
+                    if(hurt){
+                        hits++;damageDealt+=dealt;recent.Enqueue((Time.time,dealt));
+                        if(traffic.Dead){kills++;Feedback(traffic.极性==0?"红车已爆毁 · 掉落物资":"蓝车已爆毁 · 掉落物资",Effects.Polar(color));}
+                        else Feedback($"击中{(traffic.极性==0?"红":"蓝")}车　{traffic.生命:0}/{traffic.最大生命:0}",Effects.Polar(color));
+                        FieldSound("Body",.72f);
+                    }else{
+                        deflected++;Feedback("异色弹开",new Color(1,.72f,.24f));
+                        CombatVfx.Burst(hit.point,new Color(1,.72f,.24f),7);
+                    }
+                }else{
+                    CombatVfx.Burst(hit.point,Color.gray,5);
+                    FieldSound("Scrape",.6f);
+                }
+                return;
+            }
             var enemy=hit.collider.GetComponentInParent<Monster>();if(enemy){float oldHP=enemy.health;bool wasImmune=enemy.Changing;bool core=enemy.Hit(hit.collider,color,hitDamage*Mathf.Lerp(1,round.minDamage,Mathf.InverseLerp(round.dropStart,round.dropEnd,distance)),round.headshot);float dealt=oldHP-enemy.health;
                 attackTime=Time.time;contactPoint=hit.point;critical=core&&dealt>0;confirmed=dealt>0;
                 if(confirmed){
@@ -356,7 +383,7 @@ A("Use").WasPressedThisFrame()){arena.Interact(this);if(bag)return;}
         {
 
             if(health<=0)return;
-            incoming++;incomingDir=dir;defenseTime=Time.time;defenseColor=Effects.Polar(color);absorbed=false;
+            incoming++;incomingDir=dir;defenseTime=Time.time;defenseColor=shot==Shot.空中追踪?Color.white:Effects.Polar(color);absorbed=false;
             bool front=Vector3.Angle(transform.forward,-new Vector3(dir.x,0,dir.z))<=balance.正面防护角度*.5f;
             if(guard&&front&&shot!=Shot.机械鼠&&shot!=Shot.近战){
                 float cost=shot==Shot.领域?70:shot==Shot.直线?balance.直线弹消耗:balance.追踪弹消耗;
