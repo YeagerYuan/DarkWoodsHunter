@@ -31,7 +31,7 @@ namespace DarkWoods
                 return;
             }
             guard=false; reloadEnd=0;
-            if (held) { Destroy(held); held=null; orchid=null; }
+            if (held) { bayonet.Release(); Destroy(held); held=null; orchid=null; }
             for (int i=2;i>=0;i--)
             {
                 if (pack.At(pack.GearStart+i)==null) continue;
@@ -66,7 +66,8 @@ namespace DarkWoods
         public bool Equipping=>Time.time<equipEnd;
         public float HealFraction=>Healing?Mathf.Clamp01((Time.time-healStart)/Mathf.Max(.1f,balance.治疗时间)):0;
         public float ReloadFraction=>reloadEnd>0?Mathf.Clamp01(1-(reloadEnd-Time.time)/Mathf.Max(.01f,reloadLength)):-1;
-        public string WeaponName=>!Armed?"空手":arena.mode==Arena.Mode.射击?new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]:arena.mode==Arena.Mode.经典靶场?new[]{"AK","USP","M9"}[slot]:(slot == 2 ? "战斗刀" : SlotName(slot));
+        public string WeaponName=>!Armed?"空手":arena.mode==Arena.Mode.射击?new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]:arena.mode==Arena.Mode.经典靶场?new[]{"AK","USP","匕首"}[slot]:(slot == 2 ? "战斗刀" : SlotName(slot));
+        internal bool CanInspectUTL => bayonet.UsesCharacter && !ThirdPersonPreview && !CarAtDoor && !Healing && !guard && !Equipping;
         public string AmmoReadout=>!Armed?"—":arena.mode==Arena.Mode.射击?sampleAmmo[sampleWeapon]+" / "+new[]{30,12,4}[sampleWeapon]:slot==2?"左键近身挥刀":$"{magazine[slot]:00} / {(Classic?classicSpare[slot]:pack.Count((Item)slot)):00}";
         int reportWave;int[] baseline=new int[2],previous=new int[2];
         public string AmmoReport=>($"已用弹药　红 {spent[0]-baseline[0]}　蓝 {spent[1]-baseline[1]}")+(reportWave>1?$"\n上一轮　红 {previous[0]}　蓝 {previous[1]}":"");
@@ -143,6 +144,7 @@ namespace DarkWoods
         }
         void Respawn()
         {
+            knifeContactAt = -1f;
             RestoreFlight();
             motor.enabled = false;
             Pose destination = checkpoint ?? new Pose(arena.spawnPosition, arena.EntryRotation);
@@ -194,6 +196,7 @@ dev=gameObject.AddComponent<DevDebugController>();
         public void Sound(string name,float speed=1)=>arena.library.Sound(name,audioOut,speed);
         public void Notice(string text){message=text;messageEnd=Time.time+2;}
         readonly BayonetMotion bayonet=new BayonetMotion();
+        float knifeContactAt = -1f;
         bool redAlternate,blueAlternate;
         AudioSource weaponAudio;
         Transform outgoing;
@@ -202,7 +205,7 @@ dev=gameObject.AddComponent<DevDebugController>();
         float outgoingTime;
         void WeaponSound(string key)=>arena.library.Sound(key,weaponAudio);
         void LowerForKnife(){
-            if(!held || equipEnd<=equipStart)return;
+            if(!held || ThirdPersonPreview || equipEnd<=equipStart)return;
             outgoing=new GameObject("收起上一件装备").transform;
             outgoing.SetParent(eye.transform,false);
             outgoing.localPosition=outgoingStart=weaponMount.localPosition;
@@ -210,16 +213,23 @@ dev=gameObject.AddComponent<DevDebugController>();
             held.transform.SetParent(outgoing,false);held=null;
             outgoingTime=Mathf.Min(.14f,(equipEnd-equipStart)*.22f);
         }
+        internal bool InHarbour => arena.gameObject.scene.path == "Assets/DarkWoods/Game/Scenes/灰潮港.unity";
         Item? heldKind;
         void SetView(){
+            knifeContactAt = -1f;
+            bayonet.Release();
+            bayonet.Reset();
+            inspecting=0;
             heldKind = EquippedKind(slot);
             if(held)Destroy(held);
             orchid = null;
             if(!Armed)return;
             if(arena.mode==Arena.Mode.基础||arena.mode==Arena.Mode.恐怖)return;
-            if (heldKind == Item.红枪 && arena.gameObject.scene.path == "Assets/DarkWoods/Game/Scenes/灰潮港.unity")
+            // Only the two standard pistols share this rig. The orb variants still use the library meshes.
+            if (heldKind == Item.红枪 || heldKind == Item.蓝枪)
             {
-                var prefab = Resources.Load<GameObject>("OrchidFPS");
+                var prefab = InHarbour ? Resources.Load<GameObject>("HarbourOrchid04") : null;
+                if (!prefab) prefab = Resources.Load<GameObject>("OrchidFPS");
                 if (prefab && prefab.TryGetComponent<OrchidView>(out var view))
                 {
                     orchid = Instantiate(view, weaponMount, false);
@@ -233,7 +243,20 @@ dev=gameObject.AddComponent<DevDebugController>();
                 return;
             }
             int index=Classic?(slot==0?3:slot==1?4:2):slot;var views=arena.library.手持模型;
-            if(arena.mode==Arena.Mode.射击){views=arena.library.示例武器;index=sampleWeapon;}if(views!=null&&index<views.Length&&views[index]){held=Instantiate(views[index],weaponMount);foreach(var c in held.GetComponentsInChildren<Collider>())c.enabled=false; DressOrbWeapon();}
+            if(arena.mode==Arena.Mode.射击){views=arena.library.示例武器;index=sampleWeapon;}
+            if(views!=null&&index<views.Length&&views[index]){
+                var model = views[index];
+                // Only the UTL character rig has the matching 25 skinning slots.
+                if (slot == 2 && InHarbour && model.name == "UTLCharacterFirstPerson")
+                {
+                    var harbourKnife = Resources.Load<GameObject>("HarbourKnife04");
+                    if (harbourKnife) model = harbourKnife;
+                }
+                held=Instantiate(model,weaponMount);
+                foreach(var c in held.GetComponentsInChildren<Collider>())c.enabled=false;
+                DressOrbWeapon();
+                if(slot==2 && arena.mode!=Arena.Mode.射击)bayonet.Bind(held);
+            }
         }
         public void Select(int i){
             if(arena.mode==Arena.Mode.射击)return;
@@ -246,8 +269,8 @@ dev=gameObject.AddComponent<DevDebugController>();
 Weapon.draw;
 #endif
 if(outgoing){Destroy(outgoing.gameObject);outgoing=null;}
-            bayonet.Reset();if(slot==2)LowerForKnife();
-            SetView();if(slot==2)bayonet.Bind(held);else bayonet.Release();
+            if(slot==2)LowerForKnife();
+            SetView();
             if(slot==2)WeaponSound("S_KnifeDraw");
             else if(arena.IsPolarity && UsesScorpion(slot))FieldSound("ScorpionDraw",.78f,1f);
             else WeaponSound("S_Draw");
@@ -284,9 +307,11 @@ if(dev && dev.InputTick()){guard=false;return;}
             var door = interactF && !computer ? PassageDoor.Nearby(this) : null;
             if (computer) computer.Upload(this);
             else if (door) door.TryOpen(this);
+            else if (interactF && CanInspectUTL && Time.time>=inspecting && Time.time>=nextShot)
+                inspecting=Time.time+bayonet.InspectDuration;
             if(arena.mode==Arena.Mode.经典靶场){
                 if(mouse!=null&&mouse.scroll.ReadValue().y!=0)Select((slot+(mouse.scroll.ReadValue().y>0?2:1))%3);
-                if(interactF && !door && !computer)inspecting=Time.time+1.4f;
+                if(interactF && !door && !computer && !bayonet.UsesCharacter)inspecting=Time.time+1.4f;
                 if(A("Guard").WasPressedThisFrame()&&Time.time>=equipEnd){if(slot==1){suppressed=!suppressed;equipEnd=Time.time+1.1f;equipStart=Time.time;WeaponSound("S_Draw");}else if(slot==2)Fire(true);}
             }
             if(A("NextWave").WasPressedThisFrame()&&arena.IsPolarity)arena.NextWave();if(A("Reload").WasPressedThisFrame())Reload();if(
@@ -297,6 +322,7 @@ A("Use").WasPressedThisFrame()){arena.Interact(this);if(bag)return;}
             if(A("Mode1").WasPressedThisFrame())arena.SetMode(0);if(A("Mode2").WasPressedThisFrame())arena.SetMode(1);if(A("Mode3").WasPressedThisFrame())arena.SetMode(2);
             if(Healing&&A("Guard").WasPressedThisFrame())healStart=-100;
             guard=Armed&&arena.IsPolarity&&A("Guard").IsPressed()&&Time.time>=broken&&Time.time>=equipEnd&&!Healing&&reloadEnd==0;
+            if (bayonet.UsesCharacter && (guard || Healing || ThirdPersonPreview)) inspecting=0;
             bool autoFire = (Classic && slot == 0) || (arena.IsPolarity && slot < 2 && Weapon.fullAuto);
             if(A("Fire").WasPressedThisFrame() || (autoFire && A("Fire").IsPressed()))Fire();
             var delta=Look()*(.09f*sensitivity);transform.Rotate(0,delta.x,0);pitch=Mathf.Clamp(pitch-delta.y,-85,85);
@@ -313,13 +339,27 @@ A("Use").WasPressedThisFrame()){arena.Interact(this);if(bag)return;}
             inspecting=0;bool blade=slot==2;if(!blade && magazine[slot]<=0){Sound("S_Empty");return;}
             if(!blade){magazine[slot]--;spent[slot]++;fired++;WeaponFired?.Invoke();}
             var round=Weapon;float hitDamage=arena.mode==Arena.Mode.经典靶场?(blade?(heavy?100:50):slot==0?36:26):round.damage;nextShot=Time.time+60/Mathf.Max(1,Classic&&slot==0?600:round.rpm);
-            if(blade)WeaponSound(bayonet.Attack(heavy));
+            if(blade)
+            {
+                WeaponSound(bayonet.Attack(heavy));
+                // The FPP cuts reach the aim line at different points in their arcs.
+                // Keep the original timing on all other rigs, including third person.
+                if (!ThirdPersonPreview && bayonet.ContactDelay > 0)
+                {
+                    knifeContactAt = Time.time + bayonet.ContactDelay;
+                    return;
+                }
+            }
             else if(Classic)WeaponSound(slot==0?"S_Rifle":suppressed?"S_Suppressed":"S_Pistol");
             else if(UsesScorpion(slot))FieldSound(slot==0?"ScorpionRed":"ScorpionBlue",.76f,Random.Range(.96f,1.05f));
             else if(slot==0){WeaponSound(redAlternate?"S_RedAlt":"S_Pistol");redAlternate=!redAlternate;}
             else{WeaponSound(blueAlternate?"S_BlueAlt":"S_BluePistol");blueAlternate=!blueAlternate;}
             recoil=round.recoil>0?round.recoil:.055f;
             if (UsesOrb(slot)) { MassOrb.Fire(this); return; }
+            CastWeaponRay(blade, round, hitDamage);
+        }
+        void CastWeaponRay(bool blade, WeaponSettings round, float hitDamage)
+        {
             var rayHits=Physics.RaycastAll(eye.transform.position,eye.transform.forward,blade?2.25f:160,-1,QueryTriggerInteraction.Collide);
             var endpoint=eye.transform.position+eye.transform.forward*90;
             foreach(var hit in rayHits.OrderBy(h=>h.distance)){
@@ -402,9 +442,21 @@ A("Use").WasPressedThisFrame()){arena.Interact(this);if(bag)return;}
         }
         void Update(){
             bool editingView = FramingInput();
-            if(!editingView && DriveTick())return;
+            if(!editingView && DriveTick()){knifeContactAt = -1f;return;}
             if(health<=0)Respawn();
             if(!editingView)Actions();
+            if (knifeContactAt >= 0)
+            {
+                if (editingView || Frozen || wheel || !held || slot != 2 || !Armed || guard || Healing || ThirdPersonPreview || Driving)
+                    knifeContactAt = -1f;
+                else if (Time.time >= knifeContactAt)
+                {
+                    knifeContactAt = -1f;
+                    var knifeSettings = Weapon;
+                    recoil = knifeSettings.recoil > 0 ? knifeSettings.recoil : .055f;
+                    CastWeaponRay(true, knifeSettings, knifeSettings.damage);
+                }
+            }
             if(!motor)return;
             if(reloadEnd>0&&Time.time>=reloadEnd){if(arena.mode==Arena.Mode.经典靶场){int n=Mathf.Min(Capacity-magazine[pendingReload],classicSpare[pendingReload]);classicSpare[pendingReload]-=n;magazine[pendingReload]+=n;}else 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -423,20 +475,25 @@ magazine[pendingReload]+=pack.Spend((Item)pendingReload,CapacityFor(pendingReloa
                 float t=Mathf.Clamp01((Time.time-equipStart)/outgoingTime);
                 outgoing.localPosition=outgoingStart+Vector3.down*(.46f*t*t);
                 outgoing.localRotation=outgoingRotation*Quaternion.Euler(32*t,0,8*t);
-                if(t>=1){Destroy(outgoing.gameObject);outgoing=null;}
+                if(t>=1 || ThirdPersonPreview){Destroy(outgoing.gameObject);outgoing=null;}
             }
             bool knife=slot==2 && arena.mode!=Arena.Mode.射击;
             float gunLift=knife?0:lift;
-            // Orchid was animated relative to the eye. Its clips include sway and kick.
-            weaponMount.localPosition=orchid ? Vector3.down*(gunLift*.4f) :
+            // The character rigs already animate in camera space.
+            bool cameraRig=orchid || bayonet.UsesCharacter;
+            weaponMount.localPosition=cameraRig ? Vector3.down*(gunLift*.4f) :
                 new Vector3(.16f,-.19f-gunLift*.4f-(reloadEnd>0?.12f:0),.34f-recoil);
-            weaponMount.localRotation=Quaternion.Euler(gunLift*34,0,orchid ? 0 : Mathf.Sin(sway)*1.4f);
+            weaponMount.localRotation=Quaternion.Euler(gunLift*34,0,cameraRig ? 0 : Mathf.Sin(sway)*1.4f);
             if(held){var silencer=held.transform.Find("SM_USP_Suppressor");if(silencer)silencer.gameObject.SetActive(suppressed);
-                float inspect=Mathf.Sin(Mathf.Clamp01((inspecting-Time.time)/1.4f)*Mathf.PI);
-                weaponMount.localRotation*=Quaternion.Euler(-15*inspect,40*inspect,24*inspect);
-                if(knife)bayonet.Apply(weaponMount,lift);}
+                float remaining=Mathf.Clamp01((inspecting-Time.time)/bayonet.InspectDuration);
+                if(!bayonet.UsesCharacter){
+                    float inspect=Mathf.Sin(remaining*Mathf.PI);
+                    weaponMount.localRotation*=Quaternion.Euler(-15*inspect,40*inspect,24*inspect);
+                }
+                if(knife)bayonet.Apply(this,weaponMount,lift,1-remaining);}
             if(arena.IsPolarity){
-                guardPose=Mathf.MoveTowards(guardPose,guard?1:0,Time.deltaTime*(guard?18.2f:11.1f));
+                // The baked block already positions both arms in the camera frame.
+                guardPose=bayonet.UsesClips ? 0 : Mathf.MoveTowards(guardPose,guard?1:0,Time.deltaTime*(guard?18.2f:11.1f));
                 float reloadPose=ReloadFraction<0?0:Mathf.Sin(Mathf.PI*ReloadFraction);
                 float dressingPose=Healing?Mathf.Clamp01(Mathf.Min(HealFraction,1-HealFraction)*12):0;
                 weaponMount.localPosition+=Vector3.down*(guardPose*.24f+reloadPose*.06f+dressingPose*.46f);

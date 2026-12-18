@@ -151,8 +151,8 @@ pages=pages.Concat(new[]{"极性与 Boss 调试"}).ToArray();
                 var s=new Slider(lo,hi){value=current,label=$"{name}　{current:0.##}"};s.RegisterValueChangedCallback(e=>{set(e.newValue);s.label=$"{name}　{e.newValue:0.##}";});area.Add(s);
             }
             void ActionButton(string name,Action act)=>area.Add(new Button(act){text=name});
-            if (tab == 1 && h.HasOrchidView)
-                ActionButton("第一人称取景　·　拖动位置和角度　  U", h.OpenFraming);
+            if (tab == 1 && h.CanOpenFraming)
+                ActionButton(h.HasOrchidView ? "第一人称取景　·　调整手模与角度　  U" : "战斗刀　·　手模与动画方案　  U", h.OpenFraming);
             
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);if(tab==4)return;

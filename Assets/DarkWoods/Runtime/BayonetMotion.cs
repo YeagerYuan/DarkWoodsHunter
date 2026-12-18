@@ -59,6 +59,12 @@ namespace DarkWoods
             new Frame(.53f,-.045f,.02f,.193f,-3,-10,-32),
             new Frame(.79f,.012f,-.021f,-.022f,8,4,-9),rest);
 
+        UTLView character;
+        SciFiHandsView original;
+        public bool UsesCharacter => original || character;
+        public bool UsesClips => original || (character && character.UsesClips);
+        public float InspectDuration => original ? original.InspectDuration : 1.4f;
+        public float ContactDelay => original ? original.ContactDelay : 0;
         Transform support;
         Mesh glove;
         Vector3[] bindPositions,bindNormals,positions,normals;
@@ -68,6 +74,14 @@ namespace DarkWoods
         {
             Release();
             if(!view)return;
+            if(view.TryGetComponent(out original)){
+                original.Bind();
+                return;
+            }
+            if(view.TryGetComponent(out character)){
+                character.Bind();
+                return;
+            }
             var blade=view.transform.Find("SM_M9");
             if(blade)blade.localPosition+=new Vector3(.025f,-.050f,-.038f);
             support=view.transform.Find("SM_KnifeSupport");
@@ -84,7 +98,7 @@ namespace DarkWoods
         }
         public void Release(){
             if(glove)Object.Destroy(glove);
-            glove=null;support=null;
+            glove=null;support=null;character=null;original=null;
         }
 
         void PoseArms(Vector3 p,Vector3 r)
@@ -114,13 +128,26 @@ namespace DarkWoods
         {
             if(Time.time>began+duration+.55f)alternate=false;
             swing=heavy?stab:alternate?back:cross;
+            if(character)character.Gesture(heavy,swing==back);
             if(!heavy)alternate=!alternate;
             carryPosition=lastP;carryAngles=lastR;
             began=Time.time;duration=heavy?.64f:.39f;carryUntil=began+.085f;
+            if(original)duration=original.Gesture(heavy,swing==back);
             return heavy?"S_Stab":swing==cross?"S_Swing":"S_SwingBack";
         }
-        public void Apply(Transform grip,float drawRemaining)
+        public void Apply(Hunter player, Transform grip, float drawRemaining, float inspectPhase)
         {
+            if (original)
+            {
+                original.Sample(player, inspectPhase);
+                return;
+            }
+            if (UsesClips)
+            {
+                if (Time.time >= began + duration) swing = null;
+                character.Sample(player, Vector3.zero, Vector3.zero, drawRemaining, inspectPhase);
+                return;
+            }
             Vector3 p=Vector3.zero,r=Vector3.zero;
             if(drawRemaining>0)draw.Sample(1-drawRemaining,out p,out r);
             else if(swing!=null){
@@ -129,6 +156,12 @@ namespace DarkWoods
                 float carry=Mathf.SmoothStep(0,1,Mathf.Clamp01((carryUntil-Time.time)/.085f));
                 p+=carryPosition*carry;r+=carryAngles*carry;
                 if(t>=1)swing=null;
+            }
+            if (character)
+            {
+                character.Sample(player, p, r, drawRemaining, inspectPhase);
+                lastP=p;lastR=r;
+                return;
             }
             if(p!=lastP || r!=lastR)PoseArms(p,r);
             lastP=p;lastR=r;grip.localPosition+=p;grip.localRotation*=Quaternion.Euler(r);

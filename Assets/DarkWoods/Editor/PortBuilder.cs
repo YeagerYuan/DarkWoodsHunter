@@ -113,6 +113,14 @@ namespace DarkWoods.EditorTools
         static void BakeWeapons(){
             string[] names={"SM_PolarityPistol_Red","SM_PolarityPistol_Blue","SM_M9","SM_AK","SM_USP"};
             library.手持模型=names.Select((name,index)=>{
+                if(index==2){
+                    var characterRig=AssetDatabase.LoadAssetAtPath<GameObject>(Generated+"/Prefabs/UTLCharacterFirstPerson.prefab");
+                    if(characterRig)return characterRig;
+                    var original=AssetDatabase.LoadAssetAtPath<GameObject>(Generated+"/Prefabs/SciFiHandsFirstPerson.prefab");
+                    if(original)return original;
+                    var characterView=AssetDatabase.LoadAssetAtPath<GameObject>(Generated+"/Prefabs/UTLFirstPerson.prefab");
+                    if(characterView)return characterView;
+                }
                 var go=new GameObject(name);void Model(string id,Vector3 offset){
                     var pair=meshes.First(p=>FileName(p.Key)==id);var o=new GameObject(id);o.transform.SetParent(go.transform,false);o.transform.localPosition=offset;o.AddComponent<MeshFilter>().sharedMesh=pair.Value;o.AddComponent<MeshRenderer>().sharedMaterial=field;}
                 Model(name,Vector3.zero);

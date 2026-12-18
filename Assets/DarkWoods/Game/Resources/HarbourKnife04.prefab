@@ -1,0 +1,97 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &7664961169669629239
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4713167308877148530, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: m_Name
+      value: HarbourKnife04
+      objectReference: {fileID: 0}
+    - target: {fileID: 4963117605030883706, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 26e69d7b87f3b42ed9464ca7156e37fc, type: 2}
+    - target: {fileID: 4963117605030883706, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 33f6e6076451c4631aec795df2ce9cf6, type: 2}
+    - target: {fileID: 5523767638454002542, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.024
+      objectReference: {fileID: 0}
+    - target: {fileID: 5523767638454002542, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -1.545
+      objectReference: {fileID: 0}
+    - target: {fileID: 5523767638454002542, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.214
+      objectReference: {fileID: 0}
+    - target: {fileID: 5523767638454002542, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7053843
+      objectReference: {fileID: 0}
+    - target: {fileID: 5523767638454002542, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.049325272
+      objectReference: {fileID: 0}
+    - target: {fileID: 5523767638454002542, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.7053843
+      objectReference: {fileID: 0}
+    - target: {fileID: 5523767638454002542, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.049325272
+      objectReference: {fileID: 0}
+    - target: {fileID: 5523767638454002542, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5523767638454002542, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5523767638454002542, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 4713167308877148530, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6464982304391575757}
+  m_SourcePrefab: {fileID: 100100000, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+--- !u!4 &1115244594467715305 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7288315815432953310, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+  m_PrefabInstance: {fileID: 7664961169669629239}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &3114205197518836805 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4713167308877148530, guid: 2b4701c4c515446edb49e5d17caebce0, type: 3}
+  m_PrefabInstance: {fileID: 7664961169669629239}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &6464982304391575757
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3114205197518836805}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1813298280bd64e8da804b62ac352510, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.HarbourKnifeHands
+  framing: {fileID: 11400000, guid: 780cb2ea122849519344258cf20cf60b, type: 2}
+  sleeveArms: {fileID: 4300000, guid: 516c4140a320748778d6698dd901042b, type: 2}
+  sleeveSkin: {fileID: 2100000, guid: e617480d0ee8d45d1922645fb3c11349, type: 2}
+  fpp: {fileID: 6529378543818453750, guid: 914c796d25a304c34b0be084f10198a4, type: 3}
+  blade: {fileID: 1115244594467715305}

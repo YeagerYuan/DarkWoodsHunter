@@ -13,6 +13,17 @@ MonoBehaviour:
   m_Name: OrchidFraming
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.OrchidFraming
   pose:
-    position: {x: -0.7666685, y: 0.8783722, z: 0}
-    angles: {x: -0.6, y: -4.6, z: -10}
+    position: {x: 7.8, y: 0.81080544, z: -80}
+    angles: {x: -0.6, y: -4.6, z: -13.378372}
     originalMaterials: 1
+    characterHands: 0
+    harbourHands: 3
+  riflePose:
+    position: {x: -0.000004646667, y: -0.06756677, z: 0}
+    angles: {x: 0, y: 0, z: 0}
+    originalMaterials: 0
+    characterHands: 0
+    harbourHands: 2
+  previewRifle: 0
+  knifeSleeves: 0
+  knifeFpp: 1

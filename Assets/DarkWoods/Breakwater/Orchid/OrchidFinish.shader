@@ -8,6 +8,11 @@ Shader "DarkWoods/Orchid Finish"
         [Normal] _BumpMap("法线", 2D) = "bump" {}
         _MetallicGlossMap("表面参数 · 金属 / 光滑 / 遮蔽", 2D) = "white" {}
         _ArmCoat("手臂涂装", 2D) = "white" {}
+        [Toggle(_ORCHID_V10)] _V10("V10 渐变", Float) = 0
+        _TrimMap("色带原图", 2D) = "white" {}
+        [Enum(Red,0,Blue,1)] _Blue("配色", Float) = 0
+        _EmissionStrength("色带发光", Range(0,16)) = 3.8
+        _GripGlow("握柄发光", Range(0,1)) = .42
         _Fill("近景补光", Range(0, 1)) = .41
     }
     SubShader
@@ -21,7 +26,7 @@ Shader "DarkWoods/Orchid Finish"
             #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma shader_feature_local _ARM_SURFACE
+            #pragma shader_feature_local _ _ARM_SURFACE _ORCHID_V10
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
@@ -39,10 +44,14 @@ Shader "DarkWoods/Orchid Finish"
             SAMPLER(sampler_MetallicGlossMap);
             #if defined(_ARM_SURFACE)
                 TEXTURE2D(_ArmCoat);
+            #elif defined(_ORCHID_V10)
+                #include "V10/OrchidSurface.hlsl"
+                TEXTURE2D(_TrimMap);
             #endif
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
                 half _Fill;
+                half _Blue, _EmissionStrength, _GripGlow;
             CBUFFER_END
 
             struct Varyings
@@ -52,14 +61,20 @@ Shader "DarkWoods/Orchid Finish"
                 half3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 half4 tangentWS : TEXCOORD3;
+                #if defined(_ORCHID_V10)
+                    half4 trim : TEXCOORD4;
+                #endif
             };
-            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL, float2 uv : TEXCOORD0, float4 tangent : TANGENT)
+            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL, float2 uv : TEXCOORD0, float4 tangent : TANGENT, half4 color : COLOR)
             {
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(position);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(normal);
                 o.uv = uv;
+                #if defined(_ORCHID_V10)
+                    o.trim = color;
+                #endif
                 o.tangentWS = half4(TransformObjectToWorldDir(tangent.xyz), tangent.w * GetOddNegativeScale());
                 return o;
             }
@@ -87,6 +102,12 @@ Shader "DarkWoods/Orchid Finish"
                 #if defined(_ARM_SURFACE)
                     // Preserve the authored arm panel and joint boundaries beneath the new finish.
                     surface.albedo *= SAMPLE_TEXTURE2D(_ArmCoat, sampler_BaseMap, i.uv).rgb * 2.55h;
+                #elif defined(_ORCHID_V10)
+                    // Keep the detailed coat under the V10 coloured inlays.
+                    half3 tex = SAMPLE_TEXTURE2D(_TrimMap, sampler_BaseMap, i.uv).rgb;
+                    half3 paint;
+                    half trim = OrchidSurface(tex, i.trim, _Blue, _GripGlow, _EmissionStrength.xxx, paint, surface.emission);
+                    surface.albedo = lerp(surface.albedo, paint, trim);
                 #endif
                 surface.metallic = mask.r;
                 surface.smoothness = mask.g;
