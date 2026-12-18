@@ -145,6 +145,75 @@
 - 本机 `美术素材/Orchid_FPS/取景工具/` 留有输入、保存、重进及取消测试。用户后续已保存非零参数，更新功能时勿用测试数据覆盖。
 - 面板中的「材质」支持「精修 / 原版」切换。原版使用 R3 的白色外壳和机械手材质，`OrchidOriginal.shader` 依赖原模型顶点色和旧手臂贴图。两套材质在 `OrchidFPS.prefab` 上直接引用，光效沿用原设置。选择记录在 `pose.originalMaterials`，旧存档默认精修。「重置取景」只重置六个位置和角度数值。切换材质的实测图在同目录 `材质切换/`。
 
+### 灰潮港第一人称手模 · 2026-12-15
+
+- 在灰潮港第一人称 1 号位按 U，通过「手模」切换「机械手 / 角色手」。`OrchidFraming.asset` 现选用角色手，沿用用户的原版材质和取景参数。`pose.characterHands` 与 `pose.originalMaterials` 独立保存，取消会还原两项，重置取景不影响两项。旧本地存档未包含手模字段时沿用机械手。
+- `OrchidFPS.prefab` 引用 `CharacterArms.asset` 和 `CharacterSleeves.mat`。`OrchidView` 缓存机械手，切换时在原 Arms 渲染器上替换网格和材质。两套网格共享骨骼顺序和绑定矩阵，角色手保留人物双袖和肤色，顶点色 A 存接触遮蔽。更新骨架或握姿时需复核绑定与遮蔽。
+- 本机 `美术素材/Orchid_FPS/角色手模/V3/Orchid_角色手.blend` 是角色手独立母版。提取、绑定和复测脚本在 `美术素材/Orchid_FPS/角色手模/工具/`，同级目录留有接触检查、面板切换及实机记录。原机械手母版保留。
+
+### 灰潮港步枪模板美术预览 · 2026-12-15
+
+- 灰潮港第一人称 1 号位当前默认展示步枪模板和角色手。按 U 在「模板」里切回手枪。步枪是外观预览，装备、背包、HUD、数值、第三人称和其他关卡保持原样。不要将 FPS 模板的网络玩家或控制器放入场景。
+- `HarbourRifle.prefab` 来自 `ArmaturePlayer_Rifle` 的第一人称骨架与 `Pfb_assaultRifle` 道具，使用模板姿势和原有 URP 材质。`RifleCharacterArms.asset` 按模板的 52 个骨骼槽重新绑定，共用角色手袖材质。手枪和步枪的手部网格不能直接混用。`OrchidView` 让模板整体跟随现有动作，切回时恢复手枪渲染。
+- `OrchidFraming.asset` 的 `pose` 保留手枪设置，`riflePose` 保存步枪取景及手模，`previewRifle` 记录正在显示哪套。取消恢复两套外观和选择。独立游戏的 v2 本地记录可读取 v1 的手枪设置。实机录像、同机位对照、R7 姿态和生成脚本在本机 `美术素材/Orchid_FPS/角色手模/步枪预览/`。
+
+### UTL 第一人称持刀动作 · 2026-12-16
+
+- 共享的 `游戏资源.asset` 中 `手持模型[2]` 现引用 `Assets/DarkWoods/Game/Prefabs/UTLFirstPerson.prefab`。使用这个槽位的关卡按 3 显示 UTL 与角色双臂。旧的 `SM_M9.prefab` 留作回退。`PortBuilder.BakeWeapons` 优先保留新预制体。第三人称、1 号位的两套取景和手模设置独立。
+- `Assets/DarkWoods/Breakwater/Orchid` 下的 `UTLDisplay.asset` 使用 `UTLFinish.mat` 和同名着色器。`UTLArms.asset` 是专用的 36 骨骼手臂网格，复用 `CharacterSleeves.mat`。更换手部时一起核对绑定矩阵、右腕下的道具挂点和顶点遮蔽。
+- `UTLFirstPerson.prefab` 的 UTLView 现引用 `Assets/DarkWoods/Breakwater/Orchid/UTLClips/` 的 12 段动画。素材来自用户提供的 Sci-Fi Hands With Knife。原始 FBX 有 161 根骨骼和 34 段动作，Unity 的 .anim 已适配 36 骨手模并调整第一人称构图。保留右手手指和 UTL 挂点的握姿，不要再叠加旧动作或护罩下沉。
+- `UTLClips.cs` 负责采样、移动切换和打断混合。`BayonetMotion.cs` 保留原交替顺序及声音，动画引用不齐时回退到之前的程序动作。在第三人称换装时挂点可能未激活，须在 Bind 阶段取得原姿势。按 F 检视，车辆、门和记忆体电脑交互优先。灰潮港右键仍为护罩，经典靶场右键播放独立动作。
+- 本机 `美术素材/Orchid_FPS/角色手模/UTL/动作转换/` 留有 `Hands.fbx`、提取与重定向脚本、检查记录及当前录像。完整 FBX 仅作本地母版。上级目录的 V7 用于核对原手模绑定，旧录像与原 `BuildUTL.cs.txt` 只作历史参考，后者重建预制体会丢失新动画引用。
+
+### 原包第一人称手模与匕首 · 2026-12-16
+
+- 当前共享 `游戏资源.asset` 的 `手持模型[2]` 和 `PortBuilder.BakeWeapons` 优先使用 `Assets/DarkWoods/Game/Prefabs/SciFiHandsFirstPerson.prefab`。上一节的 `UTLFirstPerson.prefab`、角色手与重定向片段留作回退。未修改 1 号位取景、世界相机、第三人称和关卡布局。
+- `Assets/DarkWoods/Breakwater/Orchid/SciFiHands/` 保存原骨架与 34 段动画的 `Hands.fbx`、原版双臂与匕首网格、三套材质及贴图。手臂的 161 个骨骼槽按名称映射，材质顺序为 Details、Hands。道具按原包 `hand_rSocket` 挂在 `hand_r` 下。重新导出后需复查绑定矩阵和挂点。金属贴图 A 已由粗糙度转为光滑度。
+- `SciFiHandsView.cs` 以秒为单位采样 12 段原始片段，保留幅度和 1 倍速。F 检视时长取自 Inspection。原包分支不叠加 UTL 的偏移、姿势混合、步速缩放或护罩下沉。新操作可打断动作。灰潮港右键仍为护罩，经典靶场保留独立右键动作。
+- 预制体根节点使用包内演示相机的相对位置。`SciFiHands.shader` 只调整手模与道具投影，按 70° 水平视场取景，超宽屏保留 16∶9 的垂直范围。两关的 Unity 灯光与原包宣传片有差异。
+- 本机 `美术素材/Orchid_FPS/角色手模/UTL/原版预览/` 保存转换工具、逐帧校验、播放模式记录、灰潮港实机及 21 段固定机位录像，入口为 `复查.md`。上一节的本地 FBX 现有一份同内容副本随 Unity 工程导入。
+
+### 紫袖角色手与 UTL 握姿修正 · 2026-12-16
+
+- 当前共享 `游戏资源.asset` 的 `手持模型[2]` 与 `PortBuilder.BakeWeapons` 首选 `UTLCharacterFirstPerson.prefab`。这是上一节 `SciFiHandsFirstPerson.prefab` 的变体，继承原包 161 骨层级、`SciFiHandsView` 及 12 段原速动画。原包黑色装甲手和旧 36 骨版仍可回退。
+- `Orchid/UTLCharacterArms.asset` 使用其中 25 根骨骼驱动紫袖网格。右掌和握紧的手指随 `hand_r`，UTL 同挂在该节点，前臂用两根扭转骨分担旋转，左手保留指节动作。网格以 Idle_01 首帧绑定。不要再叠加旧版手掌初始欧拉角或把长段袖口绑定到掌骨。
+- `UTLCharacterSleeves.mat` 和 `UTLCharacterFinish.mat` 通过 `_UTL_VIEW` 使用 `UTLProjection.hlsl`。两套材质的镜头须一致。UTL 比原包刀长，这版按 78° 水平视场取景，超宽屏保留垂直范围。其他装备沿用原有材质与取景。
+- 本机脚本、袖口试验、穿插校验、按键复测和录像见 `美术素材/Orchid_FPS/角色手模/UTL/原版预览/腕部与视角复查/复查.md`。
+
+### Orchid V10 红蓝手枪 · 2026-12-16
+
+- 所有普通红枪、蓝枪的第一人称外观由 `Hunter.SetView()` 选择 `Resources/OrchidFPS.prefab`。1 号位赤焰用红色，2 号位蓝弧用蓝色。质量球仍使用 `游戏资源.asset` 中原来的 `手持模型[0/1]`，请保留这两个引用。沙漠之蝎、经典靶场及 3 号位独立。
+- `Assets/DarkWoods/Breakwater/Orchid/V10` 保留两份 Blender 文件配套的共享网格、原版与精修红蓝材质。原骨架的 Orchid 和 Detail 都完全随 OrchidPivot 运动，已关闭这两个渲染器，在该节点下挂 OrchidV10。不要叠加 FBX 根旋转或移除同级 Pulse。两种材质共用 `OrchidSurface.hlsl` 的顶点色渐变，精修版额外沿用原有涂装、法线与遮蔽。
+- 两色共用 `OrchidFraming.asset` 的手枪取景和手模选择，U 取景工具与步枪模板仍只在灰潮港的普通红枪上启用。当前用户保存的是手枪、原版材质、角色手。地面拾取物使用 `关卡物资/赤焰手枪.prefab` 与 `蓝弧手枪.prefab`，沿用原根节点和碰撞体。
+- 转换、回退副本、播放模式检查、地面预览与灰潮港录像在本机 `美术素材/Orchid_FPS/红蓝手枪V10/`。
+
+### 第一人称女性双臂 · Blender 独立母版 · 2026-12-18
+
+- FPS 专用纯双臂母版为本机 `美术素材/双臂工作室/双臂_女性_04.blend`，由 Blender 5.3.1 与 MPFB 2.0.18 制作。01、02 留作对照，03 保留含上胸背的解剖母版。后续版本沿用 02 的两侧前臂局部 Z 正向屈肘，初始轻屈约 12.5°，四指加长 5%，拇指骨链加长 2.7%。校正脚本为 `制作/refine_02.py`。
+- 04 仅保留双肩至指尖。左右两臂是同一网格对象中的两个独立部分，各在肩内侧留一圈 70 点边界。保留 03 的 39 根骨骼和静置矩阵，chest 作为左右锁骨父级，不直接参与蒙皮。胸背、背心与内衬节点已移除。生成脚本见 `制作/fps_04.py` 和 `制作/roll_04.py`，网格、骨架和第一人称机位检查见 `验证/04`。
+- 03 以自然 A 姿绑定，手臂、肩峰、腋窝和局部上胸背为一个连续网格，两个开口位于领口和胸背下缘。胸背根骨 chest 经 clavicle.L / .R 连接上臂，共 39 根变形骨。保留骨架、校正平滑与细分的顺序，以及内衬的 StudioTrim、StudioCloth 属性。肩部提取和装配见 `制作/shoulder_03.py` 及 `制作/full_03.py`，复测见 `验证/03`。
+- 面板可调肩头饱满度，支持自然、前伸、抬臂与第一人称预览。骨骼预览数据保存在骨架对象 dwh_shoulder_poses。母版中的第一人称机位用于 Blender 的 56.5° 垂直视场空手检查。Unity 的武器握姿单独适配，见下一节。
+- Mac 用同目录 `打开双臂工作室.command` 开新窗口。工具源文件为 `Tools/Blender/dwh_arm_studio.py`，母版内嵌文本为 `双臂调整.py`。更新时同步工具副本和内嵌文本。形态键、材质节点与 A/B 记录保存在母版中。用户调好后另存，勿用制作脚本覆盖。
+- 模型和打包贴图随本机美术目录保存。复查入口为同目录 `使用说明.md`。保留 Local、Rest、Region、Area、Nails 网格属性，这些属性定位皮肤细节和甲床。母版形态变化后需重新适配对应的握姿与遮蔽，材质变化需重新烘焙贴图。
+
+### 灰潮港第一人称 04 双臂 · 2026-12-18
+
+- `Hunter.InHarbour` 按关卡路径判断。仅在灰潮港，普通红蓝手枪通过 `Game/Resources/HarbourOrchid04.prefab` 加载 04 角色手，3 号位使用 UTL 角色手预制体时改用 `HarbourKnife04.prefab`。两个变体继承原预制体，保留原动作、刀具、枪身、挂点和取景。其他关卡仍加载共享版本，勿直接覆盖 `OrchidFPS` 或 `UTLCharacterFirstPerson` 的手模。
+- 灰潮港 1 号位普通红枪按 U，在「手模」切换机械手、紫袖手、04 双臂。紫袖手是原「角色手」。红蓝手枪共用选择，步枪模板单独保存。3 号位战斗刀按 U 可独立切换紫袖手与 04 双臂。两处均可在「I → 玩家与枪感」进入，U 或 Esc 取消。重置取景只改位移和角度。
+- `OrchidFraming.asset` 和独立游戏原 v2 记录使用每套取景中的 `harbourHands` 保存灰潮港手模。0 沿用旧 `characterHands`，1 为机械手，2 为紫袖手，3 为 04。其他关卡继续按旧字段选择。独立的 `knifeSleeves` 为真时用紫袖手，默认 04。保留用户保存的取景和各项设置，测试请用临时副本。
+- `HarbourOrchid04` 从 `OrchidFPS` 继承紫袖手的三个引用，04 使用单独的 `pistolArms04`、`rifleArms04` 和 `skin04`。勿把 04 覆写到旧槽位。`HarbourKnife04` 的 `HarbourKnifeHands` 在同一渲染器上切换 04 与原 UTL 紫袖手，保留 25 骨顺序、刀具挂点和当前动作。
+- `Assets/DarkWoods/Breakwater/Orchid/Arms04` 中的手枪、步枪、持刀网格分别按 42、52、25 个骨骼槽适配。顶点色 A 保存各自握姿的接触遮蔽，三者共用 4K 底色及线性法线 RGB 与光滑度 A。只给持刀材质启用 `_UTL_VIEW`，与刀具投影一致。原始双臂 39 骨留在独立 Blender 母版。
+- 复做工具与实机记录在本机 `美术素材/双臂工作室/Unity04/`。手枪用 PistolFine，贴图用 Skin/HQ。重导前看 `复查.md`，重导后复核武器握姿、绑定、U 面板与第三人称切换。手模切换截图、取消和保存验证见 `切换选项/`。
+
+### 灰潮港战斗刀 FPP 49 · 2026-12-18
+
+- 灰潮港第一人称装备 3 号战斗刀后按 U。「手模」在紫袖手和 04 双臂间选择，「动画方案」在原版 12 段和 FPP 49 间选择。两项独立保存。原有 `OrchidFraming.asset` 及 v2 本机设置的 `knifeFpp` 缺省为假，沿用原版。不要覆盖用户的取景或手模选择。
+- `HarbourKnife04.prefab` 上的 `HarbourKnifeHands` 引用 `hand_r/UTL` 和 `Arms04/Motions.fppknife`。保留文件及其 .meta。`Editor/FppKnifeImporter.cs` 将 FK49 数据导入为 `FppKnifeSet` 和 49 个原生 AnimationClip，30 帧每秒、38 个变换节点、25 个蒙皮槽。运行时无需读取源工程。原版 FBX 和共享武器预制体保持独立。
+- FPP 方案以握点为中心将 UTL 总长从 41.6 cm 调为约 40.14 cm。刀尖和刃口的朝向已写入右手重定向，勿再给挂点叠加旋转。右手维持握刀，左手保留指节动作。切回原版恢复原挂点变换。
+- `FppKnifePlayer` 实战调用 17 段，含拔刀、呼吸、慢走、跑步，疾跑、跳跃、护罩各三段，普通左右挥 01 和快挥左右 02。相邻出刀间隔小于 0.8 秒选快挥。普通跳跃在起跳约第 8 帧转腾空。右键沿用护罩，F 沿用原检视和交互优先级。其余 32 段仅在面板预览，踢击仅显示双臂。
+- `Hunter` 在 FPP 第一人称下用四段挥刀各自的过线时间结算一次原近战射线。换武器、开面板、举盾、复活或切换视角等操作取消未命中挥刀。原方案仍为按键时判定。仅预览动画时不触发攻击。修改刀长或轨迹后需复核时点、手腕与左右臂避让。
+- 本机 `美术素材/双臂工作室/Unity04/FPP49/复查.md` 包含源包核验、转换步骤、实机视频、片段索引、穿插检查和临时配置测试方法。
+
 ## 4. 记忆同步约定
 - HUD、开发者出生点弹窗和触屏按钮共用项目内的 Noto Sans CJK SC 字体。字体由 Git LFS 管理，许可证在 `ThirdPartyNotices/NotoSansCJK-OFL.txt`。
 - 后续在 Codex 或 Antigravity 中完成新功能、数值规则变更或处理待办后，请同步更新本文件与 `DEVLOG.md`。

@@ -93,7 +93,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8627258248108005051}
   m_Layer: 0
-  m_Name: SM_PolarityPistol_Red
+  m_Name: Orchid_Red
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -107,9 +107,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5537817000484476907}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
-  m_LocalPosition: {x: -0.09532584, y: 0.05476166, z: -0.114333026}
-  m_LocalScale: {x: 2.8974414, y: 2.8974414, z: 2.8974414}
+  m_LocalRotation: {x: 0.7071068, y: 0, z: -0.7071068, w: 0}
+  m_LocalPosition: {x: 0.13937676, y: 0.04187, z: 0.000000016615003}
+  m_LocalScale: {x: 1.7666665, y: 1.7666665, z: 1.7666665}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8378474446142546499}
@@ -127,7 +127,7 @@ GameObject:
   - component: {fileID: 5384018341109293504}
   - component: {fileID: 3096070708733284768}
   m_Layer: 0
-  m_Name: SM_PolarityPistol_Red
+  m_Name: OrchidV10
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -155,7 +155,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6634595404611651992}
-  m_Mesh: {fileID: 4300000, guid: 2c86d72cad074ed49bbe573a73ea7c82, type: 2}
+  m_Mesh: {fileID: 2959467708922500008, guid: 67c8c61e706f04f9da05ec0a77504599, type: 3}
 --- !u!23 &3096070708733284768
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -181,7 +181,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 8580b4d08b4ae974687bbd499c008677, type: 2}
+  - {fileID: 2100000, guid: 055b98335351742c9a825c4363ec8a57, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

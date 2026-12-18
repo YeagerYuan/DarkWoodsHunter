@@ -95,7 +95,7 @@ GameObject:
   - component: {fileID: 706174639320931437}
   - component: {fileID: 3132150945402482078}
   m_Layer: 0
-  m_Name: SM_PolarityPistol_Blue
+  m_Name: OrchidV10
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -123,7 +123,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2882055119689878367}
-  m_Mesh: {fileID: 4300000, guid: 796edcc1de48f0942ba01e4ddcd5684e, type: 2}
+  m_Mesh: {fileID: 2959467708922500008, guid: 67c8c61e706f04f9da05ec0a77504599, type: 3}
 --- !u!23 &3132150945402482078
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -149,7 +149,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 8580b4d08b4ae974687bbd499c008677, type: 2}
+  - {fileID: 2100000, guid: df0a5dc15b4d0410a8646c6ca0a7bf9e, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -183,7 +183,7 @@ GameObject:
   m_Component:
   - component: {fileID: 343945312271813161}
   m_Layer: 0
-  m_Name: SM_PolarityPistol_Blue
+  m_Name: Orchid_Blue
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -197,9 +197,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7737862961256123089}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
-  m_LocalPosition: {x: -0.09198305, y: 0.043901008, z: -0.12911595}
-  m_LocalScale: {x: 2.6131544, y: 2.6131544, z: 2.6131544}
+  m_LocalRotation: {x: 0.7071068, y: 0, z: -0.7071068, w: 0}
+  m_LocalPosition: {x: 0.13937676, y: 0.04187, z: 0.000000016615003}
+  m_LocalScale: {x: 1.7666665, y: 1.7666665, z: 1.7666665}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1507544189489042730}

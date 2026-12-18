@@ -12,35 +12,131 @@ namespace DarkWoods
         [SerializeField] Transform pulse;
         [SerializeField] OrchidFraming framing;
         [SerializeField] Material finish, arms, originalFinish, originalArms;
-        OrchidPose pose;
-        internal OrchidPose Pose
+        [SerializeField] Renderer pistolBody;
+        [SerializeField] Material blueFinish, blueOriginalFinish;
+        [SerializeField] Mesh characterArms;
+        [SerializeField] Material characterSkin;
+        [SerializeField] GameObject rifleTemplate;
+        [SerializeField] Mesh rifleCharacterArms;
+        [SerializeField] Mesh pistolArms04, rifleArms04;
+        [SerializeField] Material skin04;
+        SkinnedMeshRenderer handRenderer;
+        Mesh mechanicalArms;
+        Bounds mechanicalBounds;
+        Renderer[] pistolRenderers;
+        RiflePreview rifle;
+        OrchidViews views;
+        // Share pistol framing across colours, but keep the optional rifle preview local to the harbour.
+        internal bool CanFrame => owner && owner.slot == 0 && owner.InHarbour;
+        internal bool HasRifle => CanFrame && rifleTemplate && rifleCharacterArms && characterSkin;
+        internal bool HasCharacterHands => views.previewRifle ? HasRifle :
+            handRenderer && mechanicalArms && characterArms && characterSkin;
+        internal bool HasArms04 => skin04 && (views.previewRifle ? rifleArms04 : pistolArms04);
+        internal OrchidHandModel ActiveHands
         {
-            get => pose;
-            set
+            get
             {
-                if (pose.originalMaterials != value.originalMaterials)
-                    SwitchMaterials(value.originalMaterials);
-                pose = value;
+                var model = Pose.ResolveHands(owner && owner.InHarbour);
+                if (model == OrchidHandModel.Arms04 && HasArms04) return model;
+                return model != OrchidHandModel.Mechanical && HasCharacterHands
+                    ? OrchidHandModel.Sleeves : OrchidHandModel.Mechanical;
             }
         }
 
-        void SwitchMaterials(bool original)
+        internal OrchidViews Views
         {
-            // Only remap the single-material shell and arms. Keep both FX renderers intact.
-            foreach (var part in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            get => views;
+            set
             {
-                var current = part.sharedMaterial;
-                if (current == finish || current == originalFinish)
-                    part.sharedMaterial = original ? originalFinish : finish;
-                else if (current == arms || current == originalArms)
-                    part.sharedMaterial = original ? originalArms : arms;
+                if (!HasRifle) value.previewRifle = false;
+                views = value;
+                if (views.previewRifle && rifle == null)
+                    rifle = new RiflePreview(Instantiate(rifleTemplate, transform, false));
+                foreach (var part in pistolRenderers) part.forceRenderingOff = views.previewRifle;
+                if (rifle != null) rifle.Root.gameObject.SetActive(views.previewRifle);
+                ApplyAppearance();
             }
+        }
+
+        internal OrchidPose Pose
+        {
+            get => views.Current;
+            set
+            {
+                bool refresh = value.harbourHands != Pose.harbourHands || value.characterHands != Pose.characterHands ||
+                    value.originalMaterials != Pose.originalMaterials;
+                views.Current = value;
+                if (refresh) ApplyAppearance();
+            }
+        }
+
+        void ApplyAppearance()
+        {
+            var model = ActiveHands;
+            Mesh mesh = null;
+            Material skin = null;
+            if (model == OrchidHandModel.Arms04)
+            {
+                mesh = views.previewRifle ? rifleArms04 : pistolArms04;
+                skin = skin04;
+            }
+            else if (model == OrchidHandModel.Sleeves)
+            {
+                mesh = views.previewRifle ? rifleCharacterArms : characterArms;
+                skin = characterSkin;
+            }
+            if (views.previewRifle)
+            {
+                rifle.SetHands(mesh, skin);
+                return;
+            }
+            SwitchFinish(Pose.originalMaterials);
+            SwitchHands(mesh, skin);
+        }
+
+        void Awake()
+        {
+            // Cache the prefab mesh once. The mount is disabled and re-enabled for camera changes.
+            pistolRenderers = GetComponentsInChildren<Renderer>(true);
+            foreach (var part in pistolRenderers)
+            {
+                if (part.name != "Arms" || !(part is SkinnedMeshRenderer skin)) continue;
+                handRenderer = skin;
+                mechanicalArms = skin.sharedMesh;
+                mechanicalBounds = skin.localBounds;
+                break;
+            }
+        }
+
+        void SwitchHands(Mesh mesh, Material material)
+        {
+            if (!handRenderer || !mechanicalArms) return;
+            // All three meshes share the rig. Switching must leave the running graph intact.
+            if (!mesh)
+            {
+                mesh = mechanicalArms;
+                material = Pose.originalMaterials ? originalArms : arms;
+            }
+            if (handRenderer.sharedMesh != mesh)
+            {
+                handRenderer.sharedMesh = mesh;
+                if (mesh == mechanicalArms) handRenderer.localBounds = mechanicalBounds;
+            }
+            if (material) handRenderer.sharedMaterial = material;
+        }
+
+        void SwitchFinish(bool original)
+        {
+            pistolBody.sharedMaterial = owner.slot == 1
+                ? (original ? blueOriginalFinish : blueFinish)
+                : (original ? originalFinish : finish);
         }
 
         internal enum Preview { Off, Still, Idle, Walk, Run, Fire }
         internal Preview Motion { get; private set; }
         float previewStart;
-        Vector3 anchor;
+        Vector3 anchor, restPosition;
+        Quaternion restRotation;
         public Vector3 PulseOrigin => pulse.position;
 
         Hunter owner;
@@ -84,7 +180,9 @@ namespace DarkWoods
             // A fixed reference from the idle pose prevents the pivot from chasing each stride.
             Vector3 centre = (pulse.parent.position + pulse.position) * .5f;
             anchor = transform.InverseTransformPoint(centre) * .4f;
-            Pose = framing ? framing.Read() : default;
+            restPosition = transform.InverseTransformPoint(pulse.parent.position);
+            restRotation = Quaternion.Inverse(transform.rotation) * pulse.parent.rotation;
+            Views = framing ? framing.Read() : default;
             ShowMotion(Preview.Off);
         }
 
@@ -105,7 +203,7 @@ namespace DarkWoods
 
         void OnFire() => pendingShot = true;
 
-        internal bool SavePose() => framing && framing.Save(Pose);
+        internal bool SavePose() => framing && framing.Save(Views);
 
         internal void ShowMotion(Preview motion)
         {
@@ -193,7 +291,54 @@ namespace DarkWoods
             layers.SetInputWeight(1, kick);
             graph.Evaluate(0);
             float narrow = Mathf.InverseLerp(16f / 9f, 4f / 3f, owner.eye.aspect);
-            Pose.Apply(transform, owner.eye, anchor, Vector3.left * (.014f * narrow), follow);
+            if (views.previewRifle)
+            {
+                // Retain the authored gait and follow motion without inheriting the pistol's saved offsets.
+                Vector3 delta = transform.InverseTransformPoint(pulse.parent.position) - restPosition;
+                Quaternion turn = Quaternion.Inverse(transform.rotation) * pulse.parent.rotation * Quaternion.Inverse(restRotation);
+                rifle.Sample(delta, turn);
+                Pose.Apply(transform, owner.eye, rifle.Anchor, Vector3.left * (.021f * narrow), follow);
+            }
+            else Pose.Apply(transform, owner.eye, anchor, Vector3.left * (.014f * narrow), follow);
+        }
+
+        // The visual subtree contains only the template's posed arm skeleton and renderers.
+        // Gameplay, inventory and the camera remain owned by the harbour player.
+        sealed class RiflePreview
+        {
+            public readonly Transform Root;
+            public readonly Vector3 Anchor;
+            readonly SkinnedMeshRenderer hands;
+            readonly Mesh robotMesh;
+            readonly Material robotMaterial;
+            readonly Bounds bounds;
+            readonly Quaternion orientation = Quaternion.Inverse(Quaternion.Euler(-3.1f, 16.5f, 6f));
+            readonly Vector3 centre = new Vector3(.14f, 1.2f, .56f);
+
+            public RiflePreview(GameObject model)
+            {
+                Root = model.transform;
+                hands = model.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                robotMesh = hands.sharedMesh;
+                robotMaterial = hands.sharedMaterial;
+                bounds = hands.localBounds;
+                Vector3 eye = new Vector3(-.19f, 1.306f, .067f);
+                Anchor = orientation * (centre - eye) * Root.parent.localScale.x;
+            }
+
+            public void SetHands(Mesh mesh, Material skin)
+            {
+                hands.sharedMesh = mesh ? mesh : robotMesh;
+                hands.sharedMaterial = skin ? skin : robotMaterial;
+                hands.localBounds = bounds;
+            }
+
+            public void Sample(Vector3 shift, Quaternion swing)
+            {
+                Quaternion turn = Quaternion.Slerp(Quaternion.identity, swing, .55f) * orientation;
+                Vector3 position = Anchor / Root.parent.localScale.x + shift * .7f;
+                Root.SetLocalPositionAndRotation(position - turn * centre, turn);
+            }
         }
     }
 }

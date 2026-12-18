@@ -14,7 +14,10 @@ namespace DarkWoods
         OrchidFramingPanel framingPanel;
         int framingClosedFrame = -2;
         bool waitForRelease;
-        internal bool HasOrchidView => orchid && orchid.isActiveAndEnabled && !ThirdPersonPreview && !Driving;
+        internal bool HasOrchidView => orchid && orchid.isActiveAndEnabled && orchid.CanFrame && !ThirdPersonPreview && !Driving;
+        HarbourKnifeHands KnifeHands => slot == 2 && InHarbour && held && !ThirdPersonPreview && !Driving &&
+            held.TryGetComponent<HarbourKnifeHands>(out var knife) && knife.isActiveAndEnabled ? knife : null;
+        internal bool CanOpenFraming => HasOrchidView || KnifeHands;
 
         // Runs before vehicle, debug and player actions. UI event propagation alone cannot
         // suppress bindings that poll the Input System directly.
@@ -24,7 +27,7 @@ namespace DarkWoods
             bool toggle = keys != null && keys.uKey.wasPressedThisFrame;
             if (framingPanel != null)
             {
-                if (health <= 0 || !HasOrchidView || toggle || (keys != null && keys.escapeKey.wasPressedThisFrame))
+                if (health <= 0 || !CanOpenFraming || toggle || (keys != null && keys.escapeKey.wasPressedThisFrame))
                     CancelFraming();
                 return true;
             }
@@ -37,21 +40,21 @@ namespace DarkWoods
                 waitForRelease = false;
                 return true;
             }
-            if (!toggle || !HasOrchidView || bag || wheel || map || cinematic) return false;
+            if (!toggle || !CanOpenFraming || bag || wheel || map || cinematic) return false;
             OpenFraming();
             return framingPanel != null;
         }
 
         internal void OpenFraming()
         {
-            if (framingPanel != null || !HasOrchidView || health <= 0 || bag || wheel || map || cinematic) return;
+            if (framingPanel != null || !CanOpenFraming || health <= 0 || bag || wheel || map || cinematic) return;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (dev && dev.Popup) return;
             if (dev && dev.Flying) { Notice("请先按 V 退出自由飞行"); return; }
 #endif
             tuning = guard = false;
             Lock(false);
-            framingPanel = new OrchidFramingPanel(GetComponent<HunterHUD>().FramingRoot, orchid, CloseFraming);
+            framingPanel = new OrchidFramingPanel(GetComponent<HunterHUD>().FramingRoot, orchid, KnifeHands, CloseFraming);
         }
 
         internal void CancelFraming() => CloseFraming(false);
@@ -64,18 +67,18 @@ namespace DarkWoods
             framingClosedFrame = Time.frameCount;
             waitForRelease = true;
             if (health > 0 && !bag && !tuning && !wheel) Lock(true);
-            if (saved) Notice("已保存第一人称取景");
+            if (saved) Notice(slot == 2 ? "已保存战斗刀手模和动画方案" : "已保存第一人称取景");
         }
 
 #if UNITY_EDITOR
         [UnityEditor.MenuItem("工具/灰潮港/第一人称取景（播放中）")]
         static void EditOrchidView()
         {
-            if (UnityEditor.EditorApplication.isPlaying && Current && Current.HasOrchidView)
+            if (UnityEditor.EditorApplication.isPlaying && Current && Current.CanOpenFraming)
                 Current.OpenFraming();
             else
                 UnityEditor.EditorUtility.DisplayDialog("第一人称取景",
-                    "请播放灰潮港，使用第一人称和 1 号位赤焰手枪，然后在游戏画面按 U。", "知道了");
+                    "请在灰潮港第一人称下装备赤焰手枪或战斗刀，按 U 调整手模或战斗刀动画。", "知道了");
         }
 #endif
     }
@@ -83,7 +86,10 @@ namespace DarkWoods
     internal sealed class OrchidFramingPanel
     {
         readonly OrchidView view;
-        readonly OrchidPose original;
+        readonly OrchidViews original;
+        readonly HarbourKnifeHands knife;
+        readonly bool originalSleeves, originalFpp;
+        readonly Button align;
         readonly VisualElement layer, canvas;
         readonly Slider[] sliders = new Slider[6];
         readonly FloatField[] fields = new FloatField[6];
@@ -92,13 +98,24 @@ namespace DarkWoods
         int mode, dragMode, pointer = -1;
         Vector2 last;
 
-        public OrchidFramingPanel(VisualElement root, OrchidView view, System.Action<bool> close)
+        public OrchidFramingPanel(VisualElement root, OrchidView view, HarbourKnifeHands knife, System.Action<bool> close)
         {
             this.view = view;
-            original = view.Pose;
+            this.knife = knife;
             layer = new VisualElement { name = "orchid-framing" };
             layer.AddToClassList("stretch");
             layer.styleSheets.Add(Resources.Load<StyleSheet>("DarkWoodsUI/OrchidFraming"));
+            var panel = new VisualElement { name = "orchid-panel" };
+            if (knife)
+            {
+                originalSleeves = knife.Sleeves;
+                originalFpp = knife.UseFpp;
+                layer.Add(panel);
+                BuildKnifePanel(panel, close);
+                root.Add(layer);
+                return;
+            }
+            original = view.Views;
             canvas = new VisualElement { name = "orchid-canvas", focusable = true };
             canvas.AddToClassList("stretch");
             layer.Add(canvas);
@@ -108,19 +125,11 @@ namespace DarkWoods
             canvas.RegisterCallback<PointerCaptureOutEvent>(_ => pointer = -1);
             canvas.RegisterCallback<WheelEvent>(Zoom);
 
-            var panel = new VisualElement { name = "orchid-panel" };
             layer.Add(panel);
             var top = Row(panel, "of-top");
             Text(top, "第一人称取景", "of-title");
             Text(top, "灰潮港   /   01", "of-id");
-            var expand = AddButton(layer, "展开取景", () => panel.style.display = DisplayStyle.Flex);
-            expand.name = "orchid-expand";
-            expand.style.display = DisplayStyle.None;
-            expand.clicked += () => expand.style.display = DisplayStyle.None;
-            AddButton(top, "收起", () => {
-                panel.style.display = DisplayStyle.None;
-                expand.style.display = DisplayStyle.Flex;
-            });
+            AddCollapse(panel, top, "展开取景");
             Text(panel, "在画面上拖动  ·  右键旋转  ·  滚轮调远近", "of-secondary");
             Text(panel, "按住 Shift 精调，单键触控板可切换下方模式", "of-secondary");
 
@@ -152,25 +161,34 @@ namespace DarkWoods
 
             var alignment = Row(panel, "of-align");
             status = Text(alignment, "", "of-status");
-            AddButton(alignment, "对齐准星", () => { Set(3, 0); Set(4, 0); });
+            align = AddButton(alignment, "对齐准星", () => {
+                Set(3, 0); Set(4, 0);
+                if (view.Views.previewRifle) Set(5, 0);
+            });
+            var templates = Row(panel, "of-choice");
 
-            var materials = Row(panel, "of-materials");
-            Text(materials, "材质", "of-section");
-            var refined = new Button { text = "精修" };
-            var classic = new Button { text = "原版" };
-            materials.Add(refined);
-            materials.Add(classic);
-            void SelectMaterials(bool useOriginal)
+            var materials = Row(panel, "of-choice");
+            var showFinish = Choice(materials, "材质", "精修", "原版", useOriginal =>
             {
                 var pose = view.Pose;
                 pose.originalMaterials = useOriginal;
                 view.Pose = pose;
-                refined.EnableInClassList("of-active", !useOriginal);
-                classic.EnableInClassList("of-active", useOriginal);
+            });
+            var showHands = HandChoices(Row(panel, "of-choice"));
+            void SelectTemplate(bool rifle)
+            {
+                var views = view.Views;
+                views.previewRifle = rifle;
+                view.Views = views;
+                materials.style.display = rifle ? DisplayStyle.None : DisplayStyle.Flex;
+                showFinish(view.Pose.originalMaterials);
+                showHands();
+                align.text = rifle ? "重置角度" : "对齐准星";
+                SetOffsets(view.Pose);
             }
-            refined.clicked += () => SelectMaterials(false);
-            classic.clicked += () => SelectMaterials(true);
-            SelectMaterials(original.originalMaterials);
+            var showTemplate = Choice(templates, "模板", "手枪", "步枪", SelectTemplate, view.HasRifle);
+            showTemplate(original.previewRifle);
+            SelectTemplate(original.previewRifle);
 
             Text(panel, "动作预览", "of-section");
             var previewRow = Row(panel, "of-preview");
@@ -193,8 +211,133 @@ namespace DarkWoods
 #else
             Text(panel, "保存到本机   /   U 或 Esc 取消本次修改", "of-footer");
 #endif
-            SetOffsets(original);
             root.Add(layer);
+        }
+
+        void AddCollapse(VisualElement panel, VisualElement header, string label)
+        {
+            var expand = AddButton(layer, label, () => panel.style.display = DisplayStyle.Flex);
+            expand.name = "orchid-expand";
+            expand.style.display = DisplayStyle.None;
+            expand.clicked += () => expand.style.display = DisplayStyle.None;
+            AddButton(header, "收起", () => {
+                panel.style.display = DisplayStyle.None;
+                expand.style.display = DisplayStyle.Flex;
+            });
+        }
+
+        void BuildKnifePanel(VisualElement panel, System.Action<bool> close)
+        {
+            panel.AddToClassList("of-knife");
+            var header = Row(panel, "of-top");
+            Text(header, "战斗刀", "of-title");
+            Text(header, "灰潮港   /   03", "of-id");
+            AddCollapse(panel, header, "展开面板");
+            var selectHands = Choice(Row(panel, "of-choice"), "手模", "紫袖手", "04 双臂",
+                use04 => knife.Preview(!use04));
+            selectHands(!originalSleeves);
+            var schemes = Row(panel, "of-choice");
+
+            var heading = Row(panel, "of-clip-heading");
+            Text(heading, "动作预览", "of-section");
+            var title = Text(heading, "", "of-clip-title");
+            var count = Text(heading, "", "of-clip-count");
+            var track = new VisualElement { name = "knife-track" };
+            var progress = new VisualElement { name = "knife-progress" };
+            track.Add(progress);
+            panel.Add(track);
+            var list = new ScrollView(ScrollViewMode.Vertical) {
+                name = "knife-clips", horizontalScrollerVisibility = ScrollerVisibility.Hidden,
+                verticalScrollerVisibility = ScrollerVisibility.Auto
+            };
+            panel.Add(list);
+            var controls = Row(panel, "of-clip-controls");
+            var auto = new Button { text = "连播" };
+            Button[] clips = System.Array.Empty<Button>();
+            int selected = 0;
+            float started = 0, duration = 0;
+            bool playing = false, continuous = false;
+
+            void SetContinuous(bool on)
+            {
+                continuous = on;
+                auto.text = on ? "停止连播" : "连播";
+                auto.EnableInClassList("of-active", on);
+            }
+
+            void Select(int index, bool play)
+            {
+                clips[selected].RemoveFromClassList("of-active");
+                selected = (index + clips.Length) % clips.Length;
+                clips[selected].AddToClassList("of-active");
+                title.text = knife.ClipLabel(selected);
+                count.text = $"{selected + 1:00} / {clips.Length:00}";
+                progress.style.width = Length.Percent(0);
+                playing = play;
+                if (!play) return;
+                list.ScrollTo(clips[selected]);
+                duration = Mathf.Max(.01f, knife.ClipLength(selected));
+                started = Time.unscaledTime;
+                knife.PlayPreview(selected);
+            }
+
+            void Reload()
+            {
+                SetContinuous(false);
+                playing = false;
+                list.contentContainer.Clear();
+                list.scrollOffset = Vector2.zero;
+                clips = new Button[knife.ClipCount];
+                controls.SetEnabled(clips.Length > 0);
+                for (int i = 0; i < clips.Length; i++)
+                {
+                    int id = i;
+                    var clip = AddButton(list, string.Empty, () => Select(id, true));
+                    clip.name = $"knife-clip-{id + 1:00}";
+                    clip.AddToClassList("of-clip");
+                    Text(clip, $"{id + 1:00}", "of-clip-number").pickingMode = PickingMode.Ignore;
+                    Text(clip, knife.ClipLabel(id), "of-clip-name").pickingMode = PickingMode.Ignore;
+                    Text(clip, $"{knife.ClipLength(id):0.00} 秒", "of-clip-length").pickingMode = PickingMode.Ignore;
+                    clips[id] = clip;
+                }
+                selected = 0;
+                if (clips.Length > 0) Select(0, false);
+                else title.text = "暂无可用动作";
+            }
+
+            AddButton(controls, "上一段", () => Select(selected - 1, true));
+            AddButton(controls, "重播", () => Select(selected, true));
+            AddButton(controls, "下一段", () => Select(selected + 1, true));
+            controls.Add(auto);
+            auto.clicked += () => {
+                SetContinuous(!continuous);
+                if (continuous && !playing) Select(selected, true);
+            };
+            var selectScheme = Choice(schemes, "动画方案", "原版", "FPP 49", useFpp => {
+                knife.SetFpp(useFpp);
+                Reload();
+            }, knife.HasFpp);
+            selectScheme(originalFpp);
+            knife.StopPreview();
+            Reload();
+
+            // The scheduler follows the overlay so a collapsed panel can keep playing.
+            layer.schedule.Execute(() => {
+                if (!knife || !playing) return;
+                float elapsed = Time.unscaledTime - started;
+                progress.style.width = Length.Percent(100 * Mathf.Clamp01(elapsed / duration));
+                if (elapsed < duration) return;
+                if (continuous) Select(selected + 1, true);
+                else playing = false;
+            }).Every(30);
+
+            var message = Text(panel, "仅保存手模和动画方案，U 或 Esc 取消", "of-footer");
+            var buttons = Row(panel, "of-actions");
+            AddButton(buttons, "取消", () => close(false));
+            AddButton(buttons, "保存并退出", () => {
+                if (knife.Save()) close(true);
+                else message.text = "保存失败，请检查资源权限";
+            }).AddToClassList("of-save");
         }
 
         static VisualElement Row(VisualElement parent, string css)
@@ -219,6 +362,57 @@ namespace DarkWoods
             var button = new Button(action) { text = name };
             row.Add(button);
             return button;
+        }
+
+        static System.Action<bool> Choice(VisualElement row, string label, string first, string second,
+            System.Action<bool> change, bool secondAvailable = true)
+        {
+            Text(row, label, "of-section");
+            var left = new Button { text = first };
+            var right = new Button { text = second };
+            row.Add(left);
+            row.Add(right);
+            right.SetEnabled(secondAvailable);
+            void Highlight(bool useSecond)
+            {
+                left.EnableInClassList("of-active", !useSecond);
+                right.EnableInClassList("of-active", useSecond);
+            }
+            left.clicked += () => { change(false); Highlight(false); };
+            right.clicked += () => { change(true); Highlight(true); };
+            return Highlight;
+        }
+
+        System.Action HandChoices(VisualElement row)
+        {
+            row.AddToClassList("of-hands");
+            Text(row, "手模", "of-section");
+            var mechanical = new Button { text = "机械手" };
+            var sleeves = new Button { text = "紫袖手" };
+            var arms04 = new Button { text = "04 双臂" };
+            row.Add(mechanical);
+            row.Add(sleeves);
+            row.Add(arms04);
+            mechanical.clicked += () => Choose(OrchidHandModel.Mechanical);
+            sleeves.clicked += () => Choose(OrchidHandModel.Sleeves);
+            arms04.clicked += () => Choose(OrchidHandModel.Arms04);
+            void Choose(OrchidHandModel model)
+            {
+                var pose = view.Pose;
+                pose.harbourHands = model;
+                view.Pose = pose;
+                Refresh();
+            }
+            void Refresh()
+            {
+                var active = view.ActiveHands;
+                sleeves.SetEnabled(view.HasCharacterHands);
+                arms04.SetEnabled(view.HasArms04);
+                mechanical.EnableInClassList("of-active", active == OrchidHandModel.Mechanical);
+                sleeves.EnableInClassList("of-active", active == OrchidHandModel.Sleeves);
+                arms04.EnableInClassList("of-active", active == OrchidHandModel.Arms04);
+            }
+            return Refresh;
         }
 
         void SetMode(int id)
@@ -246,8 +440,8 @@ namespace DarkWoods
             sliders[id].SetValueWithoutNotify(pose[id]);
             fields[id].SetValueWithoutNotify(pose[id]);
             bool centre = pose.angles.x == 0 && pose.angles.y == 0;
-            status.text = centre ? "朝向已对齐准星" : "自由角度 · 仅改变外观";
-            status.EnableInClassList("of-free", !centre);
+            status.text = view.Views.previewRifle ? "步枪预览 · 仅改变外观" : centre ? "朝向已对齐准星" : "自由角度 · 仅改变外观";
+            status.EnableInClassList("of-free", !centre && !view.Views.previewRifle);
         }
 
         void Begin(PointerDownEvent e)
@@ -302,8 +496,18 @@ namespace DarkWoods
         {
             if (pointer >= 0) canvas.ReleasePointer(pointer);
             layer.RemoveFromHierarchy();
+            if (knife)
+            {
+                knife.StopPreview();
+                if (!saved)
+                {
+                    knife.SetFpp(originalFpp);
+                    knife.Preview(originalSleeves);
+                }
+                return;
+            }
             if (!view) return;
-            if (!saved) view.Pose = original;
+            if (!saved) view.Views = original;
             view.ShowMotion(OrchidView.Preview.Off);
         }
     }

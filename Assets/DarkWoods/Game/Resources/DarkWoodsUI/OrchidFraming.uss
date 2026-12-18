@@ -9,7 +9,7 @@
     border-top-width: 3px;
     border-top-color: rgb(245, 180, 78);
     border-radius: 5px;
-    padding: 12px 15px;
+    padding: 10px 15px;
     font-size: 14px;
 }
 #orchid-panel .of-row { flex-direction: row; align-items: center; justify-content: space-between; }
@@ -30,14 +30,14 @@
 }
 #orchid-panel Button:hover { background-color: rgb(55, 80, 90); }
 #orchid-panel Button.of-active { color: rgb(147, 244, 213); border-color: rgb(90, 191, 167); background-color: rgb(22, 67, 63); }
-#orchid-panel .of-modes { margin: 9px 0 6px 0; }
+#orchid-panel .of-modes { margin: 8px 0 5px 0; }
 #orchid-panel .of-modes Button { width: 32%; }
-#orchid-panel .of-axis { height: 32px; }
+#orchid-panel .of-axis { height: 30px; }
 #orchid-panel .of-axis-name { width: 71px; font-size: 14px; }
 #orchid-panel .of-gap { margin-top: 6px; }
-#orchid-panel Slider { flex-grow: 1; flex-shrink: 1; min-height: 25px; margin: 0 9px 0 0; }
-#orchid-panel Slider .unity-base-slider__tracker { background-color: rgb(58, 83, 95); height: 4px; }
-#orchid-panel Slider .unity-base-slider__dragger { background-color: rgb(123, 220, 196); border-radius: 6px; width: 12px; height: 12px; margin-top: -6px; }
+#orchid-panel .of-axis Slider { flex-grow: 1; flex-shrink: 1; min-height: 25px; margin: 0 9px 0 0; }
+#orchid-panel .of-axis Slider .unity-base-slider__tracker { background-color: rgb(58, 83, 95); height: 4px; }
+#orchid-panel .of-axis Slider .unity-base-slider__dragger { background-color: rgb(123, 220, 196); border-radius: 6px; width: 12px; height: 12px; margin-top: -6px; }
 #orchid-panel FloatField { width: 68px; margin: 0; min-width: 0; }
 #orchid-panel FloatField .unity-base-text-field__input {
     background-color: rgb(18, 31, 38);
@@ -49,17 +49,68 @@
     font-size: 14px;
 }
 #orchid-panel FloatField .unity-base-text-field__input:focus { border-color: rgb(123, 220, 196); }
-#orchid-panel .of-align { margin: 7px 0 8px 0; }
+#orchid-panel .of-align { margin: 5px 0 6px 0; }
 #orchid-panel .of-align Button { height: 27px; font-size: 13px; }
 #orchid-panel .of-status { color: rgb(125, 222, 198); font-size: 13px; }
 #orchid-panel .of-free { color: rgb(255, 190, 85); }
 #orchid-panel .of-section { margin-bottom: 6px; color: rgb(176, 199, 205); font-size: 13px; }
-#orchid-panel .of-materials { margin: 0 0 8px 0; }
-#orchid-panel .of-materials .of-section { margin-bottom: 0; width: 22%; }
-#orchid-panel .of-materials Button { width: 37%; height: 29px; }
+#orchid-panel .of-choice { margin: 0 0 5px 0; }
+#orchid-panel .of-choice .of-section { margin-bottom: 0; width: 22%; }
+#orchid-panel .of-choice Button { width: 37%; height: 28px; }
+#orchid-panel .of-hands Button { width: 24.5%; padding: 3px 2px; }
+#orchid-panel .of-choice Button:disabled { opacity: 0.5; }
 #orchid-panel .of-preview Button { width: 18.8%; height: 29px; }
-#orchid-panel .of-actions { border-top-width: 1px; border-top-color: rgb(52, 71, 82); margin-top: 12px; padding-top: 11px; }
+#orchid-panel .of-actions { border-top-width: 1px; border-top-color: rgb(52, 71, 82); margin-top: 9px; padding-top: 8px; }
 #orchid-panel .of-actions Button { width: 28%; height: 34px; }
 #orchid-panel .of-actions Button.of-save { width: 40%; color: rgb(18, 30, 33); background-color: rgb(246, 183, 87); border-width: 0; -unity-font-style: bold; }
 #orchid-panel .of-actions Button.of-save:hover { background-color: rgb(255, 206, 126); }
 #orchid-panel .of-footer { font-size: 12px; color: rgb(167, 188, 197); margin-top: 7px; }
+
+#orchid-panel.of-knife { max-height: 94%; max-width: 95%; }
+#orchid-panel .of-clip-heading { height: 26px; margin-top: 4px; }
+#orchid-panel .of-clip-heading .of-section { margin-bottom: 0; }
+#orchid-panel .of-clip-title, #orchid-panel .of-clip-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-left;
+}
+#orchid-panel .of-clip-title { margin: 0 10px 0 17px; color: rgb(147, 244, 213); }
+#orchid-panel .of-clip-count { color: rgb(255, 195, 103); font-size: 13px; }
+#knife-track { height: 2px; margin: 3px 0 6px; background-color: rgb(48, 71, 82); }
+#knife-progress { height: 100%; width: 0; background-color: rgb(113, 216, 191); }
+#knife-clips {
+    height: 147px;
+    min-height: 58px;
+    flex-grow: 0;
+    flex-shrink: 1;
+    background-color: rgb(9, 18, 25);
+    border-width: 1px;
+    border-color: rgb(45, 67, 78);
+    border-radius: 3px;
+}
+#knife-clips .unity-scroller--vertical { margin-left: 3px; }
+#orchid-panel Button.of-clip {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    height: 29px;
+    padding: 0 9px;
+    border-width: 0;
+    border-left-width: 3px;
+    border-left-color: transparent;
+    border-radius: 0;
+    background-color: transparent;
+}
+#orchid-panel .of-clip-number, #orchid-panel .of-clip-length { font-size: 12px; color: rgb(155, 181, 194); }
+#orchid-panel .of-clip-number { width: 30px; }
+#orchid-panel .of-clip-length { margin-left: 6px; }
+#orchid-panel Button.of-clip:hover { background-color: rgb(34, 53, 65); }
+#orchid-panel Button.of-clip.of-active { background-color: rgb(22, 67, 63); border-left-color: rgb(114, 232, 196); }
+#orchid-panel Button.of-clip.of-active Label { color: rgb(160, 244, 218); }
+#orchid-panel .of-clip-controls { margin-top: 7px; }
+#orchid-panel .of-clip-controls Button { width: 23.5%; height: 28px; padding: 2px; font-size: 13px; }

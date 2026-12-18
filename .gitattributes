@@ -164,6 +164,10 @@ Packages/packages-lock.json linguist-generated
 *.CellOptionalData.bytes lfs
 *.CellSupportData.bytes lfs
 
+# 灰潮港第一人称 Orchid/04 资源：生成的网格与动画（Unity YAML，单文件可达数十 MB）
+Assets/DarkWoods/Breakwater/Orchid/**/*.asset lfs
+Assets/DarkWoods/Breakwater/Orchid/**/*.anim  lfs
+
 # ETC
 *.a                     lfs
 *.reason                lfs
