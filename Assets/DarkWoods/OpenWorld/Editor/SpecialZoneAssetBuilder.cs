@@ -24,7 +24,7 @@ namespace DarkWoods.EditorTools
             string prefabPath = $"{Folder}/PFB_SpecialZone_PillarOfLament.prefab";
             var prefab = BuildEntrancePrefab(prefabPath, "叹息之柱  ·  入口巨构", salt, new Color(.92f, .16f, .12f));
 
-            // 2. 生成 SpecialZoneDefinition 资产（叹息之柱、叹息之塔、蜂王）
+            // 2. 生成 SpecialZoneDefinition 资产（叹息之柱、叹息之塔）
             var pillar = CreateOrUpdateDef($"{Folder}/SZ_PillarOfLament.asset",
                 "叹息之柱", "Assets/DarkWoods/Game/Scenes/Boss_PillarOfLament.unity", prefab,
                 "叹息之柱", "PILLAR OF LAMENT",
@@ -35,15 +35,9 @@ namespace DarkWoods.EditorTools
                 "叹息之塔", "TOWER OF LAMENT",
                 "首领 · 叹息之塔", "三环观测高塔首领战入口。击败首领后自动返回灰潮港。");
 
-            CreateOrUpdateDef($"{Folder}/SZ_QueenBee.asset",
-                "蜂王巢穴", "Assets/DarkWoods/Game/Scenes/Boss_QueenBee.unity", prefab,
-                "蜂王巢穴", "HIVE SOVEREIGN",
-                "首领 · 蜂王", "重工业蜂巢首领战入口。击败首领后自动返回灰潮港。");
-
             // 3. 确保关联的 Boss 战斗场景已加入 EditorBuildSettings
             EnsureBuildScene("Assets/DarkWoods/Game/Scenes/Boss_PillarOfLament.unity");
             EnsureBuildScene("Assets/DarkWoods/Game/Scenes/Boss_LamentTower.unity");
-            EnsureBuildScene("Assets/DarkWoods/Game/Scenes/Boss_QueenBee.unity");
 
             // 4. 在一个干净的可替换街区（E4：中心街口东南侧）放置「叹息之柱」作为开箱即用示例
             HarbourRegionWindow.PlaceSpecialZone("E4", pillar, out string placeMsg);

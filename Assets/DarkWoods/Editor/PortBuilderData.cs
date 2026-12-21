@@ -54,7 +54,7 @@ namespace DarkWoods.EditorTools
         static void BakeScene(string file){
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);var doc=JObject.Parse(File.ReadAllText(file));string name=Path.GetFileNameWithoutExtension(file);
             var a=new GameObject("关卡规则").AddComponent<Arena>();a.library=library;a.balance=library.玩家;
-            a.mode=name.StartsWith("Boss_")||name.StartsWith("Trial_")?Arena.Mode.首领遭遇:name=="Lvl_Horror"?Arena.Mode.恐怖:name=="Lvl_Shooter"?Arena.Mode.射击:name=="Lvl_FirstPerson"?Arena.Mode.基础:name=="Lvl_ClassicRange"?Arena.Mode.经典靶场:name=="Lvl_PolarityWhitebox"?Arena.Mode.白盒:Arena.Mode.极性战斗;
+            a.mode = name.StartsWith("Boss_") || name.StartsWith("Trial_") ? Arena.Mode.首领遭遇 : Arena.Mode.极性战斗;
             var ids=new Dictionary<string,ArenaObject>();var props=new List<(ArenaObject instance,JObject row)>();
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.47f,.54f,.62f);RenderSettings.ambientEquatorColor=new Color(.33f,.35f,.36f);RenderSettings.ambientGroundColor=new Color(.19f,.20f,.21f);
             foreach(JObject row in doc["actors"]){
@@ -80,14 +80,18 @@ namespace DarkWoods.EditorTools
             string folder=Generated+"/Scenes";Directory.CreateDirectory(folder);if(!EditorSceneManager.SaveScene(scene,folder+"/"+name+".unity"))throw new IOException(name);
         }
         public static void Validate(){
-            var db=AssetDatabase.LoadAssetAtPath<GameLibrary>(Generated+"/游戏资源.asset");if(!db||db.关卡.Length!=14)throw new Exception("场景清单不完整");
+            var db=AssetDatabase.LoadAssetAtPath<GameLibrary>(Generated+"/游戏资源.asset");
+            var expected = Files(Raw+"/Maps","*.json").Select(p => Path.GetFileNameWithoutExtension(p)).ToArray();
+            if (!db || db.关卡 == null || expected.Length == 0 || db.关卡.Length != expected.Length ||
+                !new HashSet<string>(db.关卡, StringComparer.Ordinal).SetEquals(expected))
+                throw new Exception("内置场景清单与导入地图不一致");
             foreach(string s in db.关卡){
                 var scene=EditorSceneManager.OpenScene(Generated+"/Scenes/"+s+".unity");var rule=UnityEngine.Object.FindFirstObjectByType<Arena>();
                 if(!rule||!rule.library||!rule.balance||!UnityEngine.Object.FindObjectsByType<ArenaObject>(FindObjectsSortMode.None).Any(o=>o.类型==Role.出生点))throw new Exception("场景入口不完整 "+s);
                 if(s=="Boss_LamentTower_Resonance"){var pads=UnityEngine.Object.FindObjectsByType<ArenaObject>(FindObjectsSortMode.None).Where(o=>o.类型==Role.弹射浮台).ToArray();if(pads.Length!=12||pads.Any(o=>!o.同层落点||!o.换层落点))throw new Exception("浮台连线丢失");}
                 if(scene.GetRootGameObjects().SelectMany(o=>o.GetComponentsInChildren<MeshFilter>(true)).Any(m=>!m.sharedMesh))throw new Exception("场景网格丢失 "+s);
             }
-            EditorSceneManager.OpenScene(Generated+"/Scenes/Gym_FlatGround.unity");Debug.Log("DARKWOODS_EDIT_OK: 14 scenes, "+db.怪物.Length+" monster assets, "+db.声音.Length+" audio clips.");
+            EditorSceneManager.OpenScene(Generated+"/Scenes/Gym_FlatGround.unity");Debug.Log("DARKWOODS_EDIT_OK: "+db.关卡.Length+" scenes, "+db.怪物.Length+" monster assets, "+db.声音.Length+" audio clips.");
         }
     }
 }

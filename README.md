@@ -31,7 +31,7 @@ DarkWoodsHunter 是一个用 Unity 制作的第一人称科幻战斗原型。玩
 
 ## 键鼠操作
 
-下表对应开阔平地、白盒和首领关卡的默认绑定。
+下表对应开阔平地和首领关卡的默认绑定。
 
 | 操作 | 按键 |
 | --- | --- |
@@ -57,12 +57,9 @@ DarkWoodsHunter 是一个用 Unity 制作的第一人称科幻战斗原型。玩
 
 | 场景 | 可体验的内容 |
 | --- | --- |
-| `Gym_FlatGround`、`Gym_Columns`、`Gym_Verticality` | 在开阔平地、立柱掩体和垂直高台三种地形里练习交战与走位。 |
-| `Lvl_PolarityWhitebox` | 用受控的靶标组合观察颜色判定、命中反馈和护盾表现。 |
+| `Gym_FlatGround` | 在开阔平地练习交战、护盾和走位。 |
 | `Trial_LamentStone`、`Boss_PillarOfLament` | 观察发射前的预警，处理地面与空中威胁，寻找核心暴露后的射击角度。 |
 | `Boss_LamentTower`、`Boss_LamentTower_Resonance` | 沿弹射浮台换层，在多圈眼睛中找出有效核心，应对分阶段的共鸣冲击。 |
-| `Boss_QueenBee` | 蜂王召唤工蜂护卫。清空护卫会让蜂王短暂暴露核心。 |
-| `Lvl_ClassicRange`、`Lvl_FirstPerson`、`Lvl_Horror`、`Lvl_Shooter` | 查看经典靶场、基础第一人称移动、手电探索和射击示例。各示例使用自己的场景规则。 |
 
 ## 制作自己的战斗关卡
 

@@ -4,9 +4,7 @@ using System.Linq;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Animations;
-using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using Newtonsoft.Json.Linq;
 namespace DarkWoods.EditorTools
 {
@@ -51,17 +49,6 @@ namespace DarkWoods.EditorTools
             foreach(var m in library.怪物){
                 var row=settings.Properties().FirstOrDefault(p=>FileName(p.Name)==m.name)?.Value;
                 m.装甲抵抗=Num(row,"resistance",1);m.核心伤害=m.种类==Family.叹息之石?35:m.种类==Family.叹息之塔?65:m.种类==Family.蜂王?35:70;EditorUtility.SetDirty(m);}
-            foreach(string s in new[]{"Lvl_Horror","Lvl_Shooter"}){
-                var scene=EditorSceneManager.OpenScene(Generated+"/Scenes/"+s+".unity");var source=JObject.Parse(File.ReadAllText(Raw+"/Maps/"+s+".json"));
-                foreach(JObject row in source["actors"]){
-                    string type=(string)row["type"];if(type!="BP_DoorFrame_C"&&type!="BP_ShooterNPCSpawner_C"&&type!="BP_ShooterPickup_C")continue;
-                    var go=scene.GetRootGameObjects().FirstOrDefault(o=>o.name==(string)row["name"]);if(!go)continue;var p=go.GetComponent<SampleProp>();if(!p)p=go.AddComponent<SampleProp>();
-                    if(type=="BP_DoorFrame_C"){p.类型=SampleProp.Type.自动门;p.门板=go.GetComponentsInChildren<MeshFilter>(true).Where(f=>f.sharedMesh&&f.sharedMesh.name=="SM_Door").Select(f=>f.transform).ToArray();}
-                    else if(type.Contains("Spawner")){p.类型=SampleProp.Type.敌人生成器;p.敌人=npc;var old=go.GetComponent<ArenaObject>();if(old)UnityEngine.Object.DestroyImmediate(old);}
-                    else {p.类型=SampleProp.Type.武器架;string mesh=(string)row["parts"][0]["mesh"];p.武器类型=mesh.Contains("Grenade")?2:mesh.Contains("Pistol")?1:0;}
-                }
-                EditorSceneManager.SaveScene(scene);
-            }
         }
     }
 }

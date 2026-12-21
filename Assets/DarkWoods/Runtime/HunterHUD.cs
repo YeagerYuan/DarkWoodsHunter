@@ -294,7 +294,7 @@ Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel&&!h.map);
 
 namespace DarkWoods {
     public static class ArenaNames{
-        public static string Display(string s){switch(s){case "Gym_FlatGround":return "开阔平地";case "Gym_Columns":return "立柱掩体";case "Gym_Verticality":return "垂直高台";case "Boss_LamentTower_Resonance":return "叹息之塔 · 共鸣井";case "Boss_LamentTower":return "浮台井 · 原地图";case "Trial_LamentStone":return "叹息之石 · 试炼场";case "Boss_PillarOfLament":return "叹息之柱 · 首领关";case "Boss_QueenBee":return "蜂王 · 育巢室";case "Lvl_ClassicRange":return "经典靶场";case "Lvl_PolarityWhitebox":return "极性白盒";case "Lvl_FirstPerson":return "第一人称";case "Lvl_Horror":return "恐怖场景";case "Lvl_Shooter":return "射击场景";default:return s;}}
+        public static string Display(string s){switch(s){case "Gym_FlatGround":return "开阔平地";case "Boss_LamentTower_Resonance":return "叹息之塔 · 共鸣井";case "Boss_LamentTower":return "浮台井 · 原地图";case "Trial_LamentStone":return "叹息之石 · 试炼场";case "Boss_PillarOfLament":return "叹息之柱 · 首领关";default:return s;}}
     }
 }
 
