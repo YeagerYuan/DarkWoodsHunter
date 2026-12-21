@@ -40,19 +40,24 @@ namespace DarkWoods
                 waitForRelease = false;
                 return true;
             }
-            if (!toggle || !CanOpenFraming || bag || wheel || map || cinematic) return false;
+            if (!toggle || !CanOpenFraming || bag || wheel || map || cinematic || HarbourWorld.Loading) return false;
             OpenFraming();
             return framingPanel != null;
         }
 
         internal void OpenFraming()
         {
-            if (framingPanel != null || !CanOpenFraming || health <= 0 || bag || wheel || map || cinematic) return;
+            if (framingPanel != null || !CanOpenFraming || health <= 0 || bag || wheel || map || cinematic || HarbourWorld.Loading) return;
+            if (TrafficNexus.Instance && TrafficNexus.Instance.Active) { Notice("首领战中无法打开取景面板"); return; }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (dev && dev.Popup) return;
             if (dev && dev.Flying) { Notice("请先按 V 退出自由飞行"); return; }
 #endif
             tuning = guard = false;
+            reloadEnd = 0;
+            healStart = -100;
+            selectedKit = null;
+            Scope = 0;
             Lock(false);
             framingPanel = new OrchidFramingPanel(GetComponent<HunterHUD>().FramingRoot, orchid, KnifeHands, CloseFraming);
         }
@@ -66,7 +71,7 @@ namespace DarkWoods
             framingPanel = null;
             framingClosedFrame = Time.frameCount;
             waitForRelease = true;
-            if (health > 0 && !bag && !tuning && !wheel) Lock(true);
+            if (health > 0 && !bag && !tuning && !wheel && !map) Lock(true);
             if (saved) Notice(slot == 2 ? "已保存战斗刀手模和动画方案" : "已保存第一人称取景");
         }
 
@@ -78,7 +83,7 @@ namespace DarkWoods
                 Current.OpenFraming();
             else
                 UnityEditor.EditorUtility.DisplayDialog("第一人称取景",
-                    "请在灰潮港第一人称下装备赤焰手枪或战斗刀，按 U 调整手模或战斗刀动画。", "知道了");
+                    "请在灰潮港第一人称下装备置壹算子或归零之刃，按 U 调整手模或归零之刃动画。", "知道了");
         }
 #endif
     }
@@ -129,7 +134,7 @@ namespace DarkWoods
             var top = Row(panel, "of-top");
             Text(top, "第一人称取景", "of-title");
             Text(top, "灰潮港   /   01", "of-id");
-            AddCollapse(panel, top, "展开取景");
+            AddCollapse(panel, top, "展开取景（U / Esc 退出）");
             Text(panel, "在画面上拖动  ·  右键旋转  ·  滚轮调远近", "of-secondary");
             Text(panel, "按住 Shift 精调，单键触控板可切换下方模式", "of-secondary");
 
@@ -232,7 +237,7 @@ namespace DarkWoods
             var header = Row(panel, "of-top");
             Text(header, "战斗刀", "of-title");
             Text(header, "灰潮港   /   03", "of-id");
-            AddCollapse(panel, header, "展开面板");
+            AddCollapse(panel, header, "展开面板（U / Esc 退出）");
             var selectHands = Choice(Row(panel, "of-choice"), "手模", "紫袖手", "04 双臂",
                 use04 => knife.Preview(!use04));
             selectHands(!originalSleeves);

@@ -58,12 +58,14 @@ namespace DarkWoods
         }
         public bool TryBoard()
         {
-            if(Driving||Frozen||wheel||Sliding||Dashing||Healing||PendingReload||landing||!motor.enabled)return false;
+            if((TrafficNexus.Instance && TrafficNexus.Instance.Active)||Driving||Frozen||wheel||Sliding||Dashing||Healing||PendingReload||landing||!motor.enabled)return false;
             var car=VehicleSpace.FindDoor(this,out var side);
             if(!car)return false;
             Vehicle=car;MarkedCar=car;CarAtDoor=null;doorSide=side;
-            originalField=eye.fieldOfView;
+            Scope=0;
+            originalField=HarbourFov(BaseFov);
             RestoreFlight();guard=false;guardPose=0;vertical=crouch=slideLean=recoil=0;
+            falling=false;peak=transform.position.y;
             resetHeld=0;LocalMoveVelocity=Vector3.zero;
             motor.enabled=false;
             motor.height=1.8f;motor.center=Vector3.up*.9f;
@@ -104,6 +106,7 @@ namespace DarkWoods
             var car=Vehicle;Vehicle=null;
             car.Park(doorSide);resetHeld=0;
             transform.SetPositionAndRotation(position,heading);
+            falling=false;peak=position.y;
             pitch=vertical=0;carriedVelocity=Vector3.zero;
             motor.enabled=true;
             if(streetBody)streetBody.SetActive(true);
@@ -113,7 +116,7 @@ namespace DarkWoods
         }
         bool DriveTick()
         {
-            if(!Vehicle && TideCar.Fleet.Count==0){CarAtDoor=null;MarkedCar=null;return false;}
+            if(!Vehicle && ((TrafficNexus.Instance && TrafficNexus.Instance.Active)||TideCar.Fleet.Count==0)){CarAtDoor=null;MarkedCar=null;return false;}
             var kb=Keyboard.current;
             if(health<=0){
                 if(Vehicle)ResumeWalking(arena.spawnPosition,arena.EntryRotation);
@@ -127,7 +130,8 @@ namespace DarkWoods
                 MarkedCar=ClosestCar();
                 if(!MarkedCar)return false;
                 CarAtDoor=VehicleSpace.FindDoor(this,out _);
-                if(CarAtDoor && A("Inspect").WasPressedThisFrame() && !MemoryTerminal.Nearby(this)&&!PassageDoor.Nearby(this)){
+                var nearbyDoor = PassageDoor.Nearby(this);
+                if(CarAtDoor && A("Inspect").WasPressedThisFrame() && !MemoryTerminal.Nearby(this) && !(nearbyDoor && !nearbyDoor.Locked) && !arena.Nearby(this)){
                     if(!TryBoard())DriveNotice("请先站稳并结束当前动作");
                     return true;
                 }
@@ -137,12 +141,17 @@ namespace DarkWoods
             if(cinematic)return true;
             var autopilot=Vehicle.GetComponent<TideCarAutopilot>();
             if(map){
-                if(!autopilot||!autopilot.Active)Vehicle.SetDrive(Vector2.zero,false);
+                if(!autopilot||!autopilot.Active)Vehicle.SetDrive(Vector2.zero,true);
                 return true;
             }
             if(A("Restart").WasPressedThisFrame()){
+                if(InHarbour && Time.unscaledTime>restartConfirmUntil){
+                    restartConfirmUntil=Time.unscaledTime+2.5f;
+                    DriveNotice("再按一次 P 重置灰潮港场景",2.5f);
+                    return true;
+                }
                 ResumeWalking(arena.spawnPosition,arena.EntryRotation);
-                SceneManager.LoadScene(gameObject.scene.name);return true;
+                ReloadCurrentScene();return true;
             }
             if(A("Inspect").WasPressedThisFrame()){TryLeave();return true;}
             if(kb!=null){

@@ -51,15 +51,25 @@ namespace DarkWoods
 
         public void Toggle() => SetOpen(!IsOpen);
 
+        public static void ForceClose()
+        {
+            if (Instance && Instance.IsOpen) Instance.SetOpen(false);
+        }
+
         public void SetOpen(bool open)
         {
             var h = Hunter.Current;
             if (open && (!h || h.cinematic || h.health <= 0)) return;
+            if (open && TrafficNexus.Instance && TrafficNexus.Instance.Active)
+            {
+                h.Notice("首领战期间无法打开大地图");
+                return;
+            }
             IsOpen = open;
             if (h)
             {
                 h.map = open;
-                if (open) { h.bag = false; h.tuning = false; h.Lock(false); }
+                if (open) { h.bag = false; h.tuning = false; h.CancelModalActions(); h.Lock(false); }
                 else if (!h.bag && !h.tuning && !h.wheel) h.Lock(true);
             }
             if (mapBackdrop != null) mapBackdrop.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
@@ -74,7 +84,7 @@ namespace DarkWoods
         void Update()
         {
             var h = Hunter.Current;
-            if (!h || h.cinematic)
+            if (!h || h.cinematic || h.health <= 0)
             {
                 if (IsOpen) SetOpen(false);
                 if (hudStrip != null) hudStrip.style.display = DisplayStyle.None;
@@ -104,9 +114,9 @@ namespace DarkWoods
             var ap = h.Driving && h.Vehicle ? h.Vehicle.GetComponent<TideCarAutopilot>() : null;
             bool navOn = ap && ap.Active;
             headerMode.text = h.Driving
-                ? (navOn ? $"驾驶模式  ·  自动导航进行中（剩余 {ap.RemainingMeters:F0}m）  ·  点击马路可重设目的地"
-                         : "驾驶模式  ·  点击地图上的马路即可启动自动导航（限速 50 km/h）")
-                : "步行模式  ·  点击地图上的红/黄任务圆圈查看详情并追踪";
+                ? (navOn ? $"驾驶模式  ·  自动导航进行中（剩余 {ap.RemainingMeters:F0}m）  ·  左键/右键点击马路重设目的地"
+                         : "驾驶模式  ·  左键点击马路或右键任意道路启动自动导航（限速 50 km/h）")
+                : "步行模式  ·  点击红/黄任务圆圈查看详情并追踪";
             cancelNavBtn.style.display = navOn ? DisplayStyle.Flex : DisplayStyle.None;
             toastBox.style.opacity = Time.unscaledTime < toastUntil ? 1f : 0f;
             RefreshSidePanel();
@@ -114,7 +124,7 @@ namespace DarkWoods
 
         void UpdateHudAndArrival(Hunter h)
         {
-            bool hideHud = IsOpen || h.bag || h.tuning || h.wheel || h.health <= 0;
+            bool hideHud = (TrafficNexus.Instance && TrafficNexus.Instance.Active) || IsOpen || h.bag || h.tuning || h.wheel || h.health <= 0;
             var pos = h.Driving && h.Vehicle ? h.Vehicle.transform.position : h.transform.position;
             var yaw = h.Driving && h.Vehicle ? h.Vehicle.transform.eulerAngles.y : h.transform.eulerAngles.y;
 
@@ -125,9 +135,13 @@ namespace DarkWoods
                 float d = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(t.Center.x, t.Center.z));
                 if (d <= t.半径 && arrivedIds.Add(t.Id))
                 {
-                    arrivalText.text = t.类型 == HarbourTaskKind.首领
-                        ? $"已进入首领区域  ·  {t.标题}"
-                        : $"已抵达任务区域  ·  {t.标题}";
+                    bool autoComplete = t.类型 == HarbourTaskKind.一般任务 && !t.GetComponent<SpecialZoneEntrance>();
+                    if (autoComplete) t.Complete();
+                    arrivalText.text = autoComplete
+                        ? $"探索任务已完成  ·  {t.标题}"
+                        : t.类型 == HarbourTaskKind.首领
+                            ? $"已进入首领区域  ·  {t.标题}"
+                            : $"已抵达任务区域  ·  {t.标题}";
                     arrivalUntil = Time.unscaledTime + 3.6f;
                 }
                 else if (d > t.半径 + 12f)
@@ -189,13 +203,13 @@ namespace DarkWoods
         {
             float u = (w.x - MapMinX) / MapWidth;
             float v = 1f - (w.z - MapMinZ) / MapHeight;
-            return new Vector2(u * r.width, v * r.height);
+            return r.position + new Vector2(u * r.width, v * r.height);
         }
 
         Vector3 CanvasToWorld(Vector2 local, Rect r)
         {
-            float u = Mathf.Clamp01(local.x / Mathf.Max(1f, r.width));
-            float v = Mathf.Clamp01(local.y / Mathf.Max(1f, r.height));
+            float u = Mathf.Clamp01((local.x - r.x) / Mathf.Max(1f, r.width));
+            float v = Mathf.Clamp01((local.y - r.y) / Mathf.Max(1f, r.height));
             return new Vector3(MapMinX + u * MapWidth, 0, MapMaxZ - v * MapHeight);
         }
 
@@ -203,18 +217,38 @@ namespace DarkWoods
 
         void OnMapClick(PointerDownEvent evt)
         {
-            if (evt.button != 0) return;
+            if (evt.button != 0 && evt.button != 1) return;
             var r = canvas.contentRect;
             if (r.width < 10 || r.height < 10) return;
-            var click = evt.localPosition;
+            Vector2 click = evt.localPosition;
             var world = CanvasToWorld(click, r);
+            var h = Hunter.Current;
+            bool driving = h && h.Driving && h.Vehicle;
 
-            // 1. 优先命中任务圆圈（按半径最小 / 距离最近）
+            // 右键在驾驶时直接导航至马路（穿透任务圆圈）
+            if (evt.button == 1)
+            {
+                if (driving)
+                {
+                    var ap = TideCarAutopilot.For(h.Vehicle);
+                    if (ap.StartTo(world, out string msg))
+                    {
+                        ShowToast($"已设定自动导航目的地（{ap.RemainingMeters:F0}m）");
+                        canvas.MarkDirtyRepaint();
+                    }
+                    else ShowToast(msg, 2.8f);
+                }
+                else ShowToast("提示：驾驶「潮汐 09」时右键点击马路可直接导航", 2f);
+                return;
+            }
+
+            // 1. 左键优先命中未完成任务圆圈（已完成任务不拦截驾车道路点击）
             HarbourTask hitTask = null;
             float best = float.MaxValue;
             foreach (var t in HarbourTask.All)
             {
                 if (!t) continue;
+                if (driving && t.完成 && HarbourRoadGraph.TryPickRoadPoint(world, out _)) continue;
                 var c = WorldToCanvas(t.Center, r);
                 float pr = Mathf.Max(16f, MetersToPixels(t.半径, r));
                 float d = Vector2.Distance(click, c);
@@ -229,8 +263,7 @@ namespace DarkWoods
             }
 
             // 2. 驾驶状态点击马路 → 启动自动导航
-            var h = Hunter.Current;
-            if (h && h.Driving && h.Vehicle)
+            if (driving)
             {
                 var ap = TideCarAutopilot.For(h.Vehicle);
                 if (ap.StartTo(world, out string msg))
@@ -258,7 +291,7 @@ namespace DarkWoods
                 sideBadge.text = "灰潮港战术总览";
                 sideBadge.style.color = new Color(.84f, .82f, .76f);
                 sideTitle.text = "点击任务圆圈查看详情";
-                sideDesc.text = "红色圆圈代表首领 / 特殊区域任务，黄色圆圈代表一般探索任务。\n\n驾车时点击地图上的任意马路即可启动自动导航（限速 50 km/h，靠右行驶，按 WASD 或空格随时接管）。";
+                sideDesc.text = $"红色圆圈代表首领 / 特殊区域任务，黄色圆圈代表一般探索任务。\n\n金色中线标出中心大道。东西 {HarbourGrid.Layout.eastWest.lanes} 车道，南北 {HarbourGrid.Layout.northSouth.lanes} 车道。\n\n驾车时点击地图上的任意马路即可启动自动导航（限速 50 km/h，靠右行驶，按 WASD 或空格随时接管）。";
                 sideMeta.text = $"当前区域任务数：{HarbourTask.All.Count}";
                 trackBtn.style.display = DisplayStyle.None;
                 navTaskBtn.style.display = DisplayStyle.None;
@@ -288,19 +321,39 @@ namespace DarkWoods
             if (r.width < 10 || r.height < 10) return;
             var p = ctx.painter2D;
 
-            // 1. 淡淡的 9×9 道路骨架叠加线（方便精准点击马路导航）
-            p.strokeColor = new Color(.78f, .84f, .86f, .16f);
-            p.lineWidth = Mathf.Max(1.2f, MetersToPixels(10f, r) * .35f);
+            // 按各轴的地图比例描出道路，宽度与点击判定、街区占地共用 HarbourGrid。
             for (int i = 0; i < HarbourRoadGraph.Lines; i++)
             {
-                float coord = HarbourGrid.Origin + i * HarbourGrid.Cell;
-                var h0 = WorldToCanvas(new Vector3(HarbourGrid.Origin, 0, coord), r);
-                var h1 = WorldToCanvas(new Vector3(HarbourGrid.Max, 0, coord), r);
-                p.BeginPath(); p.MoveTo(h0); p.LineTo(h1); p.Stroke();
-
-                var v0 = WorldToCanvas(new Vector3(coord, 0, HarbourGrid.Origin), r);
-                var v1 = WorldToCanvas(new Vector3(coord, 0, HarbourGrid.Max), r);
-                p.BeginPath(); p.MoveTo(v0); p.LineTo(v1); p.Stroke();
+                float axis = HarbourGrid.Line(i);
+                bool avenue = HarbourGrid.IsAvenue(axis);
+                for (int hAxis = 0; hAxis < 2; hAxis++)
+                {
+                    bool east = hAxis == 0;
+                    float half = HarbourGrid.HalfWidth(axis, east);
+                    var section = HarbourGrid.Layout.Along(east);
+                    float scale = east ? r.height / MapHeight : r.width / MapWidth;
+                    void Stripe(float offset, float width, Color tint, float start, float end)
+                    {
+                        Vector2 At(float d) => WorldToCanvas(east ? new Vector3(d,0,axis+offset) : new Vector3(axis+offset,0,d),r);
+                        p.strokeColor=tint;
+                        p.lineWidth=width;
+                        p.BeginPath(); p.MoveTo(At(start)); p.LineTo(At(end)); p.Stroke();
+                    }
+                    Stripe(0, 2 * half * scale, avenue ? new Color(.24f,.29f,.31f,.60f) : new Color(.78f,.84f,.86f,.28f), HarbourGrid.Origin, HarbourGrid.Max);
+                    if (!avenue) continue;
+                    for (int j=0; j<HarbourGrid.Blocks; j++)
+                    {
+                        float a=HarbourGrid.PlotMin(j,east), b=HarbourGrid.PlotMax(j,east);
+                        Stripe(0, section.median ? Mathf.Max(2, scale*1.2f) : 1.1f, new Color(.99f,.78f,.39f,.94f), a, b);
+                        for (int side=-1; side<=1; side+=2)
+                        {
+                            Stripe(side*half, .88f, new Color(.94f,.93f,.85f,.78f), a,b);
+                            if (scale * section.laneWidth < 1.1f) continue;
+                            for (int lane=1; lane<section.EachWay; lane++)
+                                Stripe(side*(section.Island+lane*section.laneWidth),Mathf.Min(.72f,.35f*scale*section.laneWidth),new Color(.89f,.92f,.92f,.55f),a,b);
+                        }
+                    }
+                }
             }
 
             // 2. 自动导航路线折线与终点菱形
@@ -527,7 +580,16 @@ namespace DarkWoods
             canvas = new VisualElement();
             canvas.style.width = 640;
             canvas.style.height = 702; // 严格保持 720 : 790 比例
-            canvas.style.maxHeight = Length.Percent(98);
+            canvas.style.flexShrink = 0;
+            mapHost.style.flexBasis = 0;
+            mapHost.RegisterCallback<GeometryChangedEvent>(evt =>
+            {
+                var host = evt.newRect;
+                float k = Mathf.Min(host.width / MapWidth, host.height * .98f / MapHeight);
+                if (k <= 0) return;
+                canvas.style.width = MapWidth * k;
+                canvas.style.height = MapHeight * k;
+            });
             canvas.style.backgroundColor = new Color(.10f, .12f, .14f, 1f);
             canvas.style.borderTopWidth = canvas.style.borderBottomWidth = canvas.style.borderLeftWidth = canvas.style.borderRightWidth = 1.5f;
             canvas.style.borderTopColor = canvas.style.borderBottomColor = canvas.style.borderLeftColor = canvas.style.borderRightColor = new Color(.78f, .76f, .70f, .45f);
@@ -598,6 +660,8 @@ namespace DarkWoods
             legend.style.paddingTop = 14;
             legend.Add(LegendRow(new Color(.86f, .16f, .12f), "红色圆圈  ·  首领 / 特殊区域"));
             legend.Add(LegendRow(new Color(.93f, .71f, .12f), "黄色圆圈  ·  一般探索任务"));
+            legend.Add(LegendRow(new Color(.95f, .22f, .18f), "红/蓝圆点  ·  极性巡航车（击毁掉物资）"));
+            legend.Add(LegendRow(new Color(.72f, .86f, .92f), "青白方块  ·  可驾驶载具「潮汐 09」"));
             legend.Add(LegendRow(new Color(.25f, .92f, .96f), "青色折线  ·  车辆自动导航路径"));
             legend.Add(LegendRow(new Color(.97f, .96f, .90f), "白色箭头  ·  玩家当前位置与朝向"));
 

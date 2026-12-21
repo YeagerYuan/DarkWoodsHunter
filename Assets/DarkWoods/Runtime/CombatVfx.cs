@@ -50,6 +50,13 @@ namespace DarkWoods
             line.startWidth=.018f;line.endWidth=.009f;line.SetPosition(0,start);line.SetPosition(1,end);
             line.startColor=tint;line.endColor=new Color(tint.r,tint.g,tint.b,.25f);Object.Destroy(go,.075f);
         }
+        public static void Exhaust(Transform nozzle)
+        {
+            var plume=Particles(nozzle,"冷凝尾迹",new Color(.96f,.98f,1,.57f),.48f,.29f,.34f,true,32,.057f);
+            var noise=plume.noise;noise.enabled=true;noise.strength=.32f;noise.frequency=.65f;
+            var size=plume.sizeOverLifetime;size.enabled=true;
+            size.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,.25f,1,1.72f));
+        }
         public static void Bolt(Transform root,Renderer body,Color tint,bool rat){
             if(!rat)Emission(body,tint,4);var trail=root.gameObject.AddComponent<TrailRenderer>();
             trail.sharedMaterial=Beam;trail.time=rat?.12f:.28f;trail.minVertexDistance=.035f;trail.startWidth=rat?.045f:.12f;trail.endWidth=.008f;

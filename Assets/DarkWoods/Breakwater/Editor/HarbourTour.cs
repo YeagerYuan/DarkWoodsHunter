@@ -17,27 +17,27 @@ namespace Breakwater
             public readonly Vector3 feet;
             public readonly float yaw,up;
             public Spot(string label,float x,float z,float heading,float elevation=0,float y=.16f)
-            { name=label;feet=new Vector3(x,y,z);yaw=heading;up=elevation; }
+            { name=label;feet=HarbourGrid.Layout.Map(new Vector3(x,y,z));yaw=heading;up=elevation; }
         }
-        static readonly Spot[] Points={
-            new("交通中心 · 西南角",-8.27f,-7.31f,40.24f,6.8f),
-            new("九号潮闸 · 正门",32,8,15.1f,10),
+        static Spot[] Points=>new Spot[]{
+            new("交通中心 · 西南角",-11.53f,-11.02f,40.24f,6.8f),
+            new("九号潮闸 · 正门",32,11.4f,15.1f,10),
             new("盐庭公园 · 三环",-41,-62,7.4f,8),
             new("地下车库 · 坡道",77,-40,90,-6),
             new("地下车库 · B1",123,-41,13.5f,1,-5.24f),
-            new("施工现场",-105,6,-24,14),
+            new("施工现场",-105,10.8f,-24,14),
             new("西侧断楼",2,10,-53,13),
             new("空港 · 机库",-207,190,30,2,.7f),
             new("集装箱码头",184,-365,86,13),
             new("换乘厅",47,-16,180),
-            new("诊所",10,-48,90),
+            new("诊所",13,-48,90),
             new("维修间",-61,16,0),
             new("设备机房",53,-48,180),
             new("货运站",129,-20,90)
         };
         static readonly Vector3[] Targets={
             new(40,.16f,38),new(-40,.16f,-60),new(126,-5.24f,-40),new(111,-5.24f,-18),
-            new(-105,.16f,6),new(-280,.16f,201),new(221,.16f,-350),new(47,.16f,-22),
+            new(-105,.16f,10.8f),new(-280,.16f,201),new(221,.16f,-350),new(47,.16f,-22),
             new(19,.16f,-48),new(-61,.16f,24),new(53,.16f,-56),new(134,.16f,-20),
             new(40,.16f,69),new(217,.16f,154),new(-268,.16f,-284),new(232,.16f,-354.5f),
             new(197,.16f,-365),new(160,.16f,-333),new(35,.16f,65),new(45,.16f,65),
@@ -101,8 +101,9 @@ namespace Breakwater
             int count=0;
             string issues="";
             var path=new NavMeshPath();
-            foreach(var p in Targets)
+            foreach(var baseline in Targets)
             {
+                var p=HarbourGrid.Layout.Map(baseline);
                 if(NavMesh.SamplePosition(p,out var hit,3,NavMesh.AllAreas)&&NavMesh.CalculatePath(source.position,hit.position,NavMesh.AllAreas,path)&&path.status==NavMeshPathStatus.PathComplete)count++;
                 else issues+="\n无法到达 "+p;
             }

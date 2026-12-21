@@ -56,25 +56,50 @@ namespace DarkWoods
                 Stroke(p,new Vector2(5,0),new Vector2(5,rect.height),edge,10);Stroke(p,new Vector2(rect.width-5,0),new Vector2(rect.width-5,rect.height),edge,10);
             }
             if(h.arena.mode==Arena.Mode.经典靶场){float gap=Time.time-h.attackTime<.15f?7.5f:4.5f;for(int i=0;i<4;i++){var dir=WheelPoint(i*Mathf.PI/2,1);Stroke(p,c+dir*gap,c+dir*(gap+5),Color.black,3);Stroke(p,c+dir*gap,c+dir*(gap+5),Color.white,1.3f);}if(h.confirmed&&Time.time-h.attackTime<.15f)for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2)Stroke(p,c+new Vector2(x,y)*7,c+new Vector2(x,y)*13,gold,2);return;}
-            for(int i=0;i<4;i++){Vector2 d=WheelPoint(i*Mathf.PI*.5f,1);Stroke(p,c+d*7,c+d*15,Color.white,1.6f);}
+            if(h.Scope>0)
+            {
+                float r=Mathf.Min(rect.width,rect.height)*.445f;
+                float outer=rect.size.magnitude;
+                p.strokeColor=Color.black;p.lineWidth=outer-r;
+                p.BeginPath();p.Arc(c,(outer+r)*.5f,Angle.Degrees(0),Angle.Degrees(360));p.Stroke();
+                Polygon(p,c,r,96,new Color(.16f,.17f,.18f),6);
+                for(int i=0;i<4;i++)
+                {
+                    var d=WheelPoint(i*Mathf.PI*.5f,1);var cross=new Vector2(d.y,-d.x);
+                    Stroke(p,c+d*3,c+d*r,Color.black,1.5f);
+                    Stroke(p,c+d*r*.57f,c+d*r,Color.black,5);
+                    for(int j=1;j<=6;j++)Stroke(p,c+d*r*.078f*j-cross*4,c+d*r*.078f*j+cross*4,Color.black,1.6f);
+                }
+                Polygon(p,c,2,6,Effects.Polar(h.slot),1,true);
+            }
+            else { float gap = 7f + h.RecoilSpread; for(int i=0;i<4;i++){Vector2 d=WheelPoint(i*Mathf.PI*.5f,1);Stroke(p,c+d*gap,c+d*(gap+8f),Color.white,1.6f);} }
             Polygon(p,c,1.4f,4,Color.white,1,true);
             if(!h.arena.IsPolarity)return;
             if(h.showHitboxes)foreach(var m in h.arena.Monsters)if(m&&m.isActiveAndEnabled)
                 foreach(var shape in m.GetComponentsInChildren<Collider>())if(shape.enabled)BoundsLines(p,shape.bounds,rect.size);
             if(guardAmount>.01f){
-                Color field=h.slot==2?new Color(.72f,.80f,.83f):Effects.Polar(h.slot);
-                for(int side=-1;side<=1;side+=2)for(int row=-3;row<=3;row++){
-                    float k=row/3f,cell=rect.height*.072f;
-                    var sidePos=c+new Vector2(side*rect.width*(.43f-.07f*k*k),row*rect.height*.125f);
-                    Polygon(p,sidePos,cell,6,Alpha(field,guardAmount*(.32f+.06f*Mathf.Cos(Time.time*2+row))),2);
-                    Polygon(p,sidePos+new Vector2(-side*cell*1.52f,cell*.85f),cell,6,Alpha(field,guardAmount*.14f),1);
+                Color field=Effects.Polar(h.slot);
+                float pulse=h.absorbed?Mathf.Clamp01(1-(Time.time-h.defenseTime)*2.7f):0;
+                float radius=rect.height*(.45f-.095f*guardAmount+.03f*pulse);
+                for(int k=0;k<3;k++)
+                {
+                    float r=radius*(1+k*.09f);
+                    float phase=Time.time*(k==1?-.23f:.16f);
+                    Polygon(p,c,r,96,Alpha(field,guardAmount*(.27f+.4f*pulse)),k==1?2:1);
+                    for(int i=0;i<12;i++)
+                    {
+                        float a=phase+i*Mathf.PI/6;
+                        var u=WheelPoint(a,r);var v=WheelPoint(a+.524f,r);
+                        Stroke(p,c+u,c+Vector2.Lerp(u,v,.74f),Alpha(field,.51f*guardAmount),1.3f);
+                        if(k==0)Polygon(p,c+u,6+5*pulse,4,Alpha(Color.Lerp(field,Color.white,.65f),guardAmount),1.6f);
+                        if(k==2)for(int j=0;j<8;j++)
+                        {
+                            float tick=a+j*.06545f;
+                            Stroke(p,c+WheelPoint(tick,r-4),c+WheelPoint(tick,r+(j==0?17:3)),Alpha(field,.82f*guardAmount),j==0?3:1);
+                        }
+                    }
                 }
-                float radius=Mathf.Lerp(330,200,guardAmount);
-                for(int i=0;i<6;i++)for(int side=-1;side<=1;side+=2){
-                    var a=WheelPoint(Mathf.PI*i/3,radius);var b=WheelPoint(Mathf.PI*(i+side)/3,radius);
-                    Stroke(p,c+a,c+Vector2.Lerp(a,b,.24f),Alpha(field,guardAmount*.64f),2.2f);
-                }
-                Polygon(p,c+Vector2.up*78,10,6,Alpha(field,guardAmount),2);
+                if(pulse>0)Polygon(p,c,radius*(1.45f-pulse),64,Alpha(Color.Lerp(field,Color.white,.5f),pulse),5*pulse);
             }
             float age=Time.time-h.attackTime;
             if(age<(h.critical?.19f:.105f)&&h.confirmed)for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2){
@@ -89,10 +114,19 @@ namespace DarkWoods
                 float t=1-damageAge/.42f;
                 if(h.absorbed){Polygon(p,c,32+damageAge*100,6,Alpha(h.defenseColor,t),3);return;}
                 var v=h.transform.InverseTransformDirection(-h.incomingDir);
-                Vector2 dir=new Vector2(v.x,-v.z).normalized;Stroke(p,c+dir*104,c+dir*123,Alpha(h.defenseColor,t),3);
+                Vector2 flat=new Vector2(v.x,-v.z);
+                bool hasDir=flat.sqrMagnitude>1e-4f;
+                Vector2 dir=hasDir?flat.normalized:Vector2.zero;
+                if(hasDir)Stroke(p,c+dir*104,c+dir*123,Alpha(h.defenseColor,t),3);
                 if(damageAge<.13f){
-                    Color edge=Alpha(new Color(1,.045f,.025f),.3f*(1-damageAge/.13f));
-                    if(Mathf.Abs(dir.x)>Mathf.Abs(dir.y)){float x=dir.x>0?rect.width-7:7;Stroke(p,new Vector2(x,0),new Vector2(x,rect.height),edge,14);}
+                    Color edge=Alpha(new Color(1,.045f,.025f),(hasDir?.3f:.24f)*(1-damageAge/.13f));
+                    if(!hasDir){
+                        Stroke(p,new Vector2(7,0),new Vector2(7,rect.height),edge,14);
+                        Stroke(p,new Vector2(rect.width-7,0),new Vector2(rect.width-7,rect.height),edge,14);
+                        Stroke(p,new Vector2(0,7),new Vector2(rect.width,7),edge,14);
+                        Stroke(p,new Vector2(0,rect.height-7),new Vector2(rect.width,rect.height-7),edge,14);
+                    }
+                    else if(Mathf.Abs(dir.x)>Mathf.Abs(dir.y)){float x=dir.x>0?rect.width-7:7;Stroke(p,new Vector2(x,0),new Vector2(x,rect.height),edge,14);}
                     else{float y=dir.y>0?rect.height-7:7;Stroke(p,new Vector2(0,y),new Vector2(rect.width,y),edge,14);}
                 }
             }

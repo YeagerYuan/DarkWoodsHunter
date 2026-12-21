@@ -175,7 +175,7 @@ public static class BreakwaterBuilder
         arena.手工波次=true;arena.自动进波=false;
         var spawn=Item("玩家入口  /  交通中心西南角",arena.transform).AddComponent<ArenaObject>();
         spawn.类型=Role.出生点;
-        spawn.transform.SetPositionAndRotation(new Vector3(-8.27f,.19f,-7.31f),Quaternion.Euler(0,40.24f,0));
+        spawn.transform.SetPositionAndRotation(new Vector3(-11.53f,.19f,-11.02f),Quaternion.Euler(0,40.24f,0));
         var preview=Item("场景预览  /  播放时移交玩家",stage.transform).AddComponent<Camera>();
         preview.transform.SetPositionAndRotation(spawn.transform.position+Vector3.up*1.66f,Quaternion.Euler(-view.入场仰角,40.24f,0));
         preview.fieldOfView=view.垂直视角;preview.farClipPlane=2200;

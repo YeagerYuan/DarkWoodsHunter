@@ -59,8 +59,11 @@ namespace DarkWoods
             }
             else if(类型==Role.散落物资 || 类型==Role.急救包 || (类型==Role.弹射浮台 && stock>=0))
             {
-                if(!p.pack.StoreGroup(LooseKind,LooseCount)){p.Notice("背包装不下整组物资");return;}
-                p.Notice("已拾取 "+LooseKind.Label()+" ×"+LooseCount);
+                bool preferTactical = !p.Prologue;
+                if(!p.pack.PickUp(LooseKind,LooseCount,preferTactical,out bool equippedNow,out bool storedInBag)){p.Notice("背包装不下整组物资");return;}
+                if(equippedNow) p.OnWeaponPickedUp(LooseKind.Slot(), LooseKind.Label());
+                else if(storedInBag) p.Notice("已拾取 "+LooseKind.Label()+" ×"+LooseCount+(LooseKind.Slot()>=0 ? "（已放入背包仓储，按 B 拖入武器栏或双击装备）" : "（已放入背包仓储，按 B 拖入装备区使用）"));
+                else p.Notice("已拾取 "+LooseKind.Label()+" ×"+LooseCount+"（已放入装备区）");
                 if(类型==Role.弹射浮台){stock=-1;restock=Time.time+补给刷新秒;PaintStock();}
                 else gameObject.SetActive(false);
             }

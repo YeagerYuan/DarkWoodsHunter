@@ -1,0 +1,597 @@
+{
+ "code": "T20",
+ "parts": [
+  {
+   "name": "Relay",
+   "parent": "",
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "materials": [
+    "Iron",
+    "Coal",
+    "Nickel"
+   ],
+   "tri": 6652,
+   "bounds": [
+    4.19,
+    6.3565,
+    4.19
+   ]
+  },
+  {
+   "name": "Casings",
+   "parent": "Relay",
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "materials": [
+    "Seam",
+    "Coal",
+    "Rust",
+    "Nickel",
+    "Iron"
+   ],
+   "tri": 26928,
+   "bounds": [
+    5.665962,
+    5.80292,
+    5.665962
+   ]
+  },
+  {
+   "name": "Lamp_0_R",
+   "parent": "Relay",
+   "origin": [
+    0.0,
+    1.95,
+    2.34
+   ],
+   "materials": [
+    "R"
+   ],
+   "tri": 3092,
+   "bounds": [
+    1.612,
+    1.612,
+    0.417011
+   ]
+  },
+  {
+   "name": "Lamp_0_Y",
+   "parent": "Relay",
+   "origin": [
+    0.0,
+    0.0,
+    2.34
+   ],
+   "materials": [
+    "A"
+   ],
+   "tri": 3092,
+   "bounds": [
+    1.612,
+    1.612,
+    0.417011
+   ]
+  },
+  {
+   "name": "Lamp_0_G",
+   "parent": "Relay",
+   "origin": [
+    0.0,
+    -1.95,
+    2.34
+   ],
+   "materials": [
+    "G"
+   ],
+   "tri": 3092,
+   "bounds": [
+    1.612,
+    1.612,
+    0.417011
+   ]
+  },
+  {
+   "name": "Lamp_1_R",
+   "parent": "Relay",
+   "origin": [
+    2.34,
+    1.95,
+    0.0
+   ],
+   "materials": [
+    "R"
+   ],
+   "tri": 3092,
+   "bounds": [
+    0.417011,
+    1.612,
+    1.612
+   ]
+  },
+  {
+   "name": "Lamp_1_Y",
+   "parent": "Relay",
+   "origin": [
+    2.34,
+    0.0,
+    0.0
+   ],
+   "materials": [
+    "A"
+   ],
+   "tri": 3092,
+   "bounds": [
+    0.417011,
+    1.612,
+    1.612
+   ]
+  },
+  {
+   "name": "Lamp_1_G",
+   "parent": "Relay",
+   "origin": [
+    2.34,
+    -1.95,
+    0.0
+   ],
+   "materials": [
+    "G"
+   ],
+   "tri": 3092,
+   "bounds": [
+    0.417011,
+    1.612,
+    1.612
+   ]
+  },
+  {
+   "name": "Lamp_2_R",
+   "parent": "Relay",
+   "origin": [
+    0.0,
+    1.95,
+    -2.34
+   ],
+   "materials": [
+    "R"
+   ],
+   "tri": 3092,
+   "bounds": [
+    1.612,
+    1.612,
+    0.417011
+   ]
+  },
+  {
+   "name": "Lamp_2_Y",
+   "parent": "Relay",
+   "origin": [
+    0.0,
+    0.0,
+    -2.34
+   ],
+   "materials": [
+    "A"
+   ],
+   "tri": 3092,
+   "bounds": [
+    1.612,
+    1.612,
+    0.417011
+   ]
+  },
+  {
+   "name": "Lamp_2_G",
+   "parent": "Relay",
+   "origin": [
+    -0.0,
+    -1.95,
+    -2.34
+   ],
+   "materials": [
+    "G"
+   ],
+   "tri": 3092,
+   "bounds": [
+    1.612,
+    1.612,
+    0.417011
+   ]
+  },
+  {
+   "name": "Lamp_3_R",
+   "parent": "Relay",
+   "origin": [
+    -2.34,
+    1.95,
+    0.0
+   ],
+   "materials": [
+    "R"
+   ],
+   "tri": 3092,
+   "bounds": [
+    0.417011,
+    1.612,
+    1.612
+   ]
+  },
+  {
+   "name": "Lamp_3_Y",
+   "parent": "Relay",
+   "origin": [
+    -2.34,
+    0.0,
+    0.0
+   ],
+   "materials": [
+    "A"
+   ],
+   "tri": 3092,
+   "bounds": [
+    0.417011,
+    1.612,
+    1.612
+   ]
+  },
+  {
+   "name": "Lamp_3_G",
+   "parent": "Relay",
+   "origin": [
+    -2.34,
+    -1.95,
+    -0.0
+   ],
+   "materials": [
+    "G"
+   ],
+   "tri": 3092,
+   "bounds": [
+    0.417011,
+    1.612,
+    1.612
+   ]
+  },
+  {
+   "name": "Rotor",
+   "parent": "Relay",
+   "origin": [
+    0.0,
+    -3.45,
+    0.0
+   ],
+   "materials": [
+    "Seam",
+    "Iron",
+    "Rust",
+    "Coal",
+    "Rim"
+   ],
+   "tri": 3992,
+   "bounds": [
+    3.1,
+    0.88,
+    3.1
+   ]
+  },
+  {
+   "name": "Spines",
+   "parent": "",
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "materials": [
+    "Stone",
+    "Iron",
+    "Coal",
+    "Rust",
+    "Seam"
+   ],
+   "tri": 14104,
+   "bounds": [
+    8.671745,
+    12.594049,
+    8.671745
+   ]
+  },
+  {
+   "name": "Viaduct",
+   "parent": "",
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "materials": [
+    "Deck",
+    "Stone",
+    "Iron",
+    "Rust",
+    "Ivory",
+    "Seam",
+    "Coal"
+   ],
+   "tri": 34212,
+   "bounds": [
+    16.15221,
+    4.398726,
+    16.15221
+   ]
+  },
+  {
+   "name": "Gantry",
+   "parent": "",
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "materials": [
+    "Iron",
+    "Rust",
+    "Rim"
+   ],
+   "tri": 2160,
+   "bounds": [
+    7.217647,
+    2.797781,
+    14.979808
+   ]
+  }
+ ],
+ "palette": [
+  {
+   "name": "Coal",
+   "hex": "414246",
+   "metal": 0.42,
+   "rough": 0.39,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Seam",
+   "hex": "191a1d",
+   "metal": 0.36,
+   "rough": 0.54,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Rubber",
+   "hex": "252427",
+   "metal": 0.05,
+   "rough": 0.69,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Tyre",
+   "hex": "302e2e",
+   "metal": 0.07,
+   "rough": 0.68,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Tread",
+   "hex": "393635",
+   "metal": 0.09,
+   "rough": 0.68,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Nickel",
+   "hex": "aca59c",
+   "metal": 0.79,
+   "rough": 0.37,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Rim",
+   "hex": "918d86",
+   "metal": 0.69,
+   "rough": 0.32,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Iron",
+   "hex": "656260",
+   "metal": 0.62,
+   "rough": 0.39,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Rust",
+   "hex": "814d32",
+   "metal": 0.52,
+   "rough": 0.69,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Brass",
+   "hex": "bb8948",
+   "metal": 0.67,
+   "rough": 0.39,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Honey",
+   "hex": "ffbb33",
+   "metal": 0.18,
+   "rough": 0.31,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Stone",
+   "hex": "948f86",
+   "metal": 0.07,
+   "rough": 0.79,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Cement"
+  },
+  {
+   "name": "Deck",
+   "hex": "575450",
+   "metal": 0.09,
+   "rough": 0.76,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Cement"
+  },
+  {
+   "name": "Ivory",
+   "hex": "c5c4c0",
+   "metal": 0.14,
+   "rough": 0.32,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Glass",
+   "hex": "bfced8",
+   "metal": 0.1,
+   "rough": 0.132,
+   "em": 0,
+   "alpha": 0.086,
+   "pat": ""
+  },
+  {
+   "name": "Lens",
+   "hex": "263842",
+   "metal": 0.32,
+   "rough": 0.099,
+   "em": 0,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Accent",
+   "hex": "26649e",
+   "metal": 0.21,
+   "rough": 0.34,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Beam",
+   "hex": "086bff",
+   "metal": 0.1,
+   "rough": 0.19,
+   "em": 3.9,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "R",
+   "hex": "fa0e08",
+   "metal": 0.18,
+   "rough": 0.27,
+   "em": 2.4,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "A",
+   "hex": "875122",
+   "metal": 0.44,
+   "rough": 0.3,
+   "em": 0,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "G",
+   "hex": "145236",
+   "metal": 0.4,
+   "rough": 0.34,
+   "em": 0,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Orchid",
+   "hex": "fff4ff",
+   "metal": 0.04,
+   "rough": 0.38,
+   "em": 0.51,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Lip",
+   "hex": "cf62be",
+   "metal": 0.03,
+   "rough": 0.5,
+   "em": 0.11,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Stem",
+   "hex": "6e9352",
+   "metal": 0.14,
+   "rough": 0.52,
+   "em": 0,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Eye",
+   "hex": "46bce6",
+   "metal": 0.42,
+   "rough": 0.17,
+   "em": 2.3,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Cork",
+   "hex": "b57a44",
+   "metal": 0.03,
+   "rough": 0.82,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Chain",
+   "hex": "ada595",
+   "metal": 0.67,
+   "rough": 0.42,
+   "em": 0,
+   "alpha": 1,
+   "pat": ""
+  }
+ ],
+ "tri": 125152
+}

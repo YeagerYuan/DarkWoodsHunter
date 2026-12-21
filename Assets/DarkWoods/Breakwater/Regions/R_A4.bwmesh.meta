@@ -8,3 +8,67 @@ ScriptedImporter:
   assetBundleName: 
   assetBundleVariant: 
   script: {fileID: 11500000, guid: 14d602984c98fe940933b8ab9e0c24ee, type: 3}
+  roads:
+    eastWest:
+      lanes: 10
+      laneWidth: 3.75
+      pavement: 3
+      median: 0
+    northSouth:
+      lanes: 10
+      laneWidth: 3.75
+      pavement: 3
+      median: 0
+  origins:
+  - id: P0001
+    origin: {x: -280, y: 0.0020313263, z: -40.25}
+  - id: P0021
+    origin: {x: -280, y: 0.002029419, z: -28.7725}
+  - id: P0022
+    origin: {x: -296, y: 2.0299988, z: -32}
+  - id: P0023
+    origin: {x: -296, y: 2.0299988, z: -27}
+  - id: P0024
+    origin: {x: -296, y: 2.0299988, z: -22}
+  - id: P0025
+    origin: {x: -296, y: 2.0299988, z: -17}
+  - id: P0026
+    origin: {x: -264, y: 2.0299988, z: -32}
+  - id: P0027
+    origin: {x: -264, y: 2.0299988, z: -27}
+  - id: P0028
+    origin: {x: -264, y: 2.0299988, z: -22}
+  - id: P0029
+    origin: {x: -264, y: 2.0299988, z: -17}
+  - id: P0030
+    origin: {x: -291.8, y: 0.16149902, z: -29}
+  - id: P0031
+    origin: {x: -268.2, y: 0.16149902, z: -29}
+  - id: P0032
+    origin: {x: -252.61407, y: 0.14800072, z: -24.663517}
+  - id: P0033
+    origin: {x: -253.25677, y: 0.14800072, z: -25.652063}
+  - id: P0034
+    origin: {x: -308.9455, y: 0.1819992, z: -31.36664}
+  - id: P0035
+    origin: {x: -308.78778, y: 0.1819992, z: -25.052462}
+  - id: P0036
+    origin: {x: -252.9524, y: 0.14800072, z: -23.690454}
+  - id: P0037
+    origin: {x: -250.73157, y: 0.14800072, z: -21.020489}
+  - id: P0038
+    origin: {x: -251.45184, y: 0.14800072, z: -24.69095}
+  - id: P0041
+    origin: {x: -252.07391, y: -0.054891586, z: -37.7741}
+  - id: P0042
+    origin: {x: -252.05585, y: 0.15799999, z: -31.399868}
+  - id: P0043
+    origin: {x: -248.969, y: 0.15799999, z: -38.91472}
+  - id: P0044
+    origin: {x: -249.08081, y: 0.15799999, z: -37.444683}
+  - id: P0045
+    origin: {x: -249.78566, y: 0.15799999, z: -30.556711}
+  - id: P0047
+    origin: {x: -314.786, y: 0.12999988, z: -20}
+  - id: P0048
+    origin: {x: -260, y: 0.12999988, z: -5.214}

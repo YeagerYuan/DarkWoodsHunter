@@ -7,13 +7,23 @@ namespace DarkWoods
     {
         public const float Origin = -320f;
         public const float Cell = 80f;
+        // 支路保持原通行宽度。东西、南北大道共用同一条断面定义。
         public const float RoadHalf = 5.5f;
+        public static AvenueLayout Layout => HarbourRoadSettings.Layout;
+        public static bool IsAvenue(float center) => Mathf.Abs(center) < .01f;
+        // east=true 表示道路沿 X 方向，路宽在 Z 轴上度量。
+        public static float HalfWidth(float center, bool east) => IsAvenue(center) ? Layout.Along(east).Half : RoadHalf;
+        public static int LaneCount(float center, bool east) => IsAvenue(center) ? Layout.Along(east).EachWay : 1;
+        public static float LaneCenter(float center, bool east, int lane = -1) =>
+            IsAvenue(center) ? Layout.Along(east).Center(lane) : 2.35f;
+        public static float PlotMin(int i, bool alongX) => Line(i) + HalfWidth(Line(i), !alongX);
+        public static float PlotMax(int i, bool alongX) => Line(i+1) - HalfWidth(Line(i+1), !alongX);
+        public static Rect Plot(int col, int row) => Rect.MinMaxRect(PlotMin(col,true), PlotMin(row,false), PlotMax(col,true), PlotMax(row,false));
         public const int Blocks = 8;
         public const float Max = Origin + Blocks * Cell;
         public const float Extent = 325.5f;
 
         public static float Line(int index) => Origin + Cell * index;
-        public static float BlockHalf => Cell * .5f - RoadHalf;
         public static Vector3 BlockCenter(int col, int row) => new Vector3(Origin + Cell * (col + .5f), 0, Origin + Cell * (row + .5f));
         public static string Key(int col, int row) => $"{(char)('A' + col)}{row + 1}";
         public static string Label(int col, int row) => "街区 " + Key(col, row);
@@ -26,9 +36,9 @@ namespace DarkWoods
             col = Mathf.FloorToInt((p.x - Origin) / Cell);
             row = Mathf.FloorToInt((p.z - Origin) / Cell);
             if (!Valid(col, row)) return false;
-            var c = BlockCenter(col, row);
-            float half = BlockHalf + margin;
-            return Mathf.Abs(p.x - c.x) <= half && Mathf.Abs(p.z - c.z) <= half;
+            var plot = Plot(col, row);
+            return p.x >= plot.xMin - margin && p.x <= plot.xMax + margin
+                && p.z >= plot.yMin - margin && p.z <= plot.yMax + margin;
         }
 
         public static bool InCity(Vector3 p, float margin = 0) => Mathf.Abs(p.x) <= Extent + margin && Mathf.Abs(p.z) <= Extent + margin;
@@ -39,9 +49,8 @@ namespace DarkWoods
         public static bool OnRoad(Vector3 p, float margin = 0)
         {
             if (!InCity(p, margin)) return false;
-            float dx = Mathf.Abs(p.x - NearestLine(p.x));
-            float dz = Mathf.Abs(p.z - NearestLine(p.z));
-            return Mathf.Min(dx, dz) <= RoadHalf + margin;
+            float lx = NearestLine(p.x), lz = NearestLine(p.z);
+            return Mathf.Abs(p.x-lx) <= HalfWidth(lx,false) + margin || Mathf.Abs(p.z-lz) <= HalfWidth(lz,true) + margin;
         }
 
         public static Vector3 NearestRoadPoint(Vector3 p)
@@ -49,6 +58,9 @@ namespace DarkWoods
             float lx = NearestLine(p.x), lz = NearestLine(p.z);
             var onVertical = new Vector3(lx, p.y, Mathf.Clamp(p.z, Origin, -Origin));
             var onHorizontal = new Vector3(Mathf.Clamp(p.x, Origin, -Origin), p.y, lz);
+            // 主路外侧车道接近支路时，优先吸附实际占用的路幅。
+            bool vertical = Mathf.Abs(p.x-lx) <= HalfWidth(lx,false), horizontal = Mathf.Abs(p.z-lz) <= HalfWidth(lz,true);
+            if (vertical != horizontal) return vertical ? onVertical : onHorizontal;
             return (onVertical - p).sqrMagnitude <= (onHorizontal - p).sqrMagnitude ? onVertical : onHorizontal;
         }
     }

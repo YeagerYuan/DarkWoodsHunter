@@ -28,6 +28,7 @@ namespace DarkWoods
         OrchidViews views;
         // Share pistol framing across colours, but keep the optional rifle preview local to the harbour.
         internal bool CanFrame => owner && owner.slot == 0 && owner.InHarbour;
+        internal bool HasMuzzleFlash => !views.previewRifle;
         internal bool HasRifle => CanFrame && rifleTemplate && rifleCharacterArms && characterSkin;
         internal bool HasCharacterHands => views.previewRifle ? HasRifle :
             handRenderer && mechanicalArms && characterArms && characterSkin;
@@ -36,7 +37,8 @@ namespace DarkWoods
         {
             get
             {
-                var model = Pose.ResolveHands(owner && owner.InHarbour);
+                if (dockGlove) return OrchidHandModel.Mechanical;
+                var model = Pose.ResolveHands(owner && owner.UsesHarbourRig);
                 if (model == OrchidHandModel.Arms04 && HasArms04) return model;
                 return model != OrchidHandModel.Mechanical && HasCharacterHands
                     ? OrchidHandModel.Sleeves : OrchidHandModel.Mechanical;
@@ -94,8 +96,16 @@ namespace DarkWoods
             SwitchHands(mesh, skin);
         }
 
+        Material dockGlove, dockRed, dockBlue;
         void Awake()
         {
+            if (gameObject.scene.name == "修普诺斯港" || HypnosTransit.FromPort(gameObject.scene))
+            {
+                dockGlove = Resources.Load<Material>("PortWorkGlove");
+                dockRed = Resources.Load<Material>("PortRed");
+                dockBlue = Resources.Load<Material>("PortBlue");
+                FitStormCuffs();
+            }
             // Cache the prefab mesh once. The mount is disabled and re-enabled for camera changes.
             pistolRenderers = GetComponentsInChildren<Renderer>(true);
             foreach (var part in pistolRenderers)
@@ -108,6 +118,33 @@ namespace DarkWoods
             }
         }
 
+        // Local to the port. The sleeve axis runs from the wrist towards the elbow in metres.
+        void FitStormCuffs()
+        {
+            var cuff = Resources.Load<GameObject>("PortCuff");
+            if (!cuff) return;
+            var rig = GetComponentsInChildren<Transform>(true);
+            foreach (var side in new[] { "Left_", "Right_" })
+            {
+                var elbow = System.Array.Find(rig, t => t.name == side + "LowerArm");
+                var hand = System.Array.Find(rig, t => t.name == side + "Hand");
+                if (!hand || !elbow) continue;
+                var rest = elbow.InverseTransformPoint(hand.position);
+                if (rest.sqrMagnitude < .0000001f) continue;
+                var sleeve = Instantiate(cuff, elbow, false);
+                sleeve.name = side + "StormCuff";
+                sleeve.transform.localPosition = rest;
+                sleeve.transform.localRotation = Quaternion.FromToRotation(Vector3.up, -rest.normalized);
+                sleeve.transform.localScale = Vector3.one * (rest.magnitude / .240363f);
+                foreach (var part in sleeve.GetComponentsInChildren<Renderer>(true))
+                {
+                    part.gameObject.layer = gameObject.layer;
+                    part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    part.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
+                }
+            }
+        }
+
         void SwitchHands(Mesh mesh, Material material)
         {
             if (!handRenderer || !mechanicalArms) return;
@@ -115,7 +152,7 @@ namespace DarkWoods
             if (!mesh)
             {
                 mesh = mechanicalArms;
-                material = Pose.originalMaterials ? originalArms : arms;
+                material = dockGlove ? dockGlove : Pose.originalMaterials ? originalArms : arms;
             }
             if (handRenderer.sharedMesh != mesh)
             {
@@ -127,6 +164,11 @@ namespace DarkWoods
 
         void SwitchFinish(bool original)
         {
+            if (dockRed && dockBlue)
+            {
+                pistolBody.sharedMaterial = owner.slot == 1 ? dockBlue : dockRed;
+                return;
+            }
             pistolBody.sharedMaterial = owner.slot == 1
                 ? (original ? blueOriginalFinish : blueFinish)
                 : (original ? originalFinish : finish);
@@ -275,7 +317,16 @@ namespace DarkWoods
             // Sample the short light pulse on the event frame, even at low frame rates.
             shotTime = pendingShot ? 2f / fire.frameRate : Mathf.Min(shotTime + dt, fire.length);
             pendingShot = false;
-            Sample(Time.time, gait, moveWeight, runWeight, shotTime, Follow(dt, velocity.z));
+            var inertia = Follow(dt, velocity.z);
+            if (dockGlove)
+            {
+                // The shoulder absorbs a footfall before the muzzle settles. Never move the camera or the aim ray.
+                float phase = gait * Mathf.PI * 2f;
+                float amount = moveWeight * Mathf.Lerp(.00285f, .0041f, runWeight) * Mathf.Clamp01(speed / reference);
+                inertia += new Vector3(Mathf.Sin(phase + .24f), .79f * Mathf.Sin(2 * phase - .45f),
+                    .32f * Mathf.Cos(2 * phase)) * amount;
+            }
+            Sample(Time.time, gait, moveWeight, runWeight, shotTime, inertia);
         }
 
         void Sample(float time, float phase, float moveWeight, float runWeight, float impulseTime, Vector3 follow)

@@ -43,6 +43,14 @@ namespace DarkWoods
             damage = 14, headshot = 2.2f, rpm = 900, fullAuto = true, magCapacity = 24, recoil = 0.026f,
             dropStart = 12, dropEnd = 26, minDamage = .45f, draw = .65f, reload = 1.05f, emptyReload = 1.35f
         };
+        [Header("步枪")]
+        [Range(0,3)] public float 步枪弹道倍率=1;
+        public WeaponSettings 红色步枪=Carbine(),蓝色步枪=Carbine();
+        static WeaponSettings Carbine()=>new WeaponSettings
+        {
+            damage=23,headshot=2.2f,magCapacity=30,rpm=660,fullAuto=true,recoil=.035f,
+            draw=.82f,dropStart=30,dropEnd=85,minDamage=.65f,reload=1.85f,emptyReload=2.25f
+        };
         [Header("冲刺滑铲")]
         [Min(.05f)] public float 滑铲时长 = .72f;
         [Min(.1f)] public float 滑铲初速 = 9f;
@@ -50,9 +58,12 @@ namespace DarkWoods
         [Header("护盾与武器")]
         public float 正面防护角度=120, 直线弹消耗=15, 追踪弹消耗=25, 破盾时长=1.5f;
         public int 弹匣容量=12, 每色初始备弹=24;
+        public WeaponSettings 远望红=Marksman(), 远望蓝=Marksman();
+        static WeaponSettings Marksman() => new WeaponSettings { damage=85,headshot=3,magCapacity=5,rpm=44.44f,recoil=.14f,draw=1,dropStart=90,dropEnd=165,minDamage=.84f,reload=2.8f,emptyReload=2.8f };
+        [Min(2)] public float 港区重摔高度=8;
         public WeaponSettings 红枪=new WeaponSettings(), 蓝枪=new WeaponSettings(), 刀=new WeaponSettings { damage=60,rpm=125,draw=.45f };
         [Header("急救与背包")]
-        public Vector2Int 战术区=new Vector2Int(3,3), 仓储区=new Vector2Int(4,4);
+        public Vector2Int 战术区=new Vector2Int(4,4), 仓储区=new Vector2Int(10,12);
         public float 治疗时间=3.5f, 治疗量=75, 打断伤害=20;
     }
 }

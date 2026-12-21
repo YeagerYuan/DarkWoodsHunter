@@ -13,7 +13,8 @@ namespace DarkWoods
         sealed class Snapshot
         {
             public float health, stamina;
-            public int[] magazine;
+            public int slot;
+            public int[] selectedCells;
             public List<Stack> items;
         }
 
@@ -54,8 +55,10 @@ namespace DarkWoods
 
         static Snapshot Capture(Hunter h)
         {
-            var s = new Snapshot { health = h.health, stamina = h.stamina, magazine = (int[])h.magazine.Clone(), items = new List<Stack>() };
-            foreach (var it in h.pack.items) s.items.Add(new Stack { kind = it.kind, cell = it.cell, count = it.count, vertical = it.vertical });
+            var sel = new int[3];
+            for (int i = 0; i < 3; i++) sel[i] = h.pack.Equipped(i)?.cell ?? -1;
+            var s = new Snapshot { health = h.health, stamina = h.stamina, slot = h.slot, selectedCells = sel, items = new List<Stack>() };
+            foreach (var it in h.pack.items) s.items.Add(new Stack { kind = it.kind, cell = it.cell, count = it.count, vertical = it.vertical, rounds = it.rounds });
             return s;
         }
 
@@ -64,9 +67,13 @@ namespace DarkWoods
             if (!h || s == null) return;
             h.health = Mathf.Clamp(s.health, 1, h.balance.生命上限);
             h.stamina = Mathf.Min(s.stamina, h.balance.体力上限);
-            for (int i = 0; i < h.magazine.Length && i < s.magazine.Length; i++) h.magazine[i] = s.magazine[i];
             h.pack.items.Clear();
-            foreach (var it in s.items) h.pack.items.Add(new Stack { kind = it.kind, cell = it.cell, count = it.count, vertical = it.vertical });
+            foreach (var it in s.items) h.pack.items.Add(new Stack { kind = it.kind, cell = it.cell, count = it.count, vertical = it.vertical, rounds = it.rounds });
+            if (s.selectedCells != null)
+                for (int i = 0; i < 3 && i < s.selectedCells.Length; i++)
+                    if (s.selectedCells[i] >= 0) h.pack.ChooseCell(i, s.selectedCells[i]);
+            h.SyncGuns();
+            h.RestoreSlotSilent(s.slot);
         }
 
         public static void Enter(SpecialZoneEntrance entrance, Hunter h)
@@ -117,6 +124,14 @@ namespace DarkWoods
             var hud = h.GetComponent<HunterHUD>();
             if (hud) hud.SetCinematic(true);
             var op = Load(combatScene);
+            if (op == null)
+            {
+                h.cinematic = false;
+                if (hud) hud.SetCinematic(false);
+                Busy = false;
+                h.Notice("无法加载特殊区域场景");
+                yield break;
+            }
             op.allowSceneActivation = false;
 
             var camGo = new GameObject("过场镜头");
@@ -190,8 +205,9 @@ namespace DarkWoods
             Active = false;
             ReturnPending = true;
             var op = Load(worldScene);
-            while (!op.isDone) yield return null;
+            while (op != null && !op.isDone) yield return null;
             yield return null;
+            while (HarbourWorld.Loading) yield return null;
             for (float t = 0; t < .9f; t += Time.unscaledDeltaTime) { veil.style.opacity = 1 - t / .9f; yield return null; }
             veil.style.opacity = 0;
             returning = false;

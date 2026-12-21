@@ -39,7 +39,9 @@ namespace DarkWoods
             polarity=mode<0?previousColor:mode;changing=mode==2;applied=mode;SetColor();
             var f=transform.Find("ImmuneField");if(f)f.gameObject.SetActive(changing);
             if(Vulnerable && real>=0 && eyes[real]){
-                Color tint=Effects.Polar(polarity);CombatVfx.Emission(eyes[real].GetComponent<Renderer>(),tint,16);
+                Color tint=Effects.Polar(polarity);
+                if(P15){P15.SetEye(real,true,tint);return;}
+                CombatVfx.Emission(eyes[real].GetComponent<Renderer>(),tint,16);
                 var lamp=eyes[real].GetComponentInChildren<Light>();if(lamp)lamp.color=tint;
             }
         }
@@ -48,9 +50,10 @@ namespace DarkWoods
             if(skill==0 || skill==1){Shoot(skill==0?Shot.机械鼠:Shot.空中追踪,Mathf.Clamp(polarity,0,1),data.弹速,data.伤害);return;}
             StopAllCoroutines();
             foreach(var wave in GetComponentsInChildren<ResonanceWave>())Destroy(wave.gameObject);
-            foreach(var eye in eyes)eye.SetActive(false);
+            if(P15)ResetFurnace();
+            else foreach(var eye in eyes)eye.SetActive(false);
             System.Array.Clear(opening,0,opening.Length);Vulnerable=Pulsing=threshold=false;debugPulse=-1;Glow(false,0);
-            if(phase>=0){PhaseIndex=Mathf.Clamp(phase,0,2);health=MaxLife*(PhaseIndex<data.阶段.Length?data.阶段[PhaseIndex].生命比例:new[]{1f,.67f,.34f}[PhaseIndex]);}
+            if(phase>=0 && HasStages){PhaseIndex=Mathf.Clamp(phase,0,data.阶段.Length-1);health=PhaseIndex==0?MaxLife:StageBase(PhaseIndex-1);threshold=false;}
             RunAI(DevSequence(skill));
         }
         IEnumerator DevSequence(int skill){

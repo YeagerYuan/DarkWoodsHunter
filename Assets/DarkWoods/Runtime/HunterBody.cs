@@ -103,7 +103,7 @@ namespace DarkWoods
             if (!hunter || bodyRenderers.Length == 0) return;
             // First-person eye renders ShadowsOnly (full live shadow, zero camera clip);
             // Third-person preview (V) and Scene/external cameras render the full cel-shaded body.
-            bool showFullBody = hunter.ThirdPersonPreview || cam != hunter.eye;
+            bool showFullBody = (hunter.ThirdPersonPreview && hunter.Scope == 0) || cam != hunter.eye;
             ApplyVisibility(showFullBody);
         }
 
@@ -142,7 +142,7 @@ namespace DarkWoods
             if (!hunter || !bodyInstance || !animator) return;
 
             float dt = Time.deltaTime;
-            bool frozen = hunter.Frozen || hunter.wheel;
+            bool frozen = hunter.Frozen;
 
             Vector3 localVel = frozen ? Vector3.zero : hunter.LocalMoveVelocity;
             float planarSpeed = new Vector2(localVel.x, localVel.z).magnitude;

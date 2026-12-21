@@ -148,6 +148,7 @@ namespace DarkWoods
             Driver=null;doorSide=side;doorAt=Time.time;
             SetDrive(Vector2.zero,false); drive=0;
             Reverse=false;reverseHold=0;Turn=0;
+            if(Body){ Body.linearVelocity=Vector3.zero; Body.angularVelocity=Vector3.zero; }
             foreach(var w in 车轮){ w.motorTorque=0;w.brakeTorque=制动扭矩;w.steerAngle=0; }
             SetCockpit(false);
             ToggleLights(false);
@@ -187,6 +188,8 @@ namespace DarkWoods
         }
         public void Relocate(Vector3 position,Quaternion rotation)
         {
+            var ap=GetComponent<TideCarAutopilot>();
+            if(ap&&ap.Active)ap.Cancel(Driver?"车辆已复位，自动导航已取消":null);
             Arriving=false;caller=null;stopping=false;
             if(!Driver)ToggleLights(false);
             Body.linearVelocity=Vector3.zero;Body.angularVelocity=Vector3.zero;

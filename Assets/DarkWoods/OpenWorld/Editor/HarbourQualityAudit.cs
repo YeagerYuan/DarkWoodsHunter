@@ -261,9 +261,16 @@ namespace DarkWoods.EditorTools
                     float line = HarbourGrid.Line(i);
                     for (float d = -320f; d <= 320f; d += 8f)
                     {
-                        roadProbes += 2;
-                        if (Physics.Raycast(new Vector3(d, 15f, line), Vector3.down, 20f, ~0, QueryTriggerInteraction.Ignore)) roadHits++;
-                        if (Physics.Raycast(new Vector3(line, 15f, d), Vector3.down, 20f, ~0, QueryTriggerInteraction.Ignore)) roadHits++;
+                        // 检查中心大道的每一条车道，避免高架或车顶冒充路面。
+                        foreach(bool east in new[]{true,false})
+                        for(int lane=0;lane<HarbourGrid.LaneCount(line,east);lane++)
+                        for(int side=-1;side<=1;side+=2)
+                        {
+                            float offset=line+side*HarbourGrid.LaneCenter(line,east,lane);
+                            Vector3 p=east?new Vector3(d,.08f,offset):new Vector3(offset,.08f,d);
+                            roadProbes++;
+                            if(Physics.Raycast(p,Vector3.down,.2f,~0,QueryTriggerInteraction.Ignore)) roadHits++;
+                        }
                     }
                 }
 
@@ -278,7 +285,16 @@ namespace DarkWoods.EditorTools
                 int navCount = 0;
                 foreach (var surf in UnityEngine.Object.FindObjectsByType<NavMeshSurface>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                 {
+                    var saved = surf.navMeshData;
                     surf.BuildNavMesh();
+                    if (saved && AssetDatabase.Contains(saved) && surf.navMeshData && surf.navMeshData != saved)
+                    {
+                        surf.RemoveData();
+                        EditorUtility.CopySerialized(surf.navMeshData, saved);
+                        surf.navMeshData = saved;
+                        EditorUtility.SetDirty(saved);
+                        surf.AddData();
+                    }
                     navCount++;
                 }
 
@@ -292,7 +308,7 @@ namespace DarkWoods.EditorTools
                 sb.AppendLine($"  清理错位坏 LOD：LOD1={prunedBadL1}，LOD2={prunedBadL2}，移除多余单级 LODGroup={removedSingleLg}");
                 sb.AppendLine($"  校准有效 LODGroup={fixedLg}，裁剪远景/微物阴影={shadowTrimmed}");
                 sb.AppendLine($"  补全实体碰撞体={addedColliders}，规范可破坏物={fixedBreakables}，更新静态/遮挡标记={staticMarked}，开启材质 Instancing={instancedMats}");
-                sb.AppendLine($"  全城 9×9 道路碰撞连续性={roadHits}/{roadProbes} ({(roadHits * 100f / Mathf.Max(1, roadProbes)):F1}%)");
+                sb.AppendLine($"  全城 9×9 道路碰撞连续性（含两条中心大道）={roadHits}/{roadProbes} ({(roadHits * 100f / Mathf.Max(1, roadProbes)):F1}%)");
                 sb.AppendLine($"  遮挡剔除（StaticOcclusionCulling）数据大小={umbraSize:N0} bytes，重烘 NavMeshSurface={navCount}");
             }
             finally

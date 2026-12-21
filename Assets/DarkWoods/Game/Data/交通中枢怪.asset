@@ -1,0 +1,81 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9132962f533e4f4ba292bf12c5b4d68, type: 3}
+  m_Name: "\u4EA4\u901A\u4E2D\u67A2\u602A"
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.TrafficNexusSettings
+  "\u9996\u6B21\u51C6\u5907\u79D2\u6570": 5
+  "\u8F70\u70B8\u6263\u8840": 20
+  "\u683C\u6321\u6D88\u8017\u4F53\u529B": 14
+  "\u5F39\u98DE\u65F6\u95F4": 0.74
+  "\u53CD\u5F39\u5BB9\u8BB8\u5939\u89D2": 28
+  "\u51FB\u7834\u6240\u9700\u8F66\u8F86": 3
+  "\u762B\u75EA\u79D2\u6570": 10
+  "\u5347\u7A7A\u9AD8\u5EA6": 23
+  "\u762B\u75EA\u9AD8\u5EA6": 6.6
+  "\u5347\u964D\u901F\u5EA6": 16
+  "\u7834\u76FE\u8865\u7ED9\u7EA2\u5F39": 12
+  "\u4E8C\u9636\u6BB5\u9884\u8B66": 2.45
+  "\u4E09\u9636\u6BB5\u9884\u8B66": 2.25
+  "\u649E\u98DE\u7C73\u6570": 2.8
+  "\u8FFD\u8E2A\u5F39\u95F4\u9694": 1.05
+  "\u8FFD\u8E2A\u5F39\u901F\u5EA6": 17
+  "\u8FFD\u8E2A\u5F39\u4F24\u5BB3": 7
+  "\u8FC7\u8857\u5956\u52B1\u7EA2\u5F39": 12
+  "\u9636\u6BB5":
+  - "\u9636\u6BB5\u540D": "\u9636\u6BB5\u4E00"
+    "\u9636\u6BB5\u751F\u547D": 720
+    "\u9EC4\u706F\u79D2\u6570": 4
+    "\u6BCF\u8F6E\u8F66\u6D41":
+    - "\u7EFF\u706F\u79D2\u6570": 15
+      "\u4E24\u4FA7\u8F66\u8F86\u603B\u6570": 10
+      "\u8F66\u901F\u7C73\u6BCF\u79D2": 17
+      "\u7EA2\u8F66\u6982\u7387": 0.5
+      "\u8F66\u8EAB\u751F\u547D": 80
+      "\u649E\u51FB\u4F24\u5BB3": 18
+      "\u8F66\u578B": []
+    "\u5BF9\u9762\u602A\u7269": []
+  - "\u9636\u6BB5\u540D": "\u9636\u6BB5\u4E8C"
+    "\u9636\u6BB5\u751F\u547D": 600
+    "\u9EC4\u706F\u79D2\u6570": 3.5
+    "\u6BCF\u8F6E\u8F66\u6D41":
+    - "\u7EFF\u706F\u79D2\u6570": 14.5
+      "\u4E24\u4FA7\u8F66\u8F86\u603B\u6570": 14
+      "\u8F66\u901F\u7C73\u6BCF\u79D2": 20
+      "\u7EA2\u8F66\u6982\u7387": 0.5
+      "\u8F66\u8EAB\u751F\u547D": 80
+      "\u649E\u51FB\u4F24\u5BB3": 18
+      "\u8F66\u578B": []
+    "\u5BF9\u9762\u602A\u7269": []
+  - "\u9636\u6BB5\u540D": "\u9636\u6BB5\u4E09"
+    "\u9636\u6BB5\u751F\u547D": 600
+    "\u9EC4\u706F\u79D2\u6570": 3.5
+    "\u6BCF\u8F6E\u8F66\u6D41":
+    - "\u7EFF\u706F\u79D2\u6570": 14.5
+      "\u4E24\u4FA7\u8F66\u8F86\u603B\u6570": 16
+      "\u8F66\u901F\u7C73\u6BCF\u79D2": 26
+      "\u7EA2\u8F66\u6982\u7387": 0.5
+      "\u8F66\u8EAB\u751F\u547D": 80
+      "\u649E\u51FB\u4F24\u5BB3": 18
+      "\u8F66\u578B": []
+    "\u5BF9\u9762\u602A\u7269":
+    - "\u79CD\u7C7B": 0
+      "\u6570\u91CF": 1
+      "\u8FFD\u51FB\u7C73\u6BCF\u79D2": 4.8
+      "\u751F\u547D": 20
+      "\u63A5\u89E6\u4F24\u5BB3": 7
+      "\u5916\u89C2": {fileID: 0}
+    - "\u79CD\u7C7B": 1
+      "\u6570\u91CF": 1
+      "\u8FFD\u51FB\u7C73\u6BCF\u79D2": 4.1
+      "\u751F\u547D": 30
+      "\u63A5\u89E6\u4F24\u5BB3": 7
+      "\u5916\u89C2": {fileID: 0}

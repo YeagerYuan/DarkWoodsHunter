@@ -36,6 +36,8 @@ namespace DarkWoods
         [Min(0)] public float 启动延迟 = 1;
         public bool 自动启动 = true;
         Coroutine loop;
+        int? firing;
+        protected override int Indicator => firing ?? (子弹种类==ProjectileKind.地面机械鼠 ? (int)颜色 : -1);
 
         protected override void OnEnable()
         {
@@ -51,7 +53,7 @@ namespace DarkWoods
         public void 停止喷射()
         {
             if (loop != null) StopCoroutine(loop);
-            loop = null;
+            loop = null; firing=null;
         }
         IEnumerator FireLoop()
         {
@@ -90,6 +92,7 @@ namespace DarkWoods
         }
         void Emit(float angle, GateColor color, ProjectileKind kind, float speed, float damage, float turn)
         {
+            firing=kind==ProjectileKind.地面机械鼠?(int)color:-1;
             var nozzle = 喷口 ? 喷口 : transform;
             var direction = Quaternion.AngleAxis(angle, nozzle.up) * nozzle.forward;
             var origin = nozzle.position;
@@ -99,17 +102,30 @@ namespace DarkWoods
             {
                 direction = Vector3.ProjectOnPlane(direction, Vector3.up);
                 if (direction.sqrMagnitude < .0001f) direction = Vector3.ProjectOnPlane(nozzle.up, Vector3.up);
-                direction.Normalize();
-                if (Physics.Raycast(origin, Vector3.down, out var floor, Mathf.Infinity, -1, QueryTriggerInteraction.Ignore))
+                if (direction.sqrMagnitude > 1e-6f) direction.Normalize();
+                if (RaycastGround(origin, out var floor))
                     origin = floor.point + Vector3.up * .13f;
             }
             EnemyBolt.FireFrom(transform, shot, (int)color, origin, origin + direction, Mathf.Max(.1f,speed),
                 Mathf.Max(0,damage), Mathf.Max(0,turn));
         }
+        bool RaycastGround(Vector3 origin, out RaycastHit nearest)
+        {
+            var hits = Physics.RaycastAll(origin, Vector3.down, Mathf.Infinity, -1, QueryTriggerInteraction.Ignore);
+            nearest = default;
+            float best = float.PositiveInfinity;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                var c = hits[i];
+                if (!c.collider || c.transform.IsChildOf(transform) || c.collider.GetComponentInParent<Hunter>() || c.collider.GetComponentInParent<EnemyBolt>()) continue;
+                if (c.distance < best) { best = c.distance; nearest = c; }
+            }
+            return best < float.PositiveInfinity;
+        }
         void OnDrawGizmosSelected()
         {
             var t = 喷口 ? 喷口 : transform;
-            Gizmos.color = Effects.Polar((int)颜色);
+            Gizmos.color = Indicator<0?Color.white:Effects.Polar(Indicator);
             Gizmos.DrawRay(t.position,t.forward * 2);
             foreach (int side in new[] {-1,1})
                 Gizmos.DrawRay(t.position, Quaternion.AngleAxis(side * 扇形总角度 * .5f,t.up) * t.forward * 2);

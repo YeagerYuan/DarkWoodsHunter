@@ -17,7 +17,7 @@ namespace DarkWoods
 
         Collider[] cachedColliders;
         Renderer[] cachedRenderers;
-        float cooldown;
+        float cooldown, nextMonsterCheck;
 
         void Awake()
         {
@@ -33,11 +33,49 @@ namespace DarkWoods
 
             if (ContainsPlayer(player))
                 Eliminate(player);
+
+            if (Time.time >= nextMonsterCheck)
+            {
+                nextMonsterCheck = Time.time + 0.18f;
+                var arena = player.arena;
+                if (arena != null)
+                {
+                    foreach (var m in arena.Monsters)
+                    {
+                        if (!m || m.health <= 0 || m.Major || m.flyingWorker) continue;
+                        if (ContainsPoint(m.transform.position + Vector3.up * 0.25f, 0.35f))
+                            m.KillByHazard();
+                    }
+                }
+            }
+        }
+
+        bool ContainsPoint(Vector3 probe, float radius)
+        {
+            if (cachedColliders != null && cachedColliders.Length > 0)
+            {
+                foreach (var col in cachedColliders)
+                {
+                    if (!col || !col.enabled) continue;
+                    Bounds b = col.bounds;
+                    b.Expand(判定余量 * 2f + new Vector3(radius * 2f, 0f, radius * 2f));
+                    if (b.Contains(probe)) return true;
+                }
+                return false;
+            }
+            return false;
         }
 
         void OnTriggerStay(Collider other)
         {
-            if (!启用判定 || Time.time < cooldown) return;
+            if (!启用判定) return;
+            var monster = other.GetComponentInParent<Monster>();
+            if (monster && monster.health > 0 && !monster.Major && !monster.flyingWorker)
+            {
+                monster.KillByHazard();
+                return;
+            }
+            if (Time.time < cooldown) return;
             var player = other.GetComponentInParent<Hunter>();
             if (player && player.health > 0) Eliminate(player);
         }
@@ -53,19 +91,22 @@ namespace DarkWoods
 
             if (cachedColliders != null && cachedColliders.Length > 0)
             {
+                float horzPad = Mathf.Max(判定余量.x, 判定余量.z);
+                bool ProbeHits(Collider col, Vector3 probe)
+                {
+                    Vector3 closest = col.ClosestPoint(probe);
+                    Vector3 delta = probe - closest;
+                    return new Vector2(delta.x, delta.z).magnitude <= radius + horzPad &&
+                        Mathf.Abs(delta.y) <= 判定余量.y + 0.12f;
+                }
                 foreach (var col in cachedColliders)
                 {
                     if (!col || !col.enabled) continue;
                     Bounds b = col.bounds;
                     b.Expand(判定余量 * 2f + new Vector3(radius * 2f, 0f, radius * 2f));
-                    if (b.Contains(probeA) || b.Contains(probeB))
-                    {
-                        Vector3 closest = col.ClosestPoint(probeA);
-                        Vector3 delta = probeA - closest;
-                        if (new Vector2(delta.x, delta.z).magnitude <= radius + 判定余量.x &&
-                            Mathf.Abs(delta.y) <= 判定余量.y + 0.12f)
-                            return true;
-                    }
+                    if ((b.Contains(probeA) && ProbeHits(col, probeA)) ||
+                        (b.Contains(probeB) && ProbeHits(col, probeB)))
+                        return true;
                 }
                 return false;
             }

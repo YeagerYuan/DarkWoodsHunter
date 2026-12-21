@@ -434,7 +434,8 @@ namespace DarkWoods.EditorTools
                 car.transform.SetPositionAndRotation(new V(x,y,z),Quaternion.Euler(0,angle,0));
                 PrefabUtility.RecordPrefabInstancePropertyModifications(car.transform);
             }
-            Spot("潮汐 09 · 十字路口",-3.10f,.073f,-5.1f,0);
+            var carSpot=HarbourGrid.Layout.Car;
+            Spot("潮汐 09 · 十字路口",carSpot.x,carSpot.y,carSpot.z,180);
             Spot("潮汐 09 · 地下车库",125,-5.17f,-39.3f,-90);
             Spot("潮汐 09 · 货运码头",197,.20f,-365,90);
             Undo.RegisterCreatedObjectUndo(root,"添加灰潮港载具");

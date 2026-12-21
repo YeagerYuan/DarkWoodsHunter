@@ -122,14 +122,16 @@ namespace DarkWoods
         Track swing;
         float began,duration,carryUntil;
         Vector3 carryPosition,carryAngles,lastP,lastR;
-        bool alternate;
-        public void Reset(){swing=null;alternate=false;lastP=lastR=Vector3.zero;}
+        int cutIndex;
+        public float CutAngle { get; private set; }
+        public void Reset(){swing=null;cutIndex=0;lastP=lastR=Vector3.zero;}
         public string Attack(bool heavy)
         {
-            if(Time.time>began+duration+.55f)alternate=false;
-            swing=heavy?stab:alternate?back:cross;
+            // 落刀方向与本次动作一起确定，延迟命中和慢速点按也保持次序。
+            swing=heavy?stab:(cutIndex&1)==0?cross:back;
+            CutAngle=heavy?78f:cutIndex switch {0=>0f,1=>90f,2=>-40f,_=>40f};
             if(character)character.Gesture(heavy,swing==back);
-            if(!heavy)alternate=!alternate;
+            if(!heavy)cutIndex=(cutIndex+1)%4;
             carryPosition=lastP;carryAngles=lastR;
             began=Time.time;duration=heavy?.64f:.39f;carryUntil=began+.085f;
             if(original)duration=original.Gesture(heavy,swing==back);

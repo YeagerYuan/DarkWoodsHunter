@@ -10,6 +10,7 @@ namespace DarkWoods
         public TrafficCarConfig 配置;
 
         float nextRespawn;
+        bool populated;
         Transform container;
 
         public static void Ensure(TrafficCarConfig cfg = null)
@@ -38,7 +39,8 @@ namespace DarkWoods
 
         void InitialPopulate()
         {
-            if (!this || !配置) return;
+            if (!this || !配置 || populated) return;
+            populated = true;
             for (int i = 0; i < 配置.红色车数量; i++) SpawnOne(0, false);
             for (int i = 0; i < 配置.蓝色车数量; i++) SpawnOne(1, false);
             nextRespawn = Time.time + 配置.补刷间隔秒;
@@ -46,7 +48,7 @@ namespace DarkWoods
 
         void Update()
         {
-            if (!配置 || Time.time < nextRespawn) return;
+            if (HarbourWorld.Loading || !populated || !配置 || Time.time < nextRespawn) return;
             nextRespawn = Time.time + Mathf.Max(3f, 配置.补刷间隔秒);
 
             int reds = 0, blues = 0;
@@ -76,7 +78,10 @@ namespace DarkWoods
                 var dir = dirs[Random.Range(0, dirs.Count)];
 
                 Vector3 node = new(HarbourGrid.Line(gx), 0, HarbourGrid.Line(gz));
-                Vector3 candidate = node + new Vector3(dir.x, 0, dir.y) * 40f + new Vector3(dir.y, 0, -dir.x) * HarbourRoadGraph.LaneOffset;
+                int lane = Random.Range(0, HarbourGrid.LaneCount(HarbourGrid.Line(dir.x != 0 ? gz : gx),dir.x != 0));
+                float along = Random.Range(.30f, .70f);
+                Vector3 candidate = node + new Vector3(dir.x, 0, dir.y) * (HarbourGrid.Cell * along)
+                    + new Vector3(dir.y, 0, -dir.x) * HarbourRoadGraph.Offset(node, dir, lane);
 
                 float distPlayer = Vector2.Distance(new Vector2(candidate.x, candidate.z), new Vector2(playerPos.x, playerPos.z));
                 if (distPlayer < (preferFar ? 75f : 28f)) continue;
@@ -93,7 +98,7 @@ namespace DarkWoods
                 var inst = Instantiate(配置.基础车预制体, container);
                 inst.name = polarity == 0 ? "红色交通车怪物" : "蓝色交通车怪物";
                 var mob = inst.AddComponent<TrafficCarMonster>();
-                mob.Initialize(polarity, 配置, gx, gz, dir);
+                mob.Initialize(polarity, 配置, gx, gz, dir, lane, along);
                 return;
             }
         }

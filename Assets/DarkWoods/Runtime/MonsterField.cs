@@ -16,7 +16,7 @@ namespace DarkWoods
             foreach (var hit in Physics.SphereCastAll(center, .23f, dir, distance, -1, QueryTriggerInteraction.Ignore))
                 if (!hit.transform.IsChildOf(transform)) distance = Mathf.Min(distance, Mathf.Max(0,hit.distance - .015f));
             var next = transform.position + dir * distance;
-            if (!flyingWorker && Physics.Raycast(next + Vector3.up * .3f, Vector3.down, out var ground, 4, -1, QueryTriggerInteraction.Ignore)
+            if (!flyingWorker && fallSpeed <= 0f && Physics.Raycast(next + Vector3.up * .3f, Vector3.down, out var ground, 1.8f, -1, QueryTriggerInteraction.Ignore)
                 && !ground.transform.IsChildOf(transform) && ground.normal.y > .5f)
                 next.y = ground.point.y + (Major || data.种类 == Family.共享单车 ? 0 : .66f);
             transform.position = next;

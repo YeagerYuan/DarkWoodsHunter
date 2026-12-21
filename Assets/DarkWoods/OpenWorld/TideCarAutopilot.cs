@@ -17,6 +17,8 @@ namespace DarkWoods
         int cursor;
         float stuckTimer;
         float recoverUntil;
+        int recoverAttempts;
+        float smoothRunTime;
         bool brakingToStop;
 
         public bool Active { get; private set; }
@@ -49,6 +51,16 @@ namespace DarkWoods
         {
             if (!car) car = GetComponent<TideCar>();
             if (!car || !car.Driver) { message = "请先上车驾驶载具后再使用自动导航"; return false; }
+            if (car.transform.position.y < -1.5f)
+            {
+                message = "请先将车辆驶出地下车库至地面道路再开启自动导航";
+                return false;
+            }
+            if (!HarbourGrid.InCity(car.transform.position, 28f))
+            {
+                message = "请先将车辆开回城区道路再开启自动导航";
+                return false;
+            }
             if (!HarbourRoadGraph.TryPickRoadPoint(targetWorld, out var snapped))
             {
                 message = "请选择马路上的地点作为自动导航目的地";
@@ -63,6 +75,8 @@ namespace DarkWoods
             cursor = 0;
             stuckTimer = 0;
             recoverUntil = 0;
+            recoverAttempts = 0;
+            smoothRunTime = 0;
             brakingToStop = false;
             Active = true;
             car.Driver.DriveNotice($"自动导航已开启（{RemainingMeters:F0}m · 限速 50 km/h · 按 WASD/空格接管）", 3f);
@@ -116,6 +130,14 @@ namespace DarkWoods
             // 脱困倒车状态（若前方被静态车或障碍长时间顶住）
             if (Time.time < recoverUntil)
             {
+                if (ProbeRearBlocked(4.2f))
+                {
+                    recoverUntil = 0;
+                    car.SetDrive(Vector2.zero, true);
+                    if (recoverAttempts >= 3)
+                        Cancel("前后道路受阻，已切回手动驾驶");
+                    return;
+                }
                 var targetDir = (Flat(LookaheadPoint(pos, 7f)) - pos).normalized;
                 float side = Vector3.SignedAngle(fwd, targetDir, Vector3.up) >= 0 ? -1f : 1f;
                 car.SetDrive(new Vector2(side * .85f, -.55f), false);
@@ -150,6 +172,11 @@ namespace DarkWoods
                 if (stuckTimer > 2.2f)
                 {
                     stuckTimer = 0;
+                    if (++recoverAttempts > 3)
+                    {
+                        Cancel("前方持续受阻，已切回手动驾驶");
+                        return;
+                    }
                     recoverUntil = Time.time + 1.15f;
                     car.Driver.DriveNotice("前方有障碍，自动倒车绕行", 1.8f);
                 }
@@ -165,11 +192,23 @@ namespace DarkWoods
             else if (err >= -2.5f) throttle = .14f;
             else throttle = Mathf.Clamp(err / 16f, -1f, -.25f);
 
+            if (speed > 2.5f)
+            {
+                smoothRunTime += Time.fixedDeltaTime;
+                if (smoothRunTime > 2.5f) recoverAttempts = 0;
+            }
+            else smoothRunTime = 0f;
+
             if (speed < .5f && throttle > .2f) stuckTimer += Time.fixedDeltaTime;
             else stuckTimer = Mathf.Max(0, stuckTimer - Time.fixedDeltaTime * 2f);
             if (stuckTimer > 3.2f)
             {
                 stuckTimer = 0;
+                if (++recoverAttempts > 3)
+                {
+                    Cancel("前方持续受阻，已切回手动驾驶");
+                    return;
+                }
                 recoverUntil = Time.time + 1.1f;
             }
 
@@ -225,6 +264,21 @@ namespace DarkWoods
             if (closest < 3.6f) return 0f;
             if (closest < range) return Mathf.InverseLerp(3.6f, range, closest);
             return 1f;
+        }
+
+        bool ProbeRearBlocked(float range)
+        {
+            var origin = car.transform.position + Vector3.up * .95f - car.transform.forward * 2.15f;
+            var half = new Vector3(.92f, .52f, .25f);
+            var hits = Physics.BoxCastAll(origin, half, -car.transform.forward, car.transform.rotation, range, ~0, QueryTriggerInteraction.Ignore);
+            foreach (var h in hits)
+            {
+                if (!h.collider || h.collider.transform.IsChildOf(car.transform)) continue;
+                if (h.collider.GetComponentInParent<HarbourBreakable>()) continue;
+                if (h.collider.GetComponentInParent<Hunter>()) continue;
+                if (h.distance < 3.0f) return true;
+            }
+            return false;
         }
 
         static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);

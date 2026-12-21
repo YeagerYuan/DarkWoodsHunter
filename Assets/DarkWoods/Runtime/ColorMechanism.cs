@@ -10,20 +10,21 @@ namespace DarkWoods
         public GateColor 颜色;
         [SerializeField, HideInInspector] Renderer[] 色标;
         int painted = -1;
+        protected virtual int Indicator=>(int)颜色;
 
         protected virtual void OnEnable() => Paint();
         protected void OnValidate() => painted = -1;
 
         void Update()
         {
-            if (painted != (int)颜色) Paint();
+            if (painted != Indicator) Paint();
         }
 
         void Paint()
         {
-            painted = (int)颜色;
+            painted = Indicator;
             if (色标 == null) return;
-            foreach (var stripe in 色标) Effects.Tint(stripe, Effects.Polar(painted));
+            foreach (var stripe in 色标) Effects.Tint(stripe, painted<0?Color.white:Effects.Polar(painted));
         }
     }
 }

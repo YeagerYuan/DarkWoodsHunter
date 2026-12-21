@@ -8,7 +8,7 @@ namespace DarkWoods
     [Serializable] public class AttackChoice { public float 权重=1, 冷却, 弹速倍率=1, 预警=-1; }
     [Serializable] public class Emitter { public string 名称; public Vector3 挂点; public Shot 弹种; public float 速度=6.5f, 转向=120, 间隔=.3f; public int 数量=1; public int 极性=-1; }
     [Serializable] public class Step { public string 发射器; public bool 并行; public float 延迟, 倍速=1; public int 数量; }
-    [Serializable] public class Phase { public int 轮数=2; public float 生命比例=1, 预备=1.25f, 休息=1.7f, 暴露=7, 预警=2.5f; public Step[] 序列=Array.Empty<Step>(); }
+    [Serializable] public class Phase { public int 轮数=2; public string 阶段名="阶段一"; [Min(1)] public float 阶段生命=100; public float 预备=1.25f, 休息=1.7f, 暴露=7, 预警=2.5f; public Step[] 序列=Array.Empty<Step>(); }
     [CreateAssetMenu(menuName="极性/怪物原型")]
     public class MonsterData : ScriptableObject
     {

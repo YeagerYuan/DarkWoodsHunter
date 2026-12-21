@@ -18,17 +18,37 @@ namespace DarkWoods
 
         Rigidbody body;
         float knockedAt = -1;
+        int allIndex = -1;
         Vector3 sinkFrom, scaleFrom;
 
         public static float DefaultMass(Kind kind) => kind switch { Kind.杆件 => 70, Kind.护栏 => 45, Kind.座椅 => 35, _ => 25 };
 
         void OnEnable()
         {
-            if (!All.Contains(this)) All.Add(this);
+            if (allIndex < 0)
+            {
+                allIndex = All.Count;
+                All.Add(this);
+            }
             BreakableDirector.Ensure();
         }
 
-        void OnDisable() => All.Remove(this);
+        void OnDisable()
+        {
+            if (allIndex >= 0)
+            {
+                int last = All.Count - 1;
+                if (allIndex < last)
+                {
+                    var moved = All[last];
+                    All[allIndex] = moved;
+                    moved.allIndex = allIndex;
+                }
+                All.RemoveAt(last);
+                allIndex = -1;
+            }
+            BreakableDirector.UnregisterActive(this);
+        }
 
         void Wake()
         {
@@ -40,6 +60,7 @@ namespace DarkWoods
                     var b = LocalBounds();
                     var box = gameObject.AddComponent<BoxCollider>();
                     box.center = b.center; box.size = Vector3.Max(b.size * .94f, Vector3.one * .08f);
+                    mesh.enabled = false;
                     Destroy(mesh);
                 }
                 else c.isTrigger = false;
@@ -57,6 +78,7 @@ namespace DarkWoods
             body.linearDamping = .04f;
             body.angularDamping = .25f;
             knockedAt = Time.time;
+            BreakableDirector.RegisterActive(this);
         }
 
         Bounds LocalBounds()
@@ -74,7 +96,6 @@ namespace DarkWoods
                     if (!any) { result = new Bounds(p, Vector3.zero); any = true; }
                     else result.Encapsulate(p);
                 }
-                break;
             }
             if (!any) result = new Bounds(Vector3.up * .5f, Vector3.one);
             return result;
@@ -100,11 +121,11 @@ namespace DarkWoods
             body.AddForceAtPosition((direction.normalized * kick + Vector3.up * 2.2f) * body.mass, point, ForceMode.Impulse);
         }
 
-        void Update()
+        internal bool TickFade()
         {
-            if (knockedAt < 0) return;
+            if (knockedAt < 0) return false;
             float t = Time.time - knockedAt - 消失时间;
-            if (t < 0) return;
+            if (t < 0) return true;
             if (body && !body.isKinematic)
             {
                 body.isKinematic = true;
@@ -115,7 +136,12 @@ namespace DarkWoods
             float u = Mathf.Clamp01(t / 1.2f);
             transform.position = sinkFrom + Vector3.down * (u * u * 1.6f);
             transform.localScale = scaleFrom * (1 - u * .85f);
-            if (u >= 1) gameObject.SetActive(false);
+            if (u >= 1)
+            {
+                gameObject.SetActive(false);
+                return false;
+            }
+            return true;
         }
     }
 }

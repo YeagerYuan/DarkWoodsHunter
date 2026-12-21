@@ -83,9 +83,9 @@ namespace DarkWoods.EditorTools
             foreach(var c in TideCar.Fleet)Put("PARK "+c.name+" "+c.transform.position+" wheels="+c.WheelsOnGround+" body="+c.Body.linearVelocity);
             Expect("parked",TideCar.Fleet.All(o=>o.WheelsOnGround==4&&o.Kph<1));
             Photo("start");yield return .26f;
-            view.GoToInEditor(new V(-7.42f,.15f,-.36f),137,-8);yield return .51f;
+            view.GoToInEditor(HarbourGrid.Layout.Car + new V(4.32f,.08f,-4.74f),317,-8);yield return .51f;
             Photo("front");yield return .2f;
-            view.GoToInEditor(new V(-8.12f,.07f,-5.1f),90,-9);yield return .32f;
+            view.GoToInEditor(HarbourGrid.Layout.Car + V.right * 5.02f,270,-9);yield return .32f;
             Keys(Key.W);yield return .78f;Keys();yield return .26f;
             Expect("side prompt",h.CarAtDoor==car);
             Photo("side");yield return .22f;
@@ -219,7 +219,7 @@ namespace DarkWoods.EditorTools
             Keys(Key.R);yield return 1.46f;Keys();yield return .49f;
             Expect("roll recovery",car.transform.up.y>.91f&&car.WheelsOnGround>=2);
             Reset(230,120,0,-11);yield return .8f;
-            Expect("fall recovery",V.Distance(car.transform.position,new V(-3.1f,0,-5.1f))<.45f&&car.WheelsOnGround==4&&h.Vehicle==car);
+            Expect("fall recovery",V.Distance(car.transform.position,HarbourGrid.Layout.Car)<.45f&&car.WheelsOnGround==4&&h.Vehicle==car);
             Keys(Key.F);yield return .1f;Keys();yield return .53f;
             Expect("F leave",!h.Driving&&h.Grounded&&h.GetComponent<CharacterController>().enabled);
             bool second=h.TryBoard();yield return .2f;
@@ -247,7 +247,7 @@ namespace DarkWoods.EditorTools
                 Keys(Key.F);yield return .12f;Keys();yield return .58f;
                 Expect("exit "+car.name,!h.Driving&&h.Grounded&&car.障碍.enabled);
             }
-            view.GoToInEditor(new V(-8.27f,.18f,-7.31f),40.24f,6.8f);
+            view.GoToInEditor(HarbourGrid.Layout.Entry,40.24f,6.8f);
         }
     }
 }

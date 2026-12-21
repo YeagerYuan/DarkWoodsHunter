@@ -25,10 +25,13 @@ namespace DarkWoods
         {
             if (color < 0 || color > 1 || targetKind.Slot() != color) return;
             var gun = pack.Equipped(color);
-            if (gun == null || gun.kind == targetKind) return;
+            if(gun==null){pack.PickUp(targetKind,1);SyncGuns();return;}
+            if (gun.kind == targetKind) return;
             gun.kind = targetKind;
+            weaponNextShot.Remove(gun);
             int cap = CapacityFor(color);
             magazine[color] = Mathf.Min(magazine[color] <= 0 ? cap : cap, cap);
+            SaveRounds(color);
             if (slot == color) { reloadEnd = 0; SetView(); }
         }
 

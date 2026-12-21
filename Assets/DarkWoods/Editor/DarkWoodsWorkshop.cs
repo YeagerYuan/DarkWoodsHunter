@@ -10,20 +10,83 @@ namespace DarkWoods.EditorTools
     {
         const string Root="Assets/DarkWoods/Game";
         GameLibrary db; Vector2 scroll; int tab; MonsterData chosen; UnityEditor.Editor inspector;Object inspected; ArenaObject a,b;
-        [MenuItem("工具/极性关卡编辑器")]public static void Open()=>GetWindow<DarkWoodsWorkshop>("极性关卡编辑器");
-        [MenuItem("工具/极性玩家编辑器")]static void Player(){var w=GetWindow<DarkWoodsWorkshop>("极性关卡编辑器");w.tab=2;}
-        [MenuItem("工具/极性怪物编辑器")]static void Monster(){var w=GetWindow<DarkWoodsWorkshop>("极性关卡编辑器");w.tab=1;}
+        [SerializeField] bool editingNexus;
+        TrafficNexusSettings nexus;
+        [MenuItem("工具/极性关卡编辑器")]public static void Open()=>ShowTab(0);
+        [MenuItem("工具/极性玩家编辑器")]static void Player()=>ShowTab(2);
+        [MenuItem("工具/极性怪物编辑器")]static void Monster()=>ShowTab(1);
+        internal static void OpenNexus()=>ShowTab(1,true);
+        static void ShowTab(int index,bool boss=false)
+        {
+            var w=GetWindow<DarkWoodsWorkshop>("极性关卡编辑器");
+            w.tab=index;
+            w.editingNexus=boss;
+            w.scroll=Vector2.zero;
+            w.Repaint();
+        }
+        static void SceneButton(string label,string path)
+        {
+            if(!GUILayout.Button(label) || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+            EditorSceneManager.OpenScene(path);
+            GUIUtility.ExitGUI();
+        }
+        void Levels()
+        {
+            EditorGUILayout.LabelField("港区关卡",EditorStyles.boldLabel);
+            SceneButton("灰潮港  ·  自由探索",Arena.HarbourScene);
+            SceneButton("交通中枢  ·  首领战",Arena.NexusScene);
+            using(new EditorGUILayout.HorizontalScope()){
+                if(GUILayout.Button("灰潮港街区"))HarbourRegionWindow.Open();
+                if(GUILayout.Button("城市道路"))HarbourAvenueWindow.Open();
+            }
+            if(GUILayout.Button("编辑交通中枢怪参数")){OpenNexus();GUIUtility.ExitGUI();}
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("其他关卡",EditorStyles.boldLabel);
+            if(GUILayout.Button("新建空白战斗关卡")){NewLevel();GUIUtility.ExitGUI();}
+            foreach(var map in db.关卡)
+            {
+                var path=Root+"/Scenes/"+map+".unity";
+                if(path!=Arena.HarbourScene && path!=Arena.NexusScene)SceneButton(ArenaNames.Display(map),path);
+            }
+            foreach(var path in db.自建关卡路径)
+            {
+                if(path==Arena.HarbourScene || path==Arena.NexusScene)continue;
+                var name=Path.GetFileNameWithoutExtension(path);
+                SceneButton(name=="交通中心"?"交通中心  ·  旧关卡":name,path);
+            }
+        }
+        void MonsterWorkshop()
+        {
+            if(editingNexus)
+            {
+                if(GUILayout.Button("返回怪物列表")){editingNexus=false;scroll=Vector2.zero;GUIUtility.ExitGUI();}
+                EditorGUILayout.LabelField("交通中枢怪",EditorStyles.boldLabel);
+                SceneButton("打开交通中枢战斗关",Arena.NexusScene);
+                if(!nexus)nexus=AssetDatabase.LoadAssetAtPath<TrafficNexusSettings>(NexusEditor.Config);
+                if(nexus)EditorOf(nexus);
+                else EditorGUILayout.HelpBox("未找到配置文件 "+NexusEditor.Config,MessageType.Error);
+                return;
+            }
+            if(GUILayout.Button("交通中枢怪  ·  车流、阶段与护罩")){OpenNexus();GUIUtility.ExitGUI();}
+            chosen=(MonsterData)EditorGUILayout.ObjectField("怪物原型",chosen,typeof(MonsterData),false);
+            foreach(var m in db.怪物)if(GUILayout.Button(m.名称))chosen=m;
+            if(GUILayout.Button("新建怪物原型")){string path=EditorUtility.SaveFilePanelInProject("新建怪物","新怪物","asset","选择保存位置",Root+"/Data");if(path.Length>0){var m=chosen?Instantiate(chosen):Instantiate(db.Get("Grunt_Drone"));m.名称=Path.GetFileNameWithoutExtension(path);AssetDatabase.CreateAsset(m,path);Undo.RecordObject(db,"添加原型");db.怪物=db.怪物.Concat(new[]{m}).ToArray();EditorUtility.SetDirty(db);chosen=m;AssetDatabase.SaveAssets();}}
+            if(chosen)EditorOf(chosen);
+        }
         int gunChoice;
-        static readonly string[] gunNames={"赤焰手枪","蓝弧手枪","壹之反转","零之顺转","沙漠之蝎（红）","沙漠之蝎（蓝）"};
+        static readonly string[] gunNames={"赤焰手枪","蓝弧手枪","壹之反转","零之顺转","沙漠之蝎（红）","沙漠之蝎（蓝）","远望（红）","远望（蓝）","红色步枪","蓝色步枪"};
         void OnEnable(){db=AssetDatabase.LoadAssetAtPath<GameLibrary>(Root+"/游戏资源.asset");}
         void OnDisable(){if(inspector)DestroyImmediate(inspector);}
         void OnGUI(){
             if(!db){OnEnable();EditorGUILayout.HelpBox("等待移植资源导入完成。",MessageType.Info);return;}
             if(Application.isPlaying)EditorGUILayout.HelpBox("停止播放后可永久编辑关卡和原型。",MessageType.Info);
             using(new EditorGUI.DisabledScope(Application.isPlaying)){
-            tab=GUILayout.Toolbar(tab,new[]{"关卡与波次","怪物工坊","玩家与补给"});scroll=EditorGUILayout.BeginScrollView(scroll);var arena=FindFirstObjectByType<Arena>();
-            if(tab==0){if(GUILayout.Button("新建空白战斗关卡"))NewLevel();foreach(var map in db.关卡)if(GUILayout.Button(ArenaNames.Display(map))&&EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())EditorSceneManager.OpenScene(Root+"/Scenes/"+map+".unity");
-                foreach(var path in db.自建关卡路径)if(GUILayout.Button(Path.GetFileNameWithoutExtension(path))&&EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())EditorSceneManager.OpenScene(path);if(arena){EditorGUILayout.Space();EditorGUILayout.LabelField("摆放物体",EditorStyles.boldLabel);
+            int nextTab=GUILayout.Toolbar(tab,new[]{"关卡与波次","怪物工坊","玩家与补给"});
+            if(tab!=nextTab){tab=nextTab;scroll=Vector2.zero;editingNexus=false;}
+            scroll=EditorGUILayout.BeginScrollView(scroll);var arena=FindFirstObjectByType<Arena>();
+            if(tab==0){
+                Levels();
+                if(arena){EditorGUILayout.Space();EditorGUILayout.LabelField("摆放物体",EditorStyles.boldLabel);
                     EditorGUILayout.BeginHorizontal();if(GUILayout.Button("弹射浮台"))Place(db.浮台);if(GUILayout.Button("弹药桌"))Place(db.补给台);if(GUILayout.Button("急救包"))Place(db.回血包);EditorGUILayout.EndHorizontal();
                     EditorGUILayout.BeginHorizontal();
                     if (GUILayout.Button("放置存档电脑")) Place(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Prefabs/关卡物资/记忆体电脑.prefab"));
@@ -31,7 +94,7 @@ namespace DarkWoods.EditorTools
                     if (GUILayout.Button("放置宝箱")) Place(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Prefabs/关卡物资/宝箱.prefab"));
                     EditorGUILayout.EndHorizontal();
                     EditorGUILayout.BeginHorizontal();
-                    gunChoice=EditorGUILayout.Popup("地面枪械",gunChoice,gunNames);
+                    gunChoice=EditorGUILayout.Popup("地面枪械",gunChoice,new[]{"置壹算子","归零算子","壹之反转","零之顺转","沙漠之蝎（红）","沙漠之蝎（蓝）","远望（红）","远望（蓝）","红色步枪","蓝色步枪"});
                     if(GUILayout.Button("放置枪械")) Place(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Prefabs/关卡物资/"+gunNames[gunChoice]+".prefab"));
                     EditorGUILayout.EndHorizontal();
                     EditorGUILayout.BeginHorizontal();
@@ -95,12 +158,8 @@ namespace DarkWoods.EditorTools
                     else if (Selection.activeGameObject && Selection.activeGameObject.TryGetComponent<EncounterSpawnPoint>(out var selectedPoint)) EditorOf(selectedPoint);
                     else EditorOf(arena);
                 }}
-            else if(tab==1){
-                chosen=(MonsterData)EditorGUILayout.ObjectField("怪物原型",chosen,typeof(MonsterData),false);
-                foreach(var m in db.怪物)if(GUILayout.Button(m.名称))chosen=m;
-                if(GUILayout.Button("新建怪物原型")){string path=EditorUtility.SaveFilePanelInProject("新建怪物","新怪物","asset","选择保存位置",Root+"/Data");if(path.Length>0){var m=chosen?Instantiate(chosen):Instantiate(db.Get("Grunt_Drone"));m.名称=Path.GetFileNameWithoutExtension(path);AssetDatabase.CreateAsset(m,path);Undo.RecordObject(db,"添加原型");db.怪物=db.怪物.Concat(new[]{m}).ToArray();EditorUtility.SetDirty(db);chosen=m;AssetDatabase.SaveAssets();}}
-                if(chosen)EditorOf(chosen);
-            }else{
+            else if(tab==1)MonsterWorkshop();
+            else{
                 if(arena && GUILayout.Button("创建本关独立玩家数值")){string path=EditorUtility.SaveFilePanelInProject("本关数值",arena.gameObject.scene.name+"玩家","asset","选择保存位置",Root+"/Data");if(path.Length>0){var c=Instantiate(arena.balance?arena.balance:db.玩家);AssetDatabase.CreateAsset(c,path);Undo.RecordObject(arena,"本关玩家参数");arena.balance=c;EditorUtility.SetDirty(arena);}}
                 EditorOf(arena&&arena.balance?arena.balance:db.玩家);}
             EditorGUILayout.EndScrollView();if(GUILayout.Button("保存当前关卡与数值")){EditorSceneManager.SaveOpenScenes();AssetDatabase.SaveAssets();}}

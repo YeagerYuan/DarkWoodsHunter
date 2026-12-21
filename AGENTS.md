@@ -1,219 +1,26 @@
-# AGENTS.md — DarkWoodsHunter（黑暗森林猎手 · Unity 主线）项目记忆
+# 黑暗森林猎手 · Unity 主线
 
-> 本文档由 Codex 历史会话（2026-11-21 至 2026-12-07）与仓库文档提炼生成，供 **Codex** 与 **Antigravity** 双向共享项目上下文。
+这是当前玩法和美术工程。引擎版本见 [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt)，使用 URP、Input System 和 Git LFS。同名 UE 工程保留作历史原型。
 
-## 1. 项目概况与演进背景
-- **项目定位**：第一人称黑暗科幻三渲二战斗原型（最初在 `D:\UnrealProjects\DarkWoodsHunter` 用 UE 5.8 开发，已于 2026-11-27 整体移植至本 Unity 工程并作为当前主线持续迭代）。
-- **引擎与环境**：**Unity 6000.3.21f1**、URP 17.3、Unity Input System、Git LFS。
-- **GitHub 仓库**：`https://github.com/YeagerYuan/DarkWoodsHunter`（当前发布到 `main` 分支；注意：**每次发布更新说明写入 `DEVLOG.md`，不要重写整个 `README.md`**）。
-- **目录结构**：
-  - `Assets/DarkWoods/Runtime/`：玩家、敌人、弹体、背包、HUD、战斗反馈、机关与波次逻辑
-  - `Assets/DarkWoods/Editor/`：中文关卡、怪物与玩家编辑器工具
-  - `Assets/DarkWoods/Game/Data/`：玩家数值、怪物原型与阶段配置
-  - `Assets/DarkWoods/Game/Prefabs/`：角色、装备、颜色机关（含 `喷射装置.prefab`）、关卡物资（含宝箱、4 种地面枪械、`记忆体电脑.prefab`）
-  - `Assets/DarkWoods/Game/Scenes/`：测试沙盒、Boss 关与 `新手教程关.unity`
-  - `任务需求/`：用户各阶段的需求文档（如 `120501.md`、`120601.md`、`120701.md` 等）
-  - `DEVLOG.md`：按日期倒序的开发日志（截至 2026-12-11）
+## 协作与保护范围
 
-## 2. 核心玩法与已拍板设计决策
-1. **双色武器与分层防御**：
-   - `1` 红枪、`2` 蓝枪、`3` 战斗刀（参考 CS2 M9 刺刀动作与金属擦划障碍物音效）；无全自动枪，默认单发手枪 + 掏枪动画。
-   - **右键举盾**：自动展开当前武器对应颜色的正面 120° 能量保护罩（持刀为中立力场），挡直线弹耗 15 体力、追踪弹耗 25 体力；机械鼠可穿盾，需同色枪击落。同色盾挡领域冲击，异色会过载。
-   - **质量球武器**（可在 `I → 玩家与枪感` 切换或场景拾取换装）：蓝色「零之顺转」吸引敌人，红色「壹之反转」排斥敌人。**全场共用一个持续力场**：新球直接命中异色旧球会在原地融合为紫色能量球爆炸（默认半径 5m、伤害 95，统一在「零之顺转」处配置）；未命中则在新球展开时替换旧场。
-   - **冲锋枪「沙漠之蝎（红 / 蓝）」**（参考 Vz.61 蝎式冲锋枪）：全自动连发、低伤害高射速轻手感与独立弹匣容量（默认伤害 6 / 900 RPM / 30 发），配备专属红/蓝射击与切枪音效，提供地面无手纯枪预制体，支持在 `I → 玩家与枪感` 与手枪/质量球自由切换。
-2. **移动与操作（参考三角洲行动手感）**：
-   - `WASD` 移动、空格跳跃、左 `Ctrl` 下蹲、`Shift` 疾跑（同时支持前进时点按切换疾跑，以及按住 `Shift + W` 疾跑、松开结束）。
-   - 疾跑中按 `Ctrl` 滑铲，滑铲中按空格可带水平速度起跳；支持滑铲表面（自动下滑 + `A/D` 横移免体力）。
-   - `Q` 沿面朝方向冲刺（默认 0.22s / 4.5m，消耗 30% 体力上限）；支持带碰撞的 ProBuilder 楼梯行走。
-   - `P` 重新挑战当前关卡（已从 F1 改为 P）；`I` 打开游戏内调优与选关菜单（已从 Tab 改为 I）；`C` 切换第一人称 / 第三人称动作预览（避开已被开发者调试占用的 `V` 自由飞行键）。
-   - **主角「兰」精修模型与 Humanoid 动画接入（`Assets/Art/Characters/兰_Refined/`）**：已于 2026-12-14 替换为精修版 `Lan_Game.fbx`（60 骨骼、4K `Lan_Color.png` 贴图、含眨眼/微笑形态键）+ URP Lit 双面材质（`M_ToonLan.mat`）；`LanPresetBuilder.cs` 为精修模型与旧动作源双端构建 T-Pose Humanoid Avatar，重定向复用 `Walk` / `Run` / `RunUpstairs` / `Jump` / `Fire` 并生成自然垂臂呼吸 `Idle`，附加 `LanExpressionDriver` 自动眨眼，输出至 `Resources/PlayerThirdPersonBody.prefab`；按 **`C`** 可切换第三人称预览。
-3. **背包、物资与拾取**：
-   - `B` 打开三角洲风格网格背包（武器槽、装备区、仓储区）；换弹 `R` 仅消耗装备区同色备弹；按住 `Tab` 呼出道具轮盘使用装备区急救包。
-   - 露天物资与 4 种纯枪械预制体：仅持枪/持刀且准星对准、未被墙遮挡时显示 `[E] 拾取 ...` 图标，**整组能装下才拾取**；宝箱/搜索容器支持**逐格搜索揭示**，关闭后保留搜索进度。
-4. **敌人与关卡机关**：
-   - 敌人含工蜂、叹息之石（小怪）、叹息之柱、叹息之塔（三圈眼 + 弹射浮台 + 共鸣大招）、蜂王（召唤护卫）、**单色共享单车（红/蓝）**（固定单色永不变色、无远程攻击、高速近战冲撞+击退且正面举盾无法格挡）。**所有怪物原型均支持独立配置「出生僵直时间」（默认统一 1.0 秒）**，刚出生时不移动不攻击以便玩家反应。
-   - 机关含：颜色门与颜色按钮（限时/不限时，按钮同步支持绑定升降梯）、黑/红/蓝可破坏障碍物、**岩浆地块**（三渲二流动岩浆，接触即死）、**地刺地块**（三渲二金属地刺，接触即死）、**移动锤**（固定轨道蓄力→猛砸→收回，默认接触即死且支持自由调参与事件启停）、**升降梯**（玩家走上自动上升，支持绑定多个红/蓝颜色按钮控制顶降底升、中间态忽略，下降遇下方玩家自动无伤穿过）、普通双扇门（`F` 开启，离开自动关）、位置触发点、与怪物出生点融合的**怪物门**（在出生点配每只怪的所属波次与倍率，门绑定所有出生点并控制各波触发条件，全部波次清空后才开门；未绑定门的出生点保留旧逻辑）、**喷射装置**（支持单色及「循环弹幕」多组序列化配置，沿蓝色 Z 轴发射）、**记忆体电脑**（`F` 上传记忆体设为复活点，死亡原地复活回满血体，保留背包/已开门/已清怪；未激活则回关卡入口）。
-   - 场景大型建筑/载具预制体（位于 `Assets/DarkWoods/prefab/`）：**停机坪大厦**（含楼顶八角停机坪、贯穿顶楼出口至一楼的 4.2m×4.2m 竖直电梯井、一楼外部双扇入口门与 `升降梯安装位`）、**直升机**（三渲二流线机身 + 可控旋翼组件）、**升降梯**。
-   - 重要注意：**普通双扇门与怪物门通过 `GameObject → 极性关卡 → 普通双扇门 / 怪物门` 生成，没有独立 prefab 文件**。
-5. **中文编辑器工具**：
-   - 永久保存型关卡外编辑器全部使用中文：`工具 → 极性关卡编辑器`、`工具 → 极性怪物编辑器`、`工具 → 极性玩家编辑器`、`工具 → 渲染风格`（全项目三渲二切换）。`Arena Object` Inspector 按类型过滤显示字段。编辑器放置物体统一沿 Scene 视野中心射线贴合表面定位。
-6. **已明确废弃/不改动的内容**：
-   - 早期的独立叙事过场场景已按用户要求全部删除，不再恢复。
-   - **不要擅自修改 `新手教程关.unity` 的布局**，用户会自行维护。
+- 收到新的需求文档，先对照现状，把影响实现且尚未拍板的问题集中向用户确认，再修改相关部分。需求文档在 [任务需求](任务需求/)。
+- `新手教程关.unity` 的布局由用户维护。`新手教程关_巨构版.unity` 已定稿并锁定，不重建。不恢复已删除的独立叙事过场。
+- 当前美术方向是雾中的后末世混凝土巨构，保持写实 URP Lit。不要执行「应用全项目三渲二风格」或重新启用全屏描边。原始美术留在本机 `美术素材/`，不进 Git。
+- 灰潮港禁止用旧交通中心装配器或 Blender 全量导出覆盖。保留 `.bwmesh`、`.meta`、共享材质、场景引用以及用户保存的 [OrchidFraming.asset](Assets/DarkWoods/Game/Data/OrchidFraming.asset) 取景和材质选择。完整生成仅在隔离副本使用。
+- 永久保存型编辑器使用中文，放置物体沿 Scene 视野中心射线贴合表面。HUD、开发者出生点弹窗和触屏按钮共用 Noto Sans CJK SC，字体走 LFS，许可见 [OFL](ThirdPartyNotices/NotoSansCJK-OFL.txt)。
 
-## 3. 工作流偏好与后续待办
-- **协作风格**：收到新需求文档时，**先检查项目现状并把需要拍板的细节集中列出与用户确认，再动手修改**；修改完成后尽量通过 Unity PlayMode 验证并同步更新 `DEVLOG.md`。
-- **已知待办**：
-  - **跨会话持久存档**：记忆体电脑当前仅在本次游玩当前关卡内有效（按 `P` 重开或退出清除），后续打包版本需要接入本地持久化存档文件（复活点已单独管理以方便接入）。
-  - 刀刃划障碍物的新原创金属擦划音效已验证导入，听感待用户实机试听微调。
-- **美术方向**：2026-12-10 起按用户决定改为写实方向（后末世、雾中的粗粝混凝土巨构），**三渲二与全屏描边已全项目关闭**：两个 Renderer 上的 `DarkWoodsToonOutline` 特性已停用，`Assets/DarkWoods/Game/Materials` 与 `Assets/Art` 下原用 `DarkWoods/Toon Surface` 的 106 个材质已改回 URP Lit（效果等同 `工具 → 渲染风格 → 恢复标准 URP Lit 材质`）。不要再执行「应用全项目三渲二风格」。`Effects.cs` 运行时生成的物体和 `M_ToonLava` 仍在用三渲二着色器，等对应美术重做时再替换。新手关的美术在 `新手教程关_巨构版.unity` 上制作，该场景已定稿并锁定（`工具 → 巨构重构 → 1` 在场景存在时不再重建）；只沿用白盒结构，其余美术素材从头制作，原始素材放在仓库根目录的 `美术素材/`（不进 git）。对外描述核心玩法时避免生硬术语（如直接写“红蓝极性对抗”）。
+## 按改动选择资料
 
-### 灰潮港 · 2026-12-12
+路径以 `Assets/DarkWoods/` 为基准。运行逻辑在 `Runtime/`，工具在 `Editor/`，关卡、数值和物资分别在 `Game/Scenes/`、`Game/Data/`、`Game/Prefabs/`。
 
-- 独立关卡 `Assets/DarkWoods/Game/Scenes/灰潮港.unity` 使用原 FPS 玩家和 HUD，默认自由探索，场景在构建列表末尾。不要用旧交通中心装配工具重建灰潮港。旧路口脚本已限制自动初始化条件，并修正获取碰撞组件时对 Unity 空对象的判断。
-- `Assets/DarkWoods/Breakwater` 内的自定义导入器负责读取 BW3 分区几何。保留 .bwmesh 与 .meta，保留 Art_交通中心 里的共享材质和贴图。移动静态环境后需重烘焙场景 NavMeshSurface 及 Occlusion Culling。编辑器工具位于「工具 → 灰潮港 → 场景导览与通行检查」，可定位 14 处并检查 22 个目标。
-- Blender 母版保留在 `D:/blenderWorks/Breakwater09/Breakwater09.blend`。本机同机位对照、实拍、验证脚本和结果存放在 `美术素材/灰潮港Unity验证`。完整生成方法只用于隔离副本，会重写同名场景。
+- [战斗与关卡](Docs/Combat.md) 涵盖武器、盾、背包、敌人、机关、角色「兰」及存档待办。白色空中追踪弹与地面机械鼠的处理不同。
+- [灰潮港玩法和道路](Docs/Harbour.md) 涵盖主场景、街区、载具、导航、首领和特殊区域。道路以 `OpenWorld/Resources/HarbourRoadSettings.asset` 的 `applied` 为准，使用城市道路编辑器修改。
+- [灰潮港美术与烘焙](Docs/HarbourArt.md) 记录 BW3 通道、网格修订、反射、静态遮光和接地。移动静态环境后更新相关导航、遮挡与受影响的烘焙数据。
+- [Orchid 第一人称](Docs/Orchid.md) 涵盖灰潮港手枪、刀具、04 双臂与 U 键取景。F 优先交互，无交互目标时才检视刀具。保持其他场景、装备、第三人称及战斗数值不变。
 
-### 灰潮港载具 · 2026-12-12
+## 验收和记忆
 
-- 载具系统位于 `Assets/DarkWoods/Vehicles`，`Hunter` 和 `HunterHUD` 通过分部类切换驾驶输入及仪表。独立预制体在 `Assets/DarkWoods/Game/Prefabs/潮汐09.prefab`。灰潮港中央路口、B1 车库和货运码头各有一辆，街景车仍为场景模型。关卡作者可从「GameObject → 极性关卡 → 可驾驶载具  潮汐 09」摆放。
-- F 靠近任一侧门上车或停车下车，G 步行时调度已有车辆。W、S 控制驱动和制动，停稳继续按 S 倒车，A、D 转向，空格手刹。C 切换座舱，鼠标环视，按住右键回看，L 近光灯，H 喇叭，长按 R 脱困，P 重开。上下车保留玩家物品与生命。驾驶优先于常规战斗控制，普通场景未放置车辆时沿用步行逻辑。
-- 驾驶速度、转向、制动、相机及坠落复位高度由预制体上的 TideCar 配置。移植到其他关卡时将复位高度设在最低路面以下。播放初始灰潮港后用「工具 → 灰潮港 → 载具通行复测（播放中）」复测，期间会接管输入并移动角色和载具。现场记录见本机 `美术素材/载具验证`。
+玩法改动尽量在相关场景做 PlayMode 复测。灰潮港 LOD 与静态标记体检先看 [HarbourQualityAudit.cs](Assets/DarkWoods/OpenWorld/Editor/HarbourQualityAudit.cs) 的 `InspectOnly`，它也会切换或打开场景。保护未保存工作，避免误选会改写场景的 `OptimizeAll`。
 
-### 车辆曲面与街区表面 · 2026-12-12
-
-- 载具外观由 `Assets/DarkWoods/Vehicles/Editor/HarbourGarage.cs` 和 `HarbourContours.cs` 共同生成。调用 `HarbourGarage.RefreshContours()` 可单独更新网格，保留车辆预制体、场景内位置和驾驶参数。新网格沿用原资源 GUID。
-- 灰潮港 BW3 可见网格的顶点色 A 通道低 4 位是原材质编号，高 4 位指定共面覆盖顺序。此约定与 `Breakwater.shader` 一起使用，覆盖颜色、深度、深度法线三个通道。贴花、共享道具和物理网格有各自的处理方式。重新导出 BW3 会丢失此轮静态车圆角和重合面处理，需在原始导出后重新应用离线处理，避免对已处理网格重复执行。
-- 本机的 Unity 截图、双轮通行测试、移动镜头对照、离线处理脚本和修改前的输入备份位于 `美术素材/灰潮港曲面与闪烁验证`。此次未修改 Blender 母版。
-
-### 灰潮港写实材质与分区反射 · 2026-12-13
-
-- 灰潮港的 `Assets/DarkWoods/Breakwater/Survey` 存放墙体、地坪、沥青、锈钢的 CC0 贴图和阴天天空。Base 采用 sRGB，Micro 是线性 OpenGL RGB 法线，Rough 是线性粗糙度。请保留现有材质引用以及 BW3 的顶点色和深度规则。
-- Lower、North 和 Quay 分别来自地下车库、北闸、东港的 Unity 现场反射。改动建筑或灯光后可以参考 `美术素材/灰潮港写实复测/Probes.cs.txt` 在干净的灰潮港编辑场景中重采样。该目录另含备份和校验截图。
-- 影片另存于 `D:/blenderWorks/Breakwater09/FieldStudy`。离线的布景、道具和镜头动画与 Unity 运行场景独立。不要用影片工程覆盖原城市或重新生成已修复闪烁的 BW3 数据。
-
-### 灰潮港湿地分层 · 2026-12-14
-
-- Breakwater.shader 复用现有贴图和世界坐标，通过湿度、水膜、积水分别调节漫反射、表面起伏和反射。地下层降低湿度，北闸按灯位改变亮度和色温。
-- `美术素材/灰潮港写实复测/水膜` 留有前后对照与原始材质着色器备份。编号 0 至 3 为地下出口、北闸、东码头、中心街口。编辑器截图不含第一人称界面。
-
-### 灰潮港架空细节 · 2026-12-14
-
-- 场景根物体「港务检修层 · 架空管线与岸桥」包含五组纯装饰 LOD，使用 Survey/Overhead.bwmesh 和现有城市材质。分布于地下层、北闸以及三台岸桥，不改变碰撞或导航。
-- 全量重建场景会替换根物体。需要时可在干净的灰潮港场景对照 `美术素材/灰潮港写实复测/检修层/add_detail.cs.txt` 复原，脚本检查重名与导航，并在校验后保存场景。
-
-### 灰潮港机电设施 · 2026-12-14
-
-- 灰潮港根节点「雨后巡检 · 机电设备」来自 Survey/Machinery.bwmesh。静态风机、灯具护网、配电间附件、岸桥和压轨件共 7 组装饰 LOD。压轨器近景显示，其他组都有简模。保留原通道、碰撞和导航。配置和复查见 美术素材/灰潮港写实复测/设备/检查.md。
-- 灰潮港 D0126、D0127、D0158 至 D0160 和 D0343 当前显示网格已转到 Survey/Drift/Bend.bwmesh，D0508 继续使用 Bracket，D0004 和 D0125 使用 Runoff，D0415 使用 Ridgeline，D0124 和 D0417 分别使用 Fender 和 Foreshore。壁灯位置相关遮光图为 LampCage.asset。第 30 版的盲评、录制说明与对照视频在 美术素材/灰潮港写实复测/弯管/视频/盲评.md。
-- 灰潮港第 29 版 D0508、D0158 至 D0160 的显示网格在 Survey/Drift/Bracket.bwmesh。检修台的遮光图为 BenchAreaMask。第 29 版视频、盲评和工程检查见 美术素材/灰潮港写实复测/斜撑/视频/盲评.md。
-- 灰潮港有四个盒投影静态反射探针，使用 Survey/Drift 下的 BenchRoom、ThresholdRoom、IntakeRoom、RailRoom。灯光或周边设施移位后需重新采集。桌面固定物体的遮光已单独烘入台面，Cart 材质不接收动态阴影，移动上层物件后需重烘。复测见 美术素材/灰潮港写实复测/回光/视频/盲评.md。
-- 灰潮港北闸 D0124 当前显示网格在 Survey/Drift/Fender.bwmesh。推车材质使用 BenchWideLight，固定照明涉及两盏灯与台面物体。录制轨迹只用于巡检，来源及分段盲评见 美术素材/灰潮港写实复测/侧光/视频/盲评.md。
-- 灰潮港第 26 版 D0126、D0127 和 D0343 的显示网格在 Survey/Drift/Relay.bwmesh，码头岩石和积砂使用同目录 Sediment.bwmesh。视距和导航复测、第一人称截图、与第 20 版的对照见 美术素材/灰潮港写实复测/回水管/视频/盲评.md。
-- 灰潮港 D0417 的最终显示网格迁至 Survey/Drift/Foreshore.bwmesh。扫描碎砾、壁灯和草簇由「潮线 · 砾石和检修灯」管理，三组独立 LOD。原 D0417 的 Runoff 网格保留在工程中供回退。工程复查见 美术素材/灰潮港写实复测/潮线/视频/盲评.md。
-- 灰潮港第 24 版 D0004、D0124、D0125、D0417 的显示网格在 Survey/Runoff.bwmesh。北闸两条排水槽只改变外观，车轮和人物沿原碰撞面通过。推车上、下板各用一套按当前摆放烘焙的遮光。单独移动工具或重设灯位需同步更新，源和备份见 美术素材/灰潮港写实复测/排水沟。实际游戏相机和镜头测试的差异见同目录 视频/盲评.md。
-- 灰潮港第 23 版东侧山体 D0343、地下 D0415、推车及独立下层板使用 Survey/Ridgeline.bwmesh。第 23 版 D0158—D0160 的显示网格在 Survey/Aprons.bwmesh，原始碰撞和导航不变。下层板只在近景 LOD 单独渲染。具体依据见 美术素材/灰潮港写实复测/海岬/视频/盲评.md。
-- 灰潮港装卸区使用 Survey/Stevedore.bwmesh 和 Survey/Service/Handwear.bwmesh，保留旧版网格用于回退。Bay 的顶点色 alpha 11、12 仅标记左右两套扇叶，游戏时间驱动。录片的 _HarbourStudyClock 只在临时相机渲染时使用。记录在 美术素材/灰潮港写实复测/装卸区。
-- 灰潮港 D0124、D0399、D0416—D0418 的渲染网格修订见 Survey/Quayside.bwmesh。推车台面 CartSurface 绿通道含按现有工具位置烘焙的遮光。移动整车可保留遮光，单独移动工具需重烘。工作文件和恢复点在 美术素材/灰潮港写实复测/系缆。
-- 灰潮港场景中「雨后巡检 · 工具与推车」有四个可独立移动的设备组。每组包含两档渲染、一个盒碰撞和一个挖孔的 NavMeshObstacle。ServiceContact 的 RGBA 通道依次为地下推车、北闸气瓶车、检修梯、码头空压机，不要交换引用。移动整组以同步局部接地。素材与复测见 美术素材/灰潮港写实复测/巡检推车/检查.md。
-- 灰潮港早期的 D0158、D0159、D0160 显示网格在 Survey/Bogie.bwmesh，有三档 LOD。物理仍用 Districts/BW08.bwmesh。若再次从源城市重建需重新关联这九项显示网格。轮组静态接触遮光依赖岸桥的位置，详见 美术素材/灰潮港写实复测/岸桥/检查.md。
-- 灰潮港「盐蚀混凝土与烤漆」材质的「港区涂层老化」控制北闸、码头、地下室的局部锈蚀变化，默认 0.86。Breakwater.shader 的 deckSurface 同时处理色彩、阴影及深度，旧水洼贴面下沉范围只限北闸。若移动地坪需同步更新。
-- 北闸与码头的黄色甲板漆和岸桥构件在网格中共用第 6 类材质。Breakwater.shader 根据法线、标高和范围单独识别甲板漆。更改地坪标高时同步修改 apronLine 和 HarbourWater。近处积水波纹在约 21 米处淡出。
-
-### 灰潮港静态遮光和载具接地 · 2026-12-14
-
-- 港区材质使用 Survey/Shelter.asset 的 RG16 三维纹理，覆盖 B1、北闸、东码头和中央路口。材质面板的 Harbour shelter strength 可调节强度，设 0 可关闭。四个区域共 9.375 MiB 原始数据。
-- 静态网格必须先应用场景实际变换。建筑移动或增删后参见 `美术素材/灰潮港写实复测/遮光/复查说明.md` 重新采样。移动载具不参与静态烘焙。
-- QuayContact.cs 按相机传入车体逆矩阵，车型尺寸取自潮汐 09，最多四辆，当前场景三辆。它只影响灰潮港主材质上的车底和轮胎接触阴影，不参与物理或驾驶判定。
-
-- HarbourWater.cs 在灰潮港运行时创建反射相机。北闸和东码头的积水使用局部平面反射，其他区域使用环境贴图。范围与地面高度改动需同步到着色器。测试步骤见 美术素材/灰潮港写实复测/遮光/积水.md。
-
-### 灰潮港开放世界系统（64 街区 / 地图任务 / 道路自动导航 / 特殊区域）· 2026-12-14
-
-- **64 街区子场景架构**（代码位于 `Assets/DarkWoods/OpenWorld/`）：灰潮港按 80m 道路网格拆分为 64 个独立子场景（`Assets/DarkWoods/Game/Scenes/灰潮港/街区/街区_A1.unity`..`H8.unity`），拆分后的网格资源位于 `Assets/DarkWoods/Breakwater/Regions/R_*.bwmesh`，目录资产为 `Assets/DarkWoods/OpenWorld/灰潮港区域目录.asset`。主场景保留道路、海岸线、光照/水体/反射、载具、空气墙（「城市边界 · 空气墙」）与 `HarbourWorld` 装载器；运行时由 `HarbourWorld` 自动附加加载全部 64 街区（所有 64 街区与关联 Boss 场景已登记在 `EditorBuildSettings`）。拆分前主场景备份位于 `美术素材/灰潮港区域拆分前备份/`。
-- **区域编辑器与 ProBuilder 流程**：菜单「工具 → 灰潮港 → 区域编辑器」（`HarbourRegionWindow`）提供 8×8 二维街区图，支持单街区聚焦编辑、从此街区直接 Play 测试（通过 `SessionState` `HarbourWorld.TestRegionKey` / `TestOnlyKey`）、建筑一键转 `ProBuilderMesh`、新建白盒建筑以及「统一灰潮港写实美术处理」（不改变 Transform 位置，写入 `盐蚀混凝土与烤漆` 与顶点色材质 ID）。跨街区大型设施（北部城轨 `A6..H6`、工地塔吊 `C5`、闸体检修悬线 `D4/D5/E5`）共 12 个街区自动标记为 `禁止特殊区域`。
-- **可破坏街道小物件**：`HarbourBreakable` + `BreakableDirector` 覆盖 4 类小物件（路灯/杆件、防撞柱/护栏、长椅/垃圾桶/单车架、街区小杂物，共 1,228+ 个），可被载具撞飞或子弹/刀打飞，约 8 秒后下沉消失、重进关卡恢复。
-- **二维地图、任务与自动导航**：按 `M` 键开关 `HarbourMapUI`（步行/驾驶通用，底图由「工具 → 灰潮港 → 烘焙二维地图底图」生成至 `Resources/HarbourMap.png`），支持尼尔风格红色（首领）/黄色（一般任务）圆圈、点击查看与追踪、HUD 方向距离提示与抵达横幅。驾车时点击地图马路启动 `TideCarAutopilot`（`HarbourRoadGraph` 9×9 路网 A* + 靠右车道 + 弯道圆角，限速 50 km/h，障碍避让/刹停，按 `WASD` 或 `Space` 立即切回手动）。
-- **特殊区域无缝切换**：`SpecialZoneDefinition` / `SpecialZoneEntrance` / `SpecialZoneSession`（默认配置与入口预制体位于 `Assets/DarkWoods/OpenWorld/SpecialZones/`；原示例放置的 `E4` 已恢复为原街区建筑，保留预制体与配置供用户在区域编辑器自行选址放置）。步入入口播放 6 秒环绕镜头与标题过场并后台加载战斗场景；击败首领或按 `P` 放弃后保留 `FieldPack` 背包与生命值返回灰潮港入口。
-- **3A 级 LOD、遮挡剔除与运行时优化（2026-12-14）**：`HarbourQualityAudit.cs`（「工具 → 灰潮港 → 3A 品质优化与体检」）清除全部错位简模、按真实 56.5° FOV 校准 4,418 组 `LODGroup`（零错位、零过近剔除）、校验 9×9 道路碰撞连续性 100%、保持 `BreakwaterImporter` 区域网格可读以支持联合 65 场景烘焙 **1.70 MB `OcclusionCullingData.asset`** 与 `NavMeshSurface`，并由 `HarbourWorld` 在运行期自动对 64 街区静态建筑执行 `StaticBatchingUtility.Combine`。区域编辑器打开单街区时始终保持 `灰潮港.unity` 为 `ActiveScene`，确保原天空盒与雾效渲染不受影响。
-- **白色追踪弹规则（2026-12-14）**：全项目空中追踪弹（`Shot.空中追踪`）统一为纯白外观（`polarity = -1`），**不可用枪击落**，可由任意颜色护盾格挡（耗 25 体力）或闪避；地面机械鼠维持同色枪击落规则。
-- **红 / 蓝 GTA 风格交通车怪物（2026-12-14）**：`TrafficCarMonster` + `TrafficCarDirector` + `Assets/DarkWoods/OpenWorld/Resources/TrafficCarConfig.asset`。基于 `潮汐09.prefab` 替换 `潮汐蓝` 车漆为红/蓝涂装，默认全城巡航 16 辆（红 8 蓝 8），靠右行驶且礼让玩家不攻击；仅受同色子弹伤害（120 HP），受击后惊慌加速逃窜，打爆后爆炸并按 `TrafficCarConfig` 可自由配置的掉落表生成 `[E]` 可拾取地面物资。
-
-### 灰潮港 Orchid 第一人称预览 · 2026-12-14
-
-- 只在 `灰潮港.unity` 装备原版 1 号位红枪时，`Hunter.SetView()` 实例化 `Assets/DarkWoods/Game/Resources/OrchidFPS.prefab`。背包、HUD 名称和数值沿用赤焰手枪。其他关卡、其他装备和第三人称模型保持原样。
-- `Assets/DarkWoods/Breakwater/Orchid` 下的 `OrchidView.fbx` 包含手臂、道具、光效以及 Idle、Walk、Run、Fire 四段 Generic 动画。`OrchidView.cs` 通过 Playables 混合动作，跟随角色实际移动并监听 WeaponFired。使用 FirstPersonOverlay 层，镜头内构图由预制体位置与脚本缩放共同决定，避免叠加旧挂点的待机摇摆与后坐。
-- 本机 `美术素材/Orchid_FPS/` 保留 Blender 母版、`export_orchid_unity.py` 和 `灰潮港_Orchid_实机.mp4`。重新导出时保留 FBX 的 .meta、骨骼和片段名。预制体是模型变体，换网格后需检查材质与 Pulse 引用。无需重建灰潮港或重烘焙环境。
-
-### 灰潮港 Orchid 动画复查 · 2026-12-14
-
-- 最新母版为 `美术素材/Orchid_FPS/Orchid_FPS.blend`，R0 到 R3 留档与录像见同目录 `三轮复查/迭代日记.md`。父目录的两段旧视频仅供对照。运行时采用独立双臂骨架，按灰潮港 56.5° 垂直视场取景，等比缩放，窄画幅内移。不要恢复旧版 32 mm 变形缩放或附加预制体偏移。
-- `OrchidView.fbx.meta` 的 Fire 片段以第 0 帧作为叠加参考姿势。`OrchidView.cs` 的步态层与开火层同时运行，保留首帧与光效的非零最小缩放。重新导出后核对这项导入设置、四个片段与 Pulse 引用。出生点构图、待机与移动开火时的屏幕消失点及腕部角度可用留档工具复查。
-
-### 灰潮港 Orchid 近景精修 · 2026-12-14
-
-- 当前版本为 R7。在 `美术素材/Orchid_FPS/Orchid_FPS.blend` 内用 FPS_Root 对整套双臂和道具统一取景，保留 56.5° 垂直视场。出生点 2700×1480 的待机主体宽度为屏宽 17.75%。以侧面可见度和手臂姿势为先，允许 HUD 覆盖前臂。
-- `Assets/DarkWoods/Breakwater/Orchid` 下的 Finish、Graphite 共用 OrchidFinish.shader。Orchid_Coat 和 Orchid_Arm 为 sRGB，Orchid_Finish 和 Orchid_Patina 的线性 RGB 依次为金属度、光滑度、遮蔽，Orchid_Relief 为法线。保留原机械手底色与法线。换手臂或修改握姿后需检查两套接触阴影。
-- `OrchidView.cs` 将转身和起停的跟随位移限制在近景根节点，保持原有相机和操作。最新实机录像、同机位对照和复查脚本在本机 `美术素材/Orchid_FPS/近景精修/`。从 `对照.html` 或 `迭代日记.md` 进入，R6 存最终 Blender、FBX 与贴图，R7 存当前 Unity 脚本、着色器和实测。
-- `HarbourView.Start` 仅在灰潮港调整提示条布局。窄画面把按键提示放到状态栏上方，`DriveHUD` 将本关步行上车提示放在屏幕上部。未调整车辆逻辑、场景布局及装备数值。
-
-### 灰潮港第一人称取景工具 · 2026-12-15
-
-- 在灰潮港使用第一人称和 1 号位赤焰手枪时，按 U 或从「I → 玩家与枪感 → 第一人称取景」打开。播放中也可从「工具 → 灰潮港 → 第一人称取景」进入。用户希望自主摆放模型，后续美术迭代请保留用户保存的取景参数。
-- `OrchidFPS.prefab` 引用 `Assets/DarkWoods/Game/Data/OrchidFraming.asset`。编辑器中的「保存并退出」只写这份资源，独立游戏用本机 PlayerPrefs。U / Esc / 取消放弃当次修改。「重置取景」将位置和角度归零，再保存才生效。零值对应 R7 构图。
-- `OrchidFramingPanel.cs` 管理输入和动作预览。左右、上下以视口宽、高的百分比记录，推近以毫米记录。整套双臂和道具绕待机姿势的固定中心旋转，`OrchidView.Sample` 在动画求值后应用取景。偏航、仰角只影响外观，「对齐准星」单独将这两项归零。保留 Pulse 和父节点 OrchidPivot 的关系。
-- 本机 `美术素材/Orchid_FPS/取景工具/` 留有输入、保存、重进及取消测试。用户后续已保存非零参数，更新功能时勿用测试数据覆盖。
-- 面板中的「材质」支持「精修 / 原版」切换。原版使用 R3 的白色外壳和机械手材质，`OrchidOriginal.shader` 依赖原模型顶点色和旧手臂贴图。两套材质在 `OrchidFPS.prefab` 上直接引用，光效沿用原设置。选择记录在 `pose.originalMaterials`，旧存档默认精修。「重置取景」只重置六个位置和角度数值。切换材质的实测图在同目录 `材质切换/`。
-
-### 灰潮港第一人称手模 · 2026-12-15
-
-- 在灰潮港第一人称 1 号位按 U，通过「手模」切换「机械手 / 角色手」。`OrchidFraming.asset` 现选用角色手，沿用用户的原版材质和取景参数。`pose.characterHands` 与 `pose.originalMaterials` 独立保存，取消会还原两项，重置取景不影响两项。旧本地存档未包含手模字段时沿用机械手。
-- `OrchidFPS.prefab` 引用 `CharacterArms.asset` 和 `CharacterSleeves.mat`。`OrchidView` 缓存机械手，切换时在原 Arms 渲染器上替换网格和材质。两套网格共享骨骼顺序和绑定矩阵，角色手保留人物双袖和肤色，顶点色 A 存接触遮蔽。更新骨架或握姿时需复核绑定与遮蔽。
-- 本机 `美术素材/Orchid_FPS/角色手模/V3/Orchid_角色手.blend` 是角色手独立母版。提取、绑定和复测脚本在 `美术素材/Orchid_FPS/角色手模/工具/`，同级目录留有接触检查、面板切换及实机记录。原机械手母版保留。
-
-### 灰潮港步枪模板美术预览 · 2026-12-15
-
-- 灰潮港第一人称 1 号位当前默认展示步枪模板和角色手。按 U 在「模板」里切回手枪。步枪是外观预览，装备、背包、HUD、数值、第三人称和其他关卡保持原样。不要将 FPS 模板的网络玩家或控制器放入场景。
-- `HarbourRifle.prefab` 来自 `ArmaturePlayer_Rifle` 的第一人称骨架与 `Pfb_assaultRifle` 道具，使用模板姿势和原有 URP 材质。`RifleCharacterArms.asset` 按模板的 52 个骨骼槽重新绑定，共用角色手袖材质。手枪和步枪的手部网格不能直接混用。`OrchidView` 让模板整体跟随现有动作，切回时恢复手枪渲染。
-- `OrchidFraming.asset` 的 `pose` 保留手枪设置，`riflePose` 保存步枪取景及手模，`previewRifle` 记录正在显示哪套。取消恢复两套外观和选择。独立游戏的 v2 本地记录可读取 v1 的手枪设置。实机录像、同机位对照、R7 姿态和生成脚本在本机 `美术素材/Orchid_FPS/角色手模/步枪预览/`。
-
-### UTL 第一人称持刀动作 · 2026-12-16
-
-- 共享的 `游戏资源.asset` 中 `手持模型[2]` 现引用 `Assets/DarkWoods/Game/Prefabs/UTLFirstPerson.prefab`。使用这个槽位的关卡按 3 显示 UTL 与角色双臂。旧的 `SM_M9.prefab` 留作回退。`PortBuilder.BakeWeapons` 优先保留新预制体。第三人称、1 号位的两套取景和手模设置独立。
-- `Assets/DarkWoods/Breakwater/Orchid` 下的 `UTLDisplay.asset` 使用 `UTLFinish.mat` 和同名着色器。`UTLArms.asset` 是专用的 36 骨骼手臂网格，复用 `CharacterSleeves.mat`。更换手部时一起核对绑定矩阵、右腕下的道具挂点和顶点遮蔽。
-- `UTLFirstPerson.prefab` 的 UTLView 现引用 `Assets/DarkWoods/Breakwater/Orchid/UTLClips/` 的 12 段动画。素材来自用户提供的 Sci-Fi Hands With Knife。原始 FBX 有 161 根骨骼和 34 段动作，Unity 的 .anim 已适配 36 骨手模并调整第一人称构图。保留右手手指和 UTL 挂点的握姿，不要再叠加旧动作或护罩下沉。
-- `UTLClips.cs` 负责采样、移动切换和打断混合。`BayonetMotion.cs` 保留原交替顺序及声音，动画引用不齐时回退到之前的程序动作。在第三人称换装时挂点可能未激活，须在 Bind 阶段取得原姿势。按 F 检视，车辆、门和记忆体电脑交互优先。灰潮港右键仍为护罩，经典靶场右键播放独立动作。
-- 本机 `美术素材/Orchid_FPS/角色手模/UTL/动作转换/` 留有 `Hands.fbx`、提取与重定向脚本、检查记录及当前录像。完整 FBX 仅作本地母版。上级目录的 V7 用于核对原手模绑定，旧录像与原 `BuildUTL.cs.txt` 只作历史参考，后者重建预制体会丢失新动画引用。
-
-### 原包第一人称手模与匕首 · 2026-12-16
-
-- 当前共享 `游戏资源.asset` 的 `手持模型[2]` 和 `PortBuilder.BakeWeapons` 优先使用 `Assets/DarkWoods/Game/Prefabs/SciFiHandsFirstPerson.prefab`。上一节的 `UTLFirstPerson.prefab`、角色手与重定向片段留作回退。未修改 1 号位取景、世界相机、第三人称和关卡布局。
-- `Assets/DarkWoods/Breakwater/Orchid/SciFiHands/` 保存原骨架与 34 段动画的 `Hands.fbx`、原版双臂与匕首网格、三套材质及贴图。手臂的 161 个骨骼槽按名称映射，材质顺序为 Details、Hands。道具按原包 `hand_rSocket` 挂在 `hand_r` 下。重新导出后需复查绑定矩阵和挂点。金属贴图 A 已由粗糙度转为光滑度。
-- `SciFiHandsView.cs` 以秒为单位采样 12 段原始片段，保留幅度和 1 倍速。F 检视时长取自 Inspection。原包分支不叠加 UTL 的偏移、姿势混合、步速缩放或护罩下沉。新操作可打断动作。灰潮港右键仍为护罩，经典靶场保留独立右键动作。
-- 预制体根节点使用包内演示相机的相对位置。`SciFiHands.shader` 只调整手模与道具投影，按 70° 水平视场取景，超宽屏保留 16∶9 的垂直范围。两关的 Unity 灯光与原包宣传片有差异。
-- 本机 `美术素材/Orchid_FPS/角色手模/UTL/原版预览/` 保存转换工具、逐帧校验、播放模式记录、灰潮港实机及 21 段固定机位录像，入口为 `复查.md`。上一节的本地 FBX 现有一份同内容副本随 Unity 工程导入。
-
-### 紫袖角色手与 UTL 握姿修正 · 2026-12-16
-
-- 当前共享 `游戏资源.asset` 的 `手持模型[2]` 与 `PortBuilder.BakeWeapons` 首选 `UTLCharacterFirstPerson.prefab`。这是上一节 `SciFiHandsFirstPerson.prefab` 的变体，继承原包 161 骨层级、`SciFiHandsView` 及 12 段原速动画。原包黑色装甲手和旧 36 骨版仍可回退。
-- `Orchid/UTLCharacterArms.asset` 使用其中 25 根骨骼驱动紫袖网格。右掌和握紧的手指随 `hand_r`，UTL 同挂在该节点，前臂用两根扭转骨分担旋转，左手保留指节动作。网格以 Idle_01 首帧绑定。不要再叠加旧版手掌初始欧拉角或把长段袖口绑定到掌骨。
-- `UTLCharacterSleeves.mat` 和 `UTLCharacterFinish.mat` 通过 `_UTL_VIEW` 使用 `UTLProjection.hlsl`。两套材质的镜头须一致。UTL 比原包刀长，这版按 78° 水平视场取景，超宽屏保留垂直范围。其他装备沿用原有材质与取景。
-- 本机脚本、袖口试验、穿插校验、按键复测和录像见 `美术素材/Orchid_FPS/角色手模/UTL/原版预览/腕部与视角复查/复查.md`。
-
-### Orchid V10 红蓝手枪 · 2026-12-16
-
-- 所有普通红枪、蓝枪的第一人称外观由 `Hunter.SetView()` 选择 `Resources/OrchidFPS.prefab`。1 号位赤焰用红色，2 号位蓝弧用蓝色。质量球仍使用 `游戏资源.asset` 中原来的 `手持模型[0/1]`，请保留这两个引用。沙漠之蝎、经典靶场及 3 号位独立。
-- `Assets/DarkWoods/Breakwater/Orchid/V10` 保留两份 Blender 文件配套的共享网格、原版与精修红蓝材质。原骨架的 Orchid 和 Detail 都完全随 OrchidPivot 运动，已关闭这两个渲染器，在该节点下挂 OrchidV10。不要叠加 FBX 根旋转或移除同级 Pulse。两种材质共用 `OrchidSurface.hlsl` 的顶点色渐变，精修版额外沿用原有涂装、法线与遮蔽。
-- 两色共用 `OrchidFraming.asset` 的手枪取景和手模选择，U 取景工具与步枪模板仍只在灰潮港的普通红枪上启用。当前用户保存的是手枪、原版材质、角色手。地面拾取物使用 `关卡物资/赤焰手枪.prefab` 与 `蓝弧手枪.prefab`，沿用原根节点和碰撞体。
-- 转换、回退副本、播放模式检查、地面预览与灰潮港录像在本机 `美术素材/Orchid_FPS/红蓝手枪V10/`。
-
-### 第一人称女性双臂 · Blender 独立母版 · 2026-12-18
-
-- FPS 专用纯双臂母版为本机 `美术素材/双臂工作室/双臂_女性_04.blend`，由 Blender 5.3.1 与 MPFB 2.0.18 制作。01、02 留作对照，03 保留含上胸背的解剖母版。后续版本沿用 02 的两侧前臂局部 Z 正向屈肘，初始轻屈约 12.5°，四指加长 5%，拇指骨链加长 2.7%。校正脚本为 `制作/refine_02.py`。
-- 04 仅保留双肩至指尖。左右两臂是同一网格对象中的两个独立部分，各在肩内侧留一圈 70 点边界。保留 03 的 39 根骨骼和静置矩阵，chest 作为左右锁骨父级，不直接参与蒙皮。胸背、背心与内衬节点已移除。生成脚本见 `制作/fps_04.py` 和 `制作/roll_04.py`，网格、骨架和第一人称机位检查见 `验证/04`。
-- 03 以自然 A 姿绑定，手臂、肩峰、腋窝和局部上胸背为一个连续网格，两个开口位于领口和胸背下缘。胸背根骨 chest 经 clavicle.L / .R 连接上臂，共 39 根变形骨。保留骨架、校正平滑与细分的顺序，以及内衬的 StudioTrim、StudioCloth 属性。肩部提取和装配见 `制作/shoulder_03.py` 及 `制作/full_03.py`，复测见 `验证/03`。
-- 面板可调肩头饱满度，支持自然、前伸、抬臂与第一人称预览。骨骼预览数据保存在骨架对象 dwh_shoulder_poses。母版中的第一人称机位用于 Blender 的 56.5° 垂直视场空手检查。Unity 的武器握姿单独适配，见下一节。
-- Mac 用同目录 `打开双臂工作室.command` 开新窗口。工具源文件为 `Tools/Blender/dwh_arm_studio.py`，母版内嵌文本为 `双臂调整.py`。更新时同步工具副本和内嵌文本。形态键、材质节点与 A/B 记录保存在母版中。用户调好后另存，勿用制作脚本覆盖。
-- 模型和打包贴图随本机美术目录保存。复查入口为同目录 `使用说明.md`。保留 Local、Rest、Region、Area、Nails 网格属性，这些属性定位皮肤细节和甲床。母版形态变化后需重新适配对应的握姿与遮蔽，材质变化需重新烘焙贴图。
-
-### 灰潮港第一人称 04 双臂 · 2026-12-18
-
-- `Hunter.InHarbour` 按关卡路径判断。仅在灰潮港，普通红蓝手枪通过 `Game/Resources/HarbourOrchid04.prefab` 加载 04 角色手，3 号位使用 UTL 角色手预制体时改用 `HarbourKnife04.prefab`。两个变体继承原预制体，保留原动作、刀具、枪身、挂点和取景。其他关卡仍加载共享版本，勿直接覆盖 `OrchidFPS` 或 `UTLCharacterFirstPerson` 的手模。
-- 灰潮港 1 号位普通红枪按 U，在「手模」切换机械手、紫袖手、04 双臂。紫袖手是原「角色手」。红蓝手枪共用选择，步枪模板单独保存。3 号位战斗刀按 U 可独立切换紫袖手与 04 双臂。两处均可在「I → 玩家与枪感」进入，U 或 Esc 取消。重置取景只改位移和角度。
-- `OrchidFraming.asset` 和独立游戏原 v2 记录使用每套取景中的 `harbourHands` 保存灰潮港手模。0 沿用旧 `characterHands`，1 为机械手，2 为紫袖手，3 为 04。其他关卡继续按旧字段选择。独立的 `knifeSleeves` 为真时用紫袖手，默认 04。保留用户保存的取景和各项设置，测试请用临时副本。
-- `HarbourOrchid04` 从 `OrchidFPS` 继承紫袖手的三个引用，04 使用单独的 `pistolArms04`、`rifleArms04` 和 `skin04`。勿把 04 覆写到旧槽位。`HarbourKnife04` 的 `HarbourKnifeHands` 在同一渲染器上切换 04 与原 UTL 紫袖手，保留 25 骨顺序、刀具挂点和当前动作。
-- `Assets/DarkWoods/Breakwater/Orchid/Arms04` 中的手枪、步枪、持刀网格分别按 42、52、25 个骨骼槽适配。顶点色 A 保存各自握姿的接触遮蔽，三者共用 4K 底色及线性法线 RGB 与光滑度 A。只给持刀材质启用 `_UTL_VIEW`，与刀具投影一致。原始双臂 39 骨留在独立 Blender 母版。
-- 复做工具与实机记录在本机 `美术素材/双臂工作室/Unity04/`。手枪用 PistolFine，贴图用 Skin/HQ。重导前看 `复查.md`，重导后复核武器握姿、绑定、U 面板与第三人称切换。手模切换截图、取消和保存验证见 `切换选项/`。
-
-### 灰潮港战斗刀 FPP 49 · 2026-12-18
-
-- 灰潮港第一人称装备 3 号战斗刀后按 U。「手模」在紫袖手和 04 双臂间选择，「动画方案」在原版 12 段和 FPP 49 间选择。两项独立保存。原有 `OrchidFraming.asset` 及 v2 本机设置的 `knifeFpp` 缺省为假，沿用原版。不要覆盖用户的取景或手模选择。
-- `HarbourKnife04.prefab` 上的 `HarbourKnifeHands` 引用 `hand_r/UTL` 和 `Arms04/Motions.fppknife`。保留文件及其 .meta。`Editor/FppKnifeImporter.cs` 将 FK49 数据导入为 `FppKnifeSet` 和 49 个原生 AnimationClip，30 帧每秒、38 个变换节点、25 个蒙皮槽。运行时无需读取源工程。原版 FBX 和共享武器预制体保持独立。
-- FPP 方案以握点为中心将 UTL 总长从 41.6 cm 调为约 40.14 cm。刀尖和刃口的朝向已写入右手重定向，勿再给挂点叠加旋转。右手维持握刀，左手保留指节动作。切回原版恢复原挂点变换。
-- `FppKnifePlayer` 实战调用 17 段，含拔刀、呼吸、慢走、跑步，疾跑、跳跃、护罩各三段，普通左右挥 01 和快挥左右 02。相邻出刀间隔小于 0.8 秒选快挥。普通跳跃在起跳约第 8 帧转腾空。右键沿用护罩，F 沿用原检视和交互优先级。其余 32 段仅在面板预览，踢击仅显示双臂。
-- `Hunter` 在 FPP 第一人称下用四段挥刀各自的过线时间结算一次原近战射线。换武器、开面板、举盾、复活或切换视角等操作取消未命中挥刀。原方案仍为按键时判定。仅预览动画时不触发攻击。修改刀长或轨迹后需复核时点、手腕与左右臂避让。
-- 本机 `美术素材/双臂工作室/Unity04/FPP49/复查.md` 包含源包核验、转换步骤、实机视频、片段索引、穿插检查和临时配置测试方法。
-
-## 4. 记忆同步约定
-- HUD、开发者出生点弹窗和触屏按钮共用项目内的 Noto Sans CJK SC 字体。字体由 Git LFS 管理，许可证在 `ThirdPartyNotices/NotoSansCJK-OFL.txt`。
-- 后续在 Codex 或 Antigravity 中完成新功能、数值规则变更或处理待办后，请同步更新本文件与 `DEVLOG.md`。
+完成新功能、数值调整或待办后，将实测范围和未验证项按日期倒序写入 [DEVLOG.md](DEVLOG.md)，同步更新本文件的长期决策或对应专题，供 Codex 与 Antigravity 共用。发布说明写入开发日志，勿重写整个 README。对外用玩家熟悉的动作描述玩法。

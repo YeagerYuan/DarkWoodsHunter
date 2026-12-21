@@ -1,0 +1,85 @@
+Shader "DarkWoods/P15 Runoff"
+{
+    Properties { [NoScaleOffset] _Banks("Clouds",2D)="gray"{} }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent-110" "RenderType"="Transparent" }
+        Pass
+        {
+            ZWrite Off Cull Back Offset -1,-1
+            Blend SrcAlpha OneMinusSrcAlpha
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fog
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            TEXTURE2D(_Banks); SAMPLER(sampler_Banks);
+            struct Interpolator { float4 pos:SV_POSITION; float3 w:TEXCOORD0; half haze:TEXCOORD1; };
+            Interpolator vert(float4 v:POSITION)
+            {
+                Interpolator o;
+                o.w=TransformObjectToWorld(v.xyz);
+                o.pos=TransformWorldToHClip(o.w);
+                o.haze=ComputeFogFactor(o.pos.z);
+                return o;
+            }
+            float hash2(float2 uv)
+            {
+                float3 p=frac(uv.xyx*float3(.1031,.103,.0973));
+                p+=dot(p,p.yzx+33.33);
+                return frac((p.x+p.y)*p.z);
+            }
+            float noise2(float2 p)
+            {
+                float2 ij=floor(p),uv=frac(p);
+                uv=uv*uv*(3.-2.*uv);
+                return lerp(lerp(hash2(ij),hash2(ij+float2(1,0)),uv.x),
+                            lerp(hash2(ij+float2(0,1)),hash2(ij+1),uv.x),uv.y);
+            }
+            half4 frag(Interpolator i):SV_Target
+            {
+                float2 p=i.w.xz;
+                float r=length(p);
+                float2 q=abs(p);
+                float major=max(q.x,q.y),minor=min(q.x,q.y);
+                float wall=13.59-max(major,.8660254*major+.5*minor);
+                float2 cover=abs(float2((q.x-q.y)*.707107,(q.x+q.y)*.707107-9.56))-float2(1.275,.70);
+                float dist=max(0,min(min(r-6,wall),length(max(cover,0))));
+                half ao=.49*exp2(-dist*9)+.29*exp2(-dist*2.4);
+                float2 g=p*float2(.68,1.23);
+                float rough=noise2(g*22);
+                float grain=noise2(g*5.1);
+                float hydro=(.54*noise2(g)+.27*noise2(g*2.2)+.12*grain+.07*rough);
+                half water=smoothstep(.58,.66,hydro);
+                float3 view=GetWorldSpaceNormalizeViewDir(i.w);
+                float3 bounce=reflect(-view,float3(0,1,0));
+                bounce.xz+=(float2(grain,rough)-.5)*.035;
+                float2 skyUV=float2(.5-atan2(bounce.z,bounce.x)*.159155,.5+asin(saturate(bounce.y))*.31831);
+                half3 sky=SAMPLE_TEXTURE2D_LOD(_Banks,sampler_Banks,skyUV,3.4).rgb;
+                // Cheap diffuse approximation of the reflected skyline, bounded by the pit wall
+                // and by the central furnace. No planar camera or runtime probe.
+                float2 rayXZ=bounce.xz*rsqrt(max(dot(bounce.xz,bounce.xz),.00001));
+                float u=dot(rayXZ,p);
+                float nearest=r*r-u*u;
+                float slope=bounce.y*rsqrt(max(dot(bounce.xz,bounce.xz),.00001));
+                float height=(sqrt(max(196.-nearest,0.))-u)*slope;
+                half lit=smoothstep(5.6,7.4,height+rough*.7);
+                float skyCone=lerp(10.,1.9,smoothstep(8.,12.4,-u*slope));
+                if(u<0)lit*=lerp(smoothstep(skyCone-1,skyCone+.8,nearest),1.,smoothstep(12.15,13.,-u*slope));
+                half fresnel=.06+.8*pow(1.-saturate(view.y),4.);
+                half3 wet=lerp(half3(.02,.025,.024),sky*half3(.47,.54,.61),fresnel*lit);
+                float2 panel=abs(frac(p/2.35+.5)-.5)*2.35;
+                float seam=min(panel.x,panel.y);
+                float aa=max(.003,fwidth(seam));
+                float joint=1.-smoothstep(.005,.005+aa,seam);
+                joint*=smoothstep(6.3,7.,r);
+                half4 result=half4(lerp(wet,half3(.006,.009,.009),saturate(ao+joint)),saturate(ao+.45*joint+.47*water+.06*grain));
+                result.rgb=MixFog(result.rgb,i.haze);
+                return result;
+            }
+            ENDHLSL
+        }
+    }
+}
+

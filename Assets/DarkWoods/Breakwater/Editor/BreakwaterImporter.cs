@@ -12,6 +12,15 @@ namespace Breakwater
     [ScriptedImporter(4, "bwmesh")]
     public sealed class BreakwaterImporter : ScriptedImporter
     {
+        [SerializeField,HideInInspector] DarkWoods.AvenueLayout roads;
+        [SerializeField,HideInInspector] AvenuePivot[] origins;
+        public bool SetRoads(DarkWoods.AvenueLayout layout, AvenuePivot[] pivots)
+        {
+            roads=layout;
+            origins=pivots;
+            return true;
+        }
+
         static byte[] Bytes(BinaryReader r,int length)
         {
             var data=r.ReadBytes(length);
@@ -66,6 +75,9 @@ namespace Breakwater
             var manifest=new TextAsset("BW3 / "+count);
             ctx.AddObjectToAsset("manifest",manifest);
             ctx.SetMainObject(manifest);
+            var map=new System.Collections.Generic.Dictionary<string,Vector3>();
+            if(roads.Valid && origins!=null)foreach(var entry in origins)map[entry.id]=entry.origin;
+            bool trunk=ctx.assetPath.EndsWith("/Regions/R_Base.bwmesh");
             for(int k=0;k<count;k++)
             {
                 int size=r.ReadInt32();
@@ -77,6 +89,7 @@ namespace Breakwater
                     if(length==0 && l>0) continue;
                     string id=key+"_"+l;
                     var m=Read(r,id,length,l==3);
+                    if(map.TryGetValue(key,out var pivot)) AvenueGeometry.Rebuild(m,key,l==3,trunk,pivot,roads);
                     ctx.AddObjectToAsset(id,m);
                     
                 }

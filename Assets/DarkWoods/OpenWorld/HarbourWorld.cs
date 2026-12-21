@@ -6,9 +6,9 @@ using UnityEngine.SceneManagement;
 
 namespace DarkWoods
 {
-    // 灰潮港主场景里的世界装载器：先于 Arena 调整出生点，再把 64 个街区子场景附加加载进来。
+    // 先于 Arena 定位入口。按距离分批加载真实街区，碰撞、交互状态和远景始终保留。
     [DefaultExecutionOrder(-200)]
-    public sealed class HarbourWorld : MonoBehaviour
+    public sealed partial class HarbourWorld : MonoBehaviour
     {
         public HarbourRegionCatalog 目录;
 
@@ -16,7 +16,7 @@ namespace DarkWoods
         public static bool Loading { get; private set; }
         static event Action ready;
         static readonly HashSet<string> parts = new();
-        int pending;
+
 
 #if UNITY_EDITOR
         public const string TestRegionKey = "DarkWoods.HarbourTestRegion";
@@ -58,70 +58,36 @@ namespace DarkWoods
                 }
             }
 #endif
-            foreach (var e in 目录.街区)
-            {
-                if (string.IsNullOrEmpty(e.场景路径)) continue;
-                if (only != null && e.场景路径 != only) continue;
-                var loaded = SceneManager.GetSceneByPath(e.场景路径);
-                if (loaded.IsValid() && loaded.isLoaded) continue;
-                AsyncOperation op;
-#if UNITY_EDITOR
-                if (SceneUtility.GetBuildIndexByScenePath(e.场景路径) < 0)
-                    op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(e.场景路径, new LoadSceneParameters(LoadSceneMode.Additive));
-                else
-#endif
-                    op = SceneManager.LoadSceneAsync(e.场景路径, LoadSceneMode.Additive);
-                if (op == null) continue;
-                pending++;
-                op.completed += _ => { if (--pending == 0) Finish(); };
-            }
-            Loading = pending > 0;
+            BeginStreaming(only);
         }
 
         void Start()
         {
+            var lines=Resources.Load<GameObject>("HarbourClimbs");
+            if(lines && gameObject.scene.name=="灰潮港") Instantiate(lines,Vector3.zero,Quaternion.identity);
+            var annex=Resources.Load<GameObject>("HarbourClimbsAnnex");
+            if(annex && gameObject.scene.name=="灰潮港") Instantiate(annex,Vector3.zero,Quaternion.identity);
             HarbourMapUI.Ensure();
-            TrafficCarDirector.Ensure();
             if (SpecialZoneSession.ReturnPending) SpecialZoneSession.ApplyReturn();
         }
 
         void Finish()
         {
+            if (!this || Instance != this) return;
             Loading = false;
-            CombineRegionStaticBatches();
             var call = ready;
             ready = null;
             call?.Invoke();
         }
 
-        // 附加子场景全部加载完成后，对每个街区的纯静态建筑与构件执行运行时静态合批，
-        // 大幅降低 DrawCall / Batches，不改动可破坏小物件与动态载具。
-        void CombineRegionStaticBatches()
-        {
-            var regions = FindObjectsByType<HarbourRegion>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-            var batchList = new List<GameObject>(128);
-            foreach (var reg in regions)
-            {
-                if (!reg || !reg.街区内容 || !reg.街区内容.gameObject.activeInHierarchy) continue;
-                foreach (var groupName in new[] { "建筑与构筑物", "构件与杂项", "设施" })
-                {
-                    var grp = reg.街区内容.Find(groupName);
-                    if (!grp || !grp.gameObject.activeInHierarchy) continue;
-                    batchList.Clear();
-                    foreach (Transform child in grp)
-                    {
-                        if (!child.gameObject.activeInHierarchy || child.GetComponent<HarbourBreakable>()) continue;
-                        batchList.Add(child.gameObject);
-                    }
-                    if (batchList.Count >= 2)
-                        StaticBatchingUtility.Combine(batchList.ToArray(), grp.gameObject);
-                }
-            }
-        }
-
         void OnDestroy()
         {
-            if (Instance == this) { Instance = null; Loading = false; ready = null; }
+            Application.lowMemory -= LowMemory;
+            if (Instance != this) return;
+            Instance = null;
+            Loading = false;
+            ready = null;
+            parts.Clear();
         }
 
         void MoveSpawn(Vector3 position, float yaw)
@@ -134,7 +100,7 @@ namespace DarkWoods
 
         public HarbourRegionCatalog.Entry EntryAt(Vector3 world)
         {
-            if (!目录 || !HarbourGrid.TryBlock(world, out int c, out int r, 1)) return null;
+            if (!目录 || HarbourGrid.OnRoad(world) || !HarbourGrid.TryBlock(world, out int c, out int r, 1)) return null;
             return 目录.Find(c, r);
         }
     }

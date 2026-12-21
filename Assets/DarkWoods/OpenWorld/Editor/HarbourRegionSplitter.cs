@@ -455,10 +455,9 @@ namespace DarkWoods.EditorTools
         static int RegionOf(Bounds b)
         {
             if (!HarbourGrid.TryBlock(b.center, out int c, out int r, 4)) return -1;
-            var bc = HarbourGrid.BlockCenter(c, r);
-            float h = HarbourGrid.BlockHalf + 2;
-            float ox = Mathf.Max(0, Mathf.Min(b.max.x, bc.x + h) - Mathf.Max(b.min.x, bc.x - h));
-            float oz = Mathf.Max(0, Mathf.Min(b.max.z, bc.z + h) - Mathf.Max(b.min.z, bc.z - h));
+            var plot = HarbourGrid.Plot(c, r);
+            float ox = Mathf.Max(0, Mathf.Min(b.max.x, plot.xMax + 2) - Mathf.Max(b.min.x, plot.xMin - 2));
+            float oz = Mathf.Max(0, Mathf.Min(b.max.z, plot.yMax + 2) - Mathf.Max(b.min.z, plot.yMin - 2));
             float area = Mathf.Max(.01f, b.size.x) * Mathf.Max(.01f, b.size.z);
             return ox * oz / area >= .6f ? c * 8 + r : -1;
         }
@@ -469,10 +468,9 @@ namespace DarkWoods.EditorTools
             for (int c = 0; c < 8; c++)
                 for (int r = 0; r < 8; r++)
                 {
-                    var bc = HarbourGrid.BlockCenter(c, r);
-                    float h = HarbourGrid.BlockHalf;
-                    float ox = Mathf.Max(0, Mathf.Min(p.box.max.x, bc.x + h) - Mathf.Max(p.box.min.x, bc.x - h));
-                    float oz = Mathf.Max(0, Mathf.Min(p.box.max.z, bc.z + h) - Mathf.Max(p.box.min.z, bc.z - h));
+                    var plot = HarbourGrid.Plot(c, r);
+                    float ox = Mathf.Max(0, Mathf.Min(p.box.max.x, plot.xMax + 0) - Mathf.Max(p.box.min.x, plot.xMin - 0));
+                    float oz = Mathf.Max(0, Mathf.Min(p.box.max.z, plot.yMax + 0) - Mathf.Max(p.box.min.z, plot.yMin - 0));
                     if (ox * oz < 120) continue;
                     string reason = zoneName.Substring(5).Trim() + (string.IsNullOrEmpty(p.name) ? "" : " · " + p.name) + " 横跨此街区";
                     if (!report.blocked.ContainsKey(c * 8 + r)) report.blocked[c * 8 + r] = reason;
@@ -697,6 +695,7 @@ namespace DarkWoods.EditorTools
             foreach (var o in offsets)
             {
                 var probe = new Vector3(bc.x + o.x, 90, bc.z + o.y);
+                if (HarbourGrid.OnRoad(probe, .8f)) continue;
                 if (!Physics.Raycast(probe, Vector3.down, out var hit, 140, ~0, QueryTriggerInteraction.Ignore)) continue;
                 if (hit.point.y > 2.4f || hit.point.y < -1) continue;
                 if (Physics.CheckCapsule(hit.point + Vector3.up * .5f, hit.point + Vector3.up * 1.6f, .42f, ~0, QueryTriggerInteraction.Ignore)) continue;
@@ -705,7 +704,7 @@ namespace DarkWoods.EditorTools
                 yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
                 return true;
             }
-            point = new Vector3(bc.x - 31.5f, .25f, bc.z - 31.5f);
+            point = new Vector3(HarbourGrid.PlotMin(c,true) + 2, .25f, HarbourGrid.PlotMin(r,false) + 2);
             yaw = 45;
             return false;
         }

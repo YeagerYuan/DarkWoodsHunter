@@ -13,6 +13,7 @@ namespace DarkWoods
         Label dragLabel;
         FieldPack dragOwner;
         int dragPointer=-1;
+        int dragStartCell=-1;
         LootContainer shownBox;
         int shownCells=-1;
         sealed class PackCell
@@ -34,8 +35,8 @@ namespace DarkWoods
                 var element=bag.panel.Pick(evt.position);
                 while(element!=null && !(element.userData is PackCell))element=element.parent;
                 var target=element?.userData as PackCell;
-                if(target==null || (target.owner==dragOwner && target.owner.At(target.cell)==dragging)){EndDrag();return;}
-                int limit=target.owner==h.pack?int.MaxValue:h.Searching.Revealed;
+                if(target==null || (target.owner==dragOwner && (target.cell==dragStartCell || target.cell==dragging.cell))){if(target==null)lastClicked=null;EndDrag();return;}
+                int limit=target.owner==h.pack?int.MaxValue:(h.Searching?h.Searching.Revealed:0);
                 bool moved;
                 if(target.owner==dragOwner)
                 {
@@ -44,13 +45,13 @@ namespace DarkWoods
                 }
                 else moved=dragOwner.Transfer(dragging,target.owner,target.cell,limit);
                 packNotice=moved?"已移动":"空间不足、尚未搜索或槽位不符";
-                EndDrag();RefreshPack();
+                lastClicked=null;EndDrag();RefreshPack();
             });
             bag.RegisterCallback<PointerCaptureOutEvent>(evt=>{if(evt.pointerId==dragPointer)EndDrag();});
         }
         void EndDrag()
         {
-            int id=dragPointer;dragPointer=-1;dragging=null;dragOwner=null;
+            int id=dragPointer;dragPointer=-1;dragStartCell=-1;dragging=null;dragOwner=null;
             if(id>=0 && bag.HasPointerCapture(id))bag.ReleasePointer(id);
             if(dragLabel!=null)Show(dragLabel,false);
         }
@@ -66,11 +67,11 @@ namespace DarkWoods
         }
         void RefreshPack()
         {
-            var grids=root.Q("grids");grids.Clear();
+            var grids=root.Q("grids");grids.Clear();h.SyncGuns();
             var left=new VisualElement();left.style.flexDirection=FlexDirection.Row;grids.Add(left);
-            PackGrid(left,"装备",h.pack,h.pack.GearStart,1,3,true);
-            PackGrid(left,"装备区",h.pack,0,h.pack.tactical.x,h.pack.tactical.y,false);
-            PackGrid(left,"背包仓储",h.pack,h.pack.StorageStart,h.pack.storage.x,h.pack.storage.y,false);
+            PackGrid(left,"01    /    武器",h.pack,h.pack.GearStart,1,7,true);
+            PackGrid(left,"02    /    装备区",h.pack,0,h.pack.tactical.x,h.pack.tactical.y,false);
+            PackGrid(left,"03    /    背包仓储",h.pack,h.pack.StorageStart,h.pack.storage.x,h.pack.storage.y,false);
             if(h.Searching)
             {
                 var box=h.Searching;var inv=box.Inventory;
@@ -95,13 +96,33 @@ namespace DarkWoods
                 var row=new VisualElement();row.AddToClassList("row");col.Add(row);
                 for(int x=0;x<width;x++)
                 {
-                    int n=start+y*width+x;var stack=owner.At(n);
+                    int n=gear?start+new[]{0,3,5,1,4,6,2}[y]:start+y*width+x;var stack=owner.At(n);
                     bool hidden=chest && (n>=revealed || (stack!=null && !owner.Visible(stack,revealed)));
-                    string caption=hidden?(n==revealed?"搜索…":"·"):stack==null?(gear?"空槽":""):stack.cell!=n?"▪":stack.kind.Label()+((int)stack.kind<2?" ×"+stack.count:"");
+                    string caption=hidden?(n==revealed?"搜索…":"·"):stack==null?(gear?(y<3?"红色枪位":y<6?"蓝色枪位":"刀位"):""):stack.cell!=n?"▪":stack.kind.Label()+((int)stack.kind<2?" ×"+stack.count:"");
                     var cell=new Label(caption);cell.AddToClassList("cell");if(gear)cell.AddToClassList("equipped");
-                    if(!gear)cell.style.width=Mathf.Min(57,(chest?225f:260f)/width);
-                    cell.style.height=Mathf.Min(47,250f/height);row.Add(cell);
+                    float cellW=gear?158:Mathf.Min(59,(chest?192f:h.Searching?456f:505f)/width);
+                    float hMax=Mathf.Clamp(root.layout.height-295f,245,410);
+                    float cellH=gear?hMax/7-2:Mathf.Min(52,hMax/height-2);
+                    cell.style.width=cellW;
+                    cell.style.height=cellH;
+                    if(!gear && stack!=null)
+                    {
+                        cell.style.fontSize=cellW<34?8:(caption.Length>=7 && (cellW<52 || cellH<36))?9:11;
+                        cell.tooltip=caption;
+                    }
+                    if(gear)
+                    {
+                        cell.style.borderLeftWidth=4;
+                        cell.style.borderLeftColor=y==6?mint:Effects.Polar(y<3?0:1);
+                        if(stack!=null && stack==owner.Equipped(stack.kind.Slot()))cell.text="◆   "+caption;
+                    }
+                    row.Add(cell);
                     if(hidden){cell.style.opacity=.5f;continue;}
+                    if(stack!=null && stack.kind==Item.跳跃型装置)
+                    {
+                        cell.tooltip=$"放在装备区，跳高 ×{FieldGear.Current.跳高倍率:0.##}，无需消耗";
+                        if(!chest && h.pack.Tactical(stack))cell.style.color=mint;
+                    }
                     cell.userData=new PackCell{owner=owner,cell=n};
                     if(stack==null)continue;
                     cell.style.borderBottomColor=stack.kind==Item.红弹||stack.kind.Slot()==0?Effects.Polar(0):stack.kind==Item.蓝弹||stack.kind.Slot()==1?Effects.Polar(1):mint;
@@ -110,18 +131,27 @@ namespace DarkWoods
                         {
                             var rotated=new Stack{kind=stack.kind,cell=stack.cell,vertical=!stack.vertical};
                             packNotice=(!chest || owner.Visible(rotated,revealed)) && owner.Rotate(stack)?"已旋转":"无法旋转";
-                            RefreshPack();return;
+                            lastClicked=null;RefreshPack();return;
                         }
                         if(evt.button!=0)return;
-                        if(h.Searching && lastClicked==stack && Time.unscaledTime-lastClickTime<.35f)
+                        if(lastClicked==stack && Time.unscaledTime-lastClickTime<.35f)
                         {
-                            var dest=chest?h.pack:h.Searching.Inventory;
-                            bool moved=owner.Transfer(stack,dest,-1,chest?int.MaxValue:h.Searching.Revealed);
+                            bool moved;
+                            if(h.Searching)
+                            {
+                                var dest=chest?h.pack:h.Searching.Inventory;
+                                moved=owner.Transfer(stack,dest,-1,chest?int.MaxValue:h.Searching.Revealed);
+                            }
+                            else if(!chest)
+                            {
+                                moved=h.pack.QuickMoveZone(stack);
+                            }
+                            else moved=false;
                             packNotice=moved?"已快速移动":"没有可用空间或槽位不符";
                             lastClicked=null;EndDrag();RefreshPack();return;
                         }
                         lastClicked=stack;lastClickTime=Time.unscaledTime;
-                        dragging=stack;dragOwner=owner;dragPointer=evt.pointerId;bag.CapturePointer(dragPointer);
+                        dragging=stack;dragOwner=owner;dragStartCell=n;dragPointer=evt.pointerId;bag.CapturePointer(dragPointer);
                         dragLabel.text=stack.kind.Label();var at=bag.WorldToLocal(evt.position);
                         dragLabel.style.left=at.x+12;dragLabel.style.top=at.y+10;Show(dragLabel,true);
                     });
@@ -134,23 +164,54 @@ namespace DarkWoods
         {
             root.Q<Button>("traces").clicked+=()=>{h.showTraces=!h.showTraces;BuildOptions();};
             root.Q<Button>("hitboxes").clicked+=()=>{h.showHitboxes=!h.showHitboxes;BuildOptions();};
-            root.Q<Button>("resetLab").clicked+=()=>SceneManager.LoadScene(gameObject.scene.path);
+            root.Q<Button>("resetLab").clicked+=()=>h.ReloadCurrentScene();
             string[] pages={"极性与护盾","玩家与枪感","工蜂与弹幕","关卡与刷怪"};
             
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 pages=pages.Concat(new[]{"极性与 Boss 调试"}).ToArray();
 #endif
-            for(int i=0;i<pages.Length;i++){int page=i;root.Q("tabs").Add(new Button(()=>{tab=page;BuildOptions();}){text=pages[i]});}
+            for(int i=0;i<pages.Length;i++){int page=i;root.Q("tabs").Add(new Button(()=>{tab=page;BuildOptions();}){text=pages[i],focusable=false});}
+        }
+        void CloseSettingsPopups()
+        {
+            var panelRoot = document != null ? document.rootVisualElement : null;
+            if (panelRoot == null) return;
+            var tree = panelRoot.panel?.visualTree ?? panelRoot;
+            panelRoot.panel?.focusController?.focusedElement?.Blur();
+            foreach (var popup in tree.Query(className: GenericDropdownMenu.ussClassName).ToList())
+            {
+                using (var cancel = NavigationCancelEvent.GetPooled())
+                {
+                    cancel.target = popup;
+                    popup.SendEvent(cancel);
+                }
+                if (popup.parent != null) popup.RemoveFromHierarchy();
+            }
         }
         void BuildOptions()
         {
+            CloseSettingsPopups();
             var area=root.Q<ScrollView>("options");area.Clear();
-            root.Q<Button>("traces").text="弹道显示　"+(h.showTraces?"开":"关");root.Q<Button>("hitboxes").text="碰撞框　"+(h.showHitboxes?"开":"关");
-            for(int i=0;i<root.Q("tabs").childCount;i++)root.Q("tabs")[i].EnableInClassList("selected",i==tab);
+            var sidebar = root.Q("tabs")?.parent;
+            Show(sidebar, !h.PrologueSafeSettings);
             void Number(string name,float lo,float hi,float current,Action<float> set){
                 var s=new Slider(lo,hi){value=current,label=$"{name}　{current:0.##}"};s.RegisterValueChangedCallback(e=>{set(e.newValue);s.label=$"{name}　{e.newValue:0.##}";});area.Add(s);
             }
-            void ActionButton(string name,Action act)=>area.Add(new Button(act){text=name});
+            void ActionButton(string name,Action act)=>area.Add(new Button(act){text=name,focusable=false});
+            if (h.PrologueSafeSettings)
+            {
+                area.Add(new Label("基础偏好设置"));
+                Number("视角灵敏度", .1f, 4, h.sensitivity, v => { h.sensitivity = v; PlayerPrefs.SetFloat("DarkWoods.Mouse", v); PlayerPrefs.Save(); });
+                ActionButton("视角模式（快捷键 C）：" + (h.ThirdPersonPreview ? "第三人称预览" : "第一人称"), () => { h.SetThirdPersonPreview(!h.ThirdPersonPreview); BuildOptions(); });
+                var tip = new Label("序章模式下已隐藏开发调试项，避免误改配装或跳出教程。如需打开完整调试沙盒，请按 Shift + I。");
+                tip.AddToClassList("muted");
+                tip.style.whiteSpace = WhiteSpace.Normal;
+                tip.style.marginTop = 14;
+                area.Add(tip);
+                return;
+            }
+            root.Q<Button>("traces").text="弹道显示　"+(h.showTraces?"开":"关");root.Q<Button>("hitboxes").text="碰撞框　"+(h.showHitboxes?"开":"关");
+            for(int i=0;i<root.Q("tabs").childCount;i++)root.Q("tabs")[i].EnableInClassList("selected",i==tab);
             if (tab == 1 && h.CanOpenFraming)
                 ActionButton(h.HasOrchidView ? "第一人称取景　·　调整手模与角度　  U" : "战斗刀　·　手模与动画方案　  U", h.OpenFraming);
             
@@ -170,8 +231,8 @@ if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);if(tab==4)return;
                     foreach (int color in new[] { 0, 1 })
                     {
                         var kinds = color == 0
-                            ? new[] { Item.红枪, Item.壹之反转, Item.沙漠之蝎红 }
-                            : new[] { Item.蓝枪, Item.零之顺转, Item.沙漠之蝎蓝 };
+                            ? new[] { Item.红枪, Item.壹之反转, Item.沙漠之蝎红, Item.红狙, Item.红色步枪 }
+                            : new[] { Item.蓝枪, Item.零之顺转, Item.沙漠之蝎蓝, Item.蓝狙, Item.蓝色步枪 };
                         var choices = kinds.Select(k => k.Label()).ToList();
                         var cur = h.EquippedKind(color) ?? kinds[0];
                         int idx = Mathf.Max(0, Array.IndexOf(kinds, cur));
@@ -204,7 +265,7 @@ if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);if(tab==4)return;
                 Number("开火预警（秒）",.2f,2,m.预警,v=>m.预警=v);Number("变色间隔（秒）",1,10,m.换色间隔,v=>m.换色间隔=v);
                 Number("攻击间隔（秒）",.2f,10,m.开火间隔,v=>m.开火间隔=v);Number("连发数量",1,5,m.连发,v=>m.连发=Mathf.RoundToInt(v));Number("连发间隔（秒）",.1f,.5f,m.连发间隔,v=>m.连发间隔=v);
             }else{
-                if(h.arena.IsPolarity){ActionButton("进入下一波",h.arena.NextWave);if(h.arena.mode==Arena.Mode.极性战斗){ActionButton("波次模式",()=>h.arena.SetMode(0));ActionButton("无限补怪",()=>h.arena.SetMode(1));ActionButton("静止木桩",()=>h.arena.SetMode(2));}}
+                if(h.arena.IsPolarity && !h.InHarbour && !h.InNexus){ActionButton("进入下一波",h.arena.NextWave);if(h.arena.mode==Arena.Mode.极性战斗){ActionButton("波次模式",()=>h.arena.SetMode(0));ActionButton("无限补怪",()=>h.arena.SetMode(1));ActionButton("静止木桩",()=>h.arena.SetMode(2));}}
                 foreach(var s in h.arena.library.关卡)ActionButton(ArenaNames.Display(s),()=>SceneManager.LoadScene(s));
                 foreach(var path in h.arena.library.自建关卡路径)ActionButton(System.IO.Path.GetFileNameWithoutExtension(path),()=>SceneManager.LoadScene(path.Substring(0,path.Length-6)));
             }

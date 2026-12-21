@@ -45,9 +45,13 @@ namespace DarkWoods
         float progress;
         Vector3 shakeOffset;
         float nextHitTime;
-        AudioSource audioOut;
+        static readonly System.Collections.Generic.Dictionary<string, AudioClip> clipCache = new();
+        AudioSource[] audioPool;
+        int audioCursor;
         MaterialPropertyBlock lampBlock;
         BoxCollider headBox;
+        Vector3 prevHeadWorldPos;
+        bool hasPrevHeadWorldPos;
 
         Vector3 Axis => 移动方向.sqrMagnitude > 0.0001f ? 移动方向.normalized : Vector3.forward;
 
@@ -62,6 +66,7 @@ namespace DarkWoods
 
         void OnEnable()
         {
+            hasPrevHeadWorldPos = false;
             SyncGeometry();
             if (Application.IsPlaying(gameObject))
             {
@@ -77,13 +82,36 @@ namespace DarkWoods
 
         void EnsureAudio()
         {
-            if (audioOut) return;
-            audioOut = GetComponent<AudioSource>();
-            if (!audioOut) audioOut = gameObject.AddComponent<AudioSource>();
-            audioOut.spatialBlend = 1f;
-            audioOut.minDistance = 3f;
-            audioOut.maxDistance = 26f;
-            audioOut.playOnAwake = false;
+            if (audioPool != null) return;
+            audioPool = new AudioSource[3];
+            var existing = GetComponents<AudioSource>();
+            for (int i = 0; i < audioPool.Length; i++)
+            {
+                var src = i < existing.Length && existing[i] ? existing[i] : gameObject.AddComponent<AudioSource>();
+                src.spatialBlend = 1f;
+                src.minDistance = 3f;
+                src.maxDistance = 26f;
+                src.playOnAwake = false;
+                audioPool[i] = src;
+            }
+        }
+
+        AudioSource NextAudioSource(float pitch)
+        {
+            EnsureAudio();
+            for (int i = 0; i < audioPool.Length; i++)
+            {
+                var candidate = audioPool[(audioCursor + i) % audioPool.Length];
+                if (candidate && !candidate.isPlaying) { audioCursor = (audioCursor + i + 1) % audioPool.Length; return candidate; }
+            }
+            for (int i = 0; i < audioPool.Length; i++)
+            {
+                var candidate = audioPool[(audioCursor + i) % audioPool.Length];
+                if (candidate && Mathf.Approximately(candidate.pitch, pitch)) { audioCursor = (audioCursor + i + 1) % audioPool.Length; return candidate; }
+            }
+            var chosen = audioPool[audioCursor];
+            audioCursor = (audioCursor + 1) % audioPool.Length;
+            return chosen;
         }
 
         public void 启动()
@@ -98,6 +126,7 @@ namespace DarkWoods
             cycle = null;
             CurrentStage = Stage.待机;
             shakeOffset = Vector3.zero;
+            hasPrevHeadWorldPos = false;
             ApplyHeadPose(0f, Vector3.zero);
             UpdateLamp(0f);
         }
@@ -115,10 +144,8 @@ namespace DarkWoods
             if (锤头)
             {
                 if (!Application.isPlaying)
-                {
                     锤头.localPosition = Vector3.zero;
-                    锤头.localRotation = look;
-                }
+                锤头.localRotation = look;
                 var body = 锤头.Find("锤体");
                 if (body) body.localScale = 锤头尺寸;
                 headBox = 锤头.GetComponent<BoxCollider>();
@@ -146,11 +173,16 @@ namespace DarkWoods
 
         void PlayClip(string resourceName, float volume, float pitch = 1f)
         {
-            if (!audioOut) return;
-            var clip = Resources.Load<AudioClip>("FieldAudio/" + resourceName);
-            if (!clip) return;
-            audioOut.pitch = pitch;
-            audioOut.PlayOneShot(clip, volume);
+            if (!clipCache.TryGetValue(resourceName, out var clip) || !clip)
+            {
+                clip = Resources.Load<AudioClip>("FieldAudio/" + resourceName);
+                if (!clip) return;
+                clipCache[resourceName] = clip;
+            }
+            var src = NextAudioSource(pitch);
+            if (!src) return;
+            src.pitch = pitch;
+            src.PlayOneShot(clip, volume);
         }
 
         IEnumerator HammerCycle()
@@ -248,6 +280,11 @@ namespace DarkWoods
                 return;
             }
             CheckPlayerHit();
+            if (锤头)
+            {
+                prevHeadWorldPos = 锤头.position;
+                hasPrevHeadWorldPos = true;
+            }
         }
 
         void CheckPlayerHit()
@@ -263,12 +300,23 @@ namespace DarkWoods
             float radius = cc ? cc.radius : 0.34f;
             float height = cc ? cc.height : 1.8f;
 
-            Vector3 half = 锤头尺寸 * 0.5f + new Vector3(radius, 0.05f, radius);
-            Vector3 pLow = 锤头.InverseTransformPoint(player.transform.position + Vector3.up * 0.3f);
-            Vector3 pMid = 锤头.InverseTransformPoint(player.transform.position + Vector3.up * (height * 0.55f));
-            Vector3 pHigh = 锤头.InverseTransformPoint(player.transform.position + Vector3.up * (height - 0.25f));
+            Vector3 pad = new Vector3(
+                AxisPad(锤头.TransformVector(Vector3.right), radius, 0.05f),
+                AxisPad(锤头.TransformVector(Vector3.up), radius, 0.05f),
+                AxisPad(锤头.TransformVector(Vector3.forward), radius, 0.05f));
+            Vector3 half = 锤头尺寸 * 0.5f + pad;
+            Vector3 sweepWorld = hasPrevHeadWorldPos ? 锤头.position - prevHeadWorldPos : Vector3.zero;
+            bool ProbeSwept(Vector3 worldPt)
+            {
+                Vector3 endLocal = 锤头.InverseTransformPoint(worldPt);
+                if (sweepWorld.sqrMagnitude < 1e-6f) return Inside(endLocal, half);
+                Vector3 startLocal = 锤头.InverseTransformPoint(worldPt + sweepWorld);
+                return SegmentIntersectsBox(startLocal, endLocal, half);
+            }
 
-            bool hit = Inside(pLow, half) || Inside(pMid, half) || Inside(pHigh, half);
+            bool hit = ProbeSwept(player.transform.position + Vector3.up * 0.3f)
+                || ProbeSwept(player.transform.position + Vector3.up * (height * 0.55f))
+                || ProbeSwept(player.transform.position + Vector3.up * (height - 0.25f));
             if (!hit) return;
 
             nextHitTime = Time.time + 命中冷却;
@@ -279,14 +327,57 @@ namespace DarkWoods
             }
             else
             {
-                Vector3 knockDir = transform.TransformDirection(Axis);
-                player.Hit(撞击伤害, 0, Shot.机械鼠, knockDir);
+                Vector3 axisWorld = transform.TransformDirection(Axis);
+                Vector3 knockDir = CurrentStage == Stage.收回 ? -axisWorld : axisWorld;
+                Vector3 horizontalKnock = new Vector3(knockDir.x, 0f, knockDir.z);
+                if (CurrentStage == Stage.砸底停顿 || horizontalKnock.sqrMagnitude < 1e-4f)
+                {
+                    Vector3 away = player.transform.position - 锤头.position;
+                    away.y = 0f;
+                    if (away.sqrMagnitude > 1e-4f) knockDir = away.normalized;
+                }
+                player.Hit(撞击伤害, -1, Shot.近战, knockDir);
                 player.ApplyKnockback(knockDir, 击退力度, 0.28f);
             }
         }
 
+        static float AxisPad(Vector3 worldAxis, float radius, float verticalPad)
+        {
+            float len = worldAxis.magnitude;
+            if (len < 1e-4f) return radius;
+            Vector3 n = worldAxis / len;
+            float uy = Mathf.Abs(n.y);
+            float uh = Mathf.Sqrt(Mathf.Max(0f, 1f - uy * uy));
+            return (radius * uh + verticalPad * uy) / len;
+        }
+
         static bool Inside(Vector3 p, Vector3 half) =>
             Mathf.Abs(p.x) <= half.x && Mathf.Abs(p.y) <= half.y && Mathf.Abs(p.z) <= half.z;
+
+        static bool SegmentIntersectsBox(Vector3 a, Vector3 b, Vector3 half)
+        {
+            float tMin = 0f, tMax = 1f;
+            Vector3 d = b - a;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                float av = a[axis], dv = d[axis], h = half[axis];
+                if (Mathf.Abs(dv) < 1e-6f)
+                {
+                    if (av < -h || av > h) return false;
+                }
+                else
+                {
+                    float inv = 1f / dv;
+                    float t1 = (-h - av) * inv;
+                    float t2 = (h - av) * inv;
+                    if (t1 > t2) (t1, t2) = (t2, t1);
+                    tMin = Mathf.Max(tMin, t1);
+                    tMax = Mathf.Min(tMax, t2);
+                    if (tMin > tMax) return false;
+                }
+            }
+            return true;
+        }
 
         void OnDrawGizmos()
         {

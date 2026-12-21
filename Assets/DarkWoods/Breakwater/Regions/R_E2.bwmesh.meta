@@ -8,3 +8,53 @@ ScriptedImporter:
   assetBundleName: 
   assetBundleVariant: 
   script: {fileID: 11500000, guid: 14d602984c98fe940933b8ab9e0c24ee, type: 3}
+  roads:
+    eastWest:
+      lanes: 10
+      laneWidth: 3.75
+      pavement: 3
+      median: 0
+    northSouth:
+      lanes: 10
+      laneWidth: 3.75
+      pavement: 3
+      median: 0
+  origins:
+  - id: P0000
+    origin: {x: 27.145477, y: 0.0020313263, z: -189}
+  - id: P0001
+    origin: {x: 24, y: 2.0299988, z: -202}
+  - id: P0002
+    origin: {x: 24, y: 2.0299988, z: -197}
+  - id: P0003
+    origin: {x: 26, y: 0.17000008, z: -203}
+  - id: P0004
+    origin: {x: 26, y: 0.17000008, z: -201.55}
+  - id: P0005
+    origin: {x: 26, y: 0.17000008, z: -200.1}
+  - id: P0006
+    origin: {x: 23.744999, y: 0.17000008, z: -228}
+  - id: P0007
+    origin: {x: 35.42966, y: 12.025999, z: -204.45401}
+  - id: P0008
+    origin: {x: 25.362978, y: 0.0020313263, z: -176.2025}
+  - id: P0009
+    origin: {x: 40, y: 12.02, z: -204.15799}
+  - id: P0010
+    origin: {x: 40.887024, y: 0.0020313263, z: -189.10251}
+  - id: P0029
+    origin: {x: 40.887024, y: 0.0020313263, z: -177.75}
+  - id: P0031
+    origin: {x: 36, y: 0.148, z: -171.14386}
+  - id: P0044
+    origin: {x: 50.273777, y: 0.148, z: -172.77289}
+  - id: P0045
+    origin: {x: 48.5, y: 0.16000009, z: -171}
+  - id: P0046
+    origin: {x: 32.942043, y: 0.148, z: -172.66391}
+  - id: P0047
+    origin: {x: 31, y: 0.16000009, z: -171}
+  - id: P0048
+    origin: {x: 20, y: 0.12999988, z: -234.78601}
+  - id: P0049
+    origin: {x: 5.214, y: 0.12999988, z: -180}

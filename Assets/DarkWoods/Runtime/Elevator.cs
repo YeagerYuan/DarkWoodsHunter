@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace DarkWoods
 {
-    [DisallowMultipleComponent, AddComponentMenu("DarkWoods/升降梯")]
+    [DefaultExecutionOrder(50), DisallowMultipleComponent, AddComponentMenu("DarkWoods/升降梯")]
     public class Elevator : MonoBehaviour
     {
         public enum State { 在底部, 上升中, 在顶部, 下降中 }
@@ -49,13 +49,26 @@ namespace DarkWoods
         float progress;         // 0 = 底部, 1 = 顶部
         float targetProgress;   // 0 或 1
         float standTimer;
+        bool waitStepOffAtBottom;
         Collider[] platformColliders;
         bool ignoringPlayer;
         CharacterController ignoredMotor;
         AudioSource driveAudio;
+        readonly RailAudio railAudio = new();
         MaterialPropertyBlock lampBlock;
 
+        static readonly List<Elevator> activeElevators = new();
         Transform Platform => 移动平台 ? 移动平台 : transform;
+
+        void OnEnable() { if (!activeElevators.Contains(this)) activeElevators.Add(this); }
+        public static float CurrentUpwardSpeed(Hunter player)
+        {
+            if (!player) return 0f;
+            foreach (var e in activeElevators)
+                if (e && e.CurrentState == State.上升中 && e.IsPlayerStandingOnPlatform(player))
+                    return Mathf.Max(0f, e.上升速度);
+            return 0f;
+        }
 
         void Awake()
         {
@@ -66,7 +79,8 @@ namespace DarkWoods
 
         void OnDisable()
         {
-            if (driveAudio) driveAudio.Stop();
+            activeElevators.Remove(this);
+            railAudio.Halt();
             RestorePlayerCollision();
         }
 
@@ -87,6 +101,7 @@ namespace DarkWoods
             }
             if (state == State.在底部)
             {
+                waitStepOffAtBottom = false;
                 targetProgress = 1f;
                 return true;
             }
@@ -98,12 +113,20 @@ namespace DarkWoods
         void Update()
         {
             var player = Hunter.Current;
+            if (player && player.gameObject.scene != gameObject.scene) player = null;
             var motor = player ? player.GetComponent<CharacterController>() : null;
 
-            bool standingOnTop = player && player.health > 0 && IsPlayerStandingOnPlatform(player);
+            bool moving = !Mathf.Approximately(progress, targetProgress);
+            bool descending = targetProgress < progress;
+            bool rising = targetProgress > progress;
+            bool alivePlayer = player && player.health > 0;
+            bool standingOnTop = alivePlayer && IsPlayerStandingOnPlatform(player, motor, descending);
 
-            // 1. 在底部时，玩家走上升降梯自动触发上升
-            if (踏上自动上升 && CurrentState == State.在底部)
+            if (CurrentState == State.在底部 && !standingOnTop)
+                waitStepOffAtBottom = false;
+
+            // 1. 在底部时，玩家走上升降梯自动触发上升（乘梯降到底部后需先离开再踏上，避免自动弹回）
+            if (踏上自动上升 && !ignoringPlayer && !waitStepOffAtBottom && CurrentState == State.在底部)
             {
                 if (standingOnTop)
                 {
@@ -125,8 +148,9 @@ namespace DarkWoods
             }
 
             // 2. 计算本帧垂直运动
-            bool moving = !Mathf.Approximately(progress, targetProgress);
-            bool descending = targetProgress < progress;
+            moving = !Mathf.Approximately(progress, targetProgress);
+            descending = targetProgress < progress;
+            rising = targetProgress > progress;
 
             // 3. 下降穿人保护：若正在下降且玩家位于平台下方或与平台重叠（而非站在顶面上），临时忽略碰撞让升降梯无伤穿过玩家
             UpdatePassThrough(player, motor, descending, standingOnTop);
@@ -134,19 +158,59 @@ namespace DarkWoods
             if (moving)
             {
                 float height = Mathf.Max(0.5f, 上升高度);
-                float speed = targetProgress > progress ? Mathf.Max(0.2f, 上升速度) : Mathf.Max(0.2f, 下降速度);
+                float speed = rising ? Mathf.Max(0.2f, 上升速度) : Mathf.Max(0.2f, 下降速度);
                 float step = (speed / height) * Time.deltaTime;
                 float prevProgress = progress;
                 progress = Mathf.MoveTowards(progress, targetProgress, step);
 
-                Vector3 prevWorldPos = Platform.position;
-                Platform.localPosition = baseLocalPos + Vector3.up * (progress * height);
-                Vector3 worldDelta = Platform.position - prevWorldPos;
+                bool canMovePlayer = alivePlayer && !ignoringPlayer && motor && motor.enabled;
+                Vector3 prevLocalFeet = Vector3.zero;
+                bool inHorizBefore = canMovePlayer && IsPlayerInHorizontalStandingBounds(player, motor, out prevLocalFeet);
+                float topY = 平台尺寸.y;
+                float bottomTol = Mathf.Min(0.16f, topY * 0.5f);
 
-                // 玩家稳稳站在平台顶面时，同步携带玩家平滑上下（不抖动、不漏脚）
-                if (standingOnTop && !ignoringPlayer && motor && motor.enabled && worldDelta.sqrMagnitude > 0f)
+                Vector3 prevWorldPos = Platform.position;
+                Vector3 targetLocalPos = baseLocalPos + Vector3.up * (progress * height);
+                Vector3 targetWorldPos = Platform.parent ? Platform.parent.TransformPoint(targetLocalPos) : targetLocalPos;
+                Vector3 worldDelta = targetWorldPos - prevWorldPos;
+
+                if (canMovePlayer && worldDelta.sqrMagnitude > 0f)
                 {
-                    motor.Move(worldDelta);
+                    if (rising)
+                    {
+                        bool carried = false;
+                        bool notJumpingAway = player.VerticalSpeed <= speed + 0.25f;
+                        if (standingOnTop && notJumpingAway && prevLocalFeet.y <= topY + 0.12f && (player.Grounded || prevLocalFeet.y <= topY + 0.04f))
+                        {
+                            motor.Move(worldDelta);
+                            carried = true;
+                        }
+                        Platform.localPosition = targetLocalPos;
+                        if (!carried && inHorizBefore && prevLocalFeet.y >= topY - bottomTol && notJumpingAway)
+                        {
+                            Vector3 afterLocalFeet = Platform.InverseTransformPoint(player.transform.position);
+                            if (afterLocalFeet.y < topY)
+                            {
+                                motor.Move(Platform.up * ((topY - afterLocalFeet.y) + 0.005f));
+                                player.SettleOnPlatform();
+                            }
+                        }
+                        Physics.SyncTransforms();
+                    }
+                    else
+                    {
+                        Platform.localPosition = targetLocalPos;
+                        Physics.SyncTransforms();
+                        if (standingOnTop && !player.Rising)
+                        {
+                            motor.Move(worldDelta);
+                        }
+                    }
+                }
+                else
+                {
+                    Platform.localPosition = targetLocalPos;
+                    Physics.SyncTransforms();
                 }
 
                 DriveSound(true);
@@ -158,6 +222,7 @@ namespace DarkWoods
                 else if (progress <= 0f && prevProgress > 0f)
                 {
                     DriveSound(false);
+                    waitStepOffAtBottom = standingOnTop || (alivePlayer && IsPlayerStandingOnPlatform(player, motor, false));
                     ReachedBottom?.Invoke();
                 }
             }
@@ -169,20 +234,44 @@ namespace DarkWoods
             SyncLamp();
         }
 
-        bool IsPlayerStandingOnPlatform(Hunter player)
+        bool IsPlatformCollider(Collider col) => col && col.transform.IsChildOf(Platform);
+
+        bool IsPlayerInHorizontalStandingBounds(Hunter player, CharacterController motor, out Vector3 localFeet)
         {
-            Vector3 localFeet = Platform.InverseTransformPoint(player.transform.position);
-            float halfX = 平台尺寸.x * 0.5f + 0.12f;
-            float halfZ = 平台尺寸.z * 0.5f + 0.12f;
-            float topY = 平台尺寸.y;
-            return Mathf.Abs(localFeet.x) <= halfX &&
-                   Mathf.Abs(localFeet.z) <= halfZ &&
-                   localFeet.y >= topY - 0.35f &&
-                   localFeet.y <= topY + 0.55f;
+            localFeet = Platform.InverseTransformPoint(player.transform.position);
+            float coreX = 平台尺寸.x * 0.5f;
+            float coreZ = 平台尺寸.z * 0.5f;
+            float absX = Mathf.Abs(localFeet.x);
+            float absZ = Mathf.Abs(localFeet.z);
+            if (absX <= coreX && absZ <= coreZ) return true;
+
+            float radius = motor ? motor.radius : 0.34f;
+            if (absX > coreX + radius || absZ > coreZ + radius) return false;
+
+            if (Physics.Raycast(player.transform.position + Vector3.up * 0.08f, Vector3.down, out var footHit, 0.22f, -1, QueryTriggerInteraction.Ignore)
+                && !IsPlatformCollider(footHit.collider))
+                return false;
+
+            return true;
         }
 
-        bool IsPlayerUnderOrInsidePlatform(Hunter player, CharacterController motor)
+        bool IsPlayerStandingOnPlatform(Hunter player, CharacterController motor = null, bool descending = false)
         {
+            if (!player || player.gameObject.scene != gameObject.scene) return false;
+            if (!motor) motor = player.GetComponent<CharacterController>();
+            if (!IsPlayerInHorizontalStandingBounds(player, motor, out var localFeet)) return false;
+
+            float topY = 平台尺寸.y;
+            float bottomTol = Mathf.Min(0.16f, topY * 0.5f);
+            float topTol = descending ? 0.14f : 0.24f;
+            if (localFeet.y < topY - bottomTol || localFeet.y > topY + topTol) return false;
+            if (descending && localFeet.y > topY + 0.05f && !player.Grounded) return false;
+            return true;
+        }
+
+        bool IsPlayerUnderOrInsidePlatform(Hunter player, CharacterController motor, bool descending, bool currentlyIgnoring)
+        {
+            if (!player || player.gameObject.scene != gameObject.scene) return false;
             float radius = motor ? motor.radius : 0.34f;
             float height = motor ? motor.height : 1.8f;
             Vector3 localFeet = Platform.InverseTransformPoint(player.transform.position);
@@ -190,12 +279,13 @@ namespace DarkWoods
             float halfZ = 平台尺寸.z * 0.5f + radius + 0.08f;
             if (Mathf.Abs(localFeet.x) > halfX || Mathf.Abs(localFeet.z) > halfZ) return false;
 
+            float topY = 平台尺寸.y;
             float playerBottom = localFeet.y;
             float playerTop = localFeet.y + height;
-            // 玩家身体在平台底面之下或与平台厚板相交，且脚不在平台顶面上方
-            bool feetBelowTop = playerBottom < 平台尺寸.y - 0.25f;
-            bool nearOrOverlapping = playerTop >= -0.95f && playerBottom <= 平台尺寸.y + 0.05f;
-            return feetBelowTop && nearOrOverlapping;
+            // 进入穿人与解除穿人采用滞回阈值：消除高度死区，并确保双脚未脱离厚板顶面前不提前恢复碰撞
+            float topThreshold = currentlyIgnoring ? topY - 0.01f : topY - 0.02f;
+            float belowMargin = descending ? -0.95f : -0.05f;
+            return playerBottom < topThreshold && playerTop >= belowMargin;
         }
 
         void UpdatePassThrough(Hunter player, CharacterController motor, bool descending, bool standingOnTop)
@@ -206,7 +296,7 @@ namespace DarkWoods
                 return;
             }
 
-            bool underOrInside = IsPlayerUnderOrInsidePlatform(player, motor);
+            bool underOrInside = IsPlayerUnderOrInsidePlatform(player, motor, descending, ignoringPlayer);
             if (descending && !standingOnTop && underOrInside)
             {
                 SetPlayerCollisionIgnored(motor, true);
@@ -258,9 +348,7 @@ namespace DarkWoods
                 driveAudio.volume = 0.45f;
                 driveAudio.clip = Resources.Load<AudioClip>("FieldAudio/Door");
             }
-            if (!driveAudio) return;
-            if (!playing) { if (driveAudio.isPlaying) driveAudio.Stop(); }
-            else if (!driveAudio.isPlaying && driveAudio.clip) driveAudio.Play();
+            railAudio.Move(this, driveAudio, playing);
         }
 
         void SyncLamp()

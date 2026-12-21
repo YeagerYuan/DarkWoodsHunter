@@ -28,9 +28,9 @@ namespace DarkWoods
         // Neutral weapons and melee pass null. Only the two polarity pistols carry a color.
         public bool Strike(GateColor? gun){
             if(!isActiveAndEnabled || Remaining==0)return false;
-            if(颜色==BarrierColor.红色 && gun!=GateColor.红色 || 颜色==BarrierColor.蓝色 && gun!=GateColor.蓝色)return false;
+            if(颜色==BarrierColor.红色 && gun!=GateColor.红色 || 颜色==BarrierColor.蓝色 && gun!=GateColor.蓝色 || 颜色==BarrierColor.黑色 && gun!=null)return false;
             hits++;
-            if(Remaining==0){gameObject.SetActive(false);Destroy(gameObject);}
+            if(Remaining==0){ImpactPrint.DetachUnder(transform);gameObject.SetActive(false);Destroy(gameObject);}
             return true;
         }
     }

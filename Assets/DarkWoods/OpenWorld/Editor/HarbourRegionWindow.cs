@@ -151,6 +151,11 @@ namespace DarkWoods.EditorTools
                 normal = { textColor = new Color(1, 0.92f, 0.72f) }
             };
 
+            float avenue = HarbourGrid.Layout.eastWest.Half * 2 * cell / HarbourGrid.Cell;
+            float north = HarbourGrid.Layout.northSouth.Half * 2 * cell / HarbourGrid.Cell;
+            var street = new Color(.91f,.77f,.45f,.22f);
+            EditorGUI.DrawRect(new Rect(gridRect.x,gridRect.center.y-avenue/2,size,avenue),street);
+            EditorGUI.DrawRect(new Rect(gridRect.center.x-north/2,gridRect.y,north,size),street);
             // 行标（北 8 → 南 1）与列标（西 A → 东 H）
             for (int r = 0; r < 8; r++)
             {
@@ -165,7 +170,10 @@ namespace DarkWoods.EditorTools
                 for (int r = 0; r < 8; r++)
                 {
                     int drawRow = 7 - r;
-                    var cr = new Rect(gridRect.x + c * cell + 1.5f, gridRect.y + drawRow * cell + 1.5f, cell - 3f, cell - 3f);
+                    var plot = HarbourGrid.Plot(c, r);
+                    float ppm = cell / HarbourGrid.Cell;
+                    var cr = new Rect(gridRect.x + (plot.xMin-HarbourGrid.Origin)*ppm,
+                        gridRect.y + (HarbourGrid.Max-plot.yMax)*ppm, plot.width*ppm, plot.height*ppm);
                     var entry = catalog.Find(c, r);
                     bool opened = entry != null && IsSceneOpen(entry.场景路径);
                     bool selected = c == selCol && r == selRow;

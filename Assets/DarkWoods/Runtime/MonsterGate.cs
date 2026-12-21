@@ -14,6 +14,17 @@ namespace DarkWoods
         public PlayerRegion 位置触发点;
         public ColorGate 颜色门;
 
+        public bool IsAlreadySatisfied()
+        {
+            return 条件 switch
+            {
+                EncounterSignal.颜色门全开 => 颜色门 && 颜色门.HasOpened && !颜色门.限时门,
+                EncounterSignal.普通门或怪物门全开 => 双扇门 && 双扇门.FullyOpen,
+                EncounterSignal.进入位置区域 => 位置触发点 && 位置触发点.IsInside,
+                _ => false
+            };
+        }
+
         public void Listen(Action action, bool enable)
         {
             switch (条件)
@@ -72,7 +83,7 @@ namespace DarkWoods
         public string Status => !started ? "战斗门已锁定" : living.Exists(Alive) ? $"清除第 {WavesStarted}/{Mathf.Max(1, TotalWaves)} 波敌人" : "等待波次触发";
         readonly List<Monster> living = new();
         Arena arena;
-        bool started, initialized;
+        bool started, initialized, nextSignaled;
         WaveCondition waiting;
         static bool Alive(Monster monster) => monster && monster.health > 0;
 
@@ -100,14 +111,17 @@ namespace DarkWoods
             if (waiting != null) waiting.Listen(OnNextSignal, false);
         }
 
-        void Start()
+        void Start() => HarbourWorld.WhenReady(InitializeGate);
+
+        void InitializeGate()
         {
+            if (!this) return;
             foreach (var a in FindObjectsByType<Arena>(FindObjectsSortMode.None))
-                if (a.gameObject.scene == gameObject.scene) { arena = a; break; }
+                if (HarbourWorld.SameWorld(a.gameObject, gameObject)) { arena = a; break; }
             BindSpawnPoints();
             initialized = true;
             if (骷髅标志) 骷髅标志.SetActive(true);
-            if (遭遇启动条件.条件 == EncounterSignal.自动) Activate();
+            if (遭遇启动条件.条件 == EncounterSignal.自动 || 遭遇启动条件.IsAlreadySatisfied()) Activate();
         }
 
         public void Activate()
@@ -122,12 +136,40 @@ namespace DarkWoods
         {
             if (waiting != null) waiting.Listen(OnNextSignal, false);
             waiting = WavesStarted < 波次.Count ? 波次[WavesStarted].开始条件 : null;
-            if (waiting != null) waiting.Listen(OnNextSignal, true);
+            if (waiting != null)
+            {
+                waiting.Listen(OnNextSignal, true);
+                if (waiting.IsAlreadySatisfied()) nextSignaled = true;
+            }
+        }
+
+        public void ResetEncounter()
+        {
+            if (Unlocked || !started || !initialized) return;
+            foreach (var m in living)
+                if (m) { m.CleanupSummons(); m.health = 0; m.gameObject.SetActive(false); Destroy(m.gameObject); }
+            living.Clear();
+            WavesStarted = 0;
+            nextSignaled = false;
+            if (waiting != null) { waiting.Listen(OnNextSignal, false); waiting = null; }
+            if (遭遇启动条件.条件 == EncounterSignal.自动 || 遭遇启动条件.IsAlreadySatisfied())
+            {
+                started = true;
+                WatchNext();
+                if (waiting != null && waiting.IsAlreadySatisfied()) nextSignaled = true;
+            }
+            else
+            {
+                started = false;
+                遭遇启动条件.Listen(Activate, true);
+            }
         }
 
         void OnNextSignal()
         {
-            if (initialized && started && !Unlocked && !living.Exists(Alive)) BeginWave();
+            if (!initialized || !started || Unlocked) return;
+            if (!living.Exists(Alive)) BeginWave();
+            else nextSignaled = true;
         }
 
         void Update()
@@ -138,13 +180,18 @@ namespace DarkWoods
                 Unlocked = true;
                 if (骷髅标志) 骷髅标志.SetActive(false);
             }
-            else if (waiting == null || waiting.条件 == EncounterSignal.自动) BeginWave();
+            else if (waiting == null || waiting.条件 == EncounterSignal.自动 || nextSignaled)
+            {
+                nextSignaled = false;
+                BeginWave();
+            }
         }
 
         void BeginWave()
         {
             int total = TotalWaves;
             if (!arena || WavesStarted >= total) return;
+            nextSignaled = false;
             int waveNumber = ++WavesStarted;
             living.Clear();
 

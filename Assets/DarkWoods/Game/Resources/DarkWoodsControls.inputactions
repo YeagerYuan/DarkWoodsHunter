@@ -204,7 +204,7 @@
           "initialStateCheck": false
         },
         {
-          "name": "Dash",
+          "name": "CycleGun",
           "type": "Button",
           "id": "0386d6cb-6e64-527f-8b48-fdcb80b14beb",
           "expectedControlType": "Button",
@@ -503,7 +503,7 @@
         {
           "name": "",
           "id": "315b7e9c-6eb7-560f-8aec-fbe1e83e7534",
-          "path": "<Keyboard>/e",
+          "path": "<Keyboard>/f",
           "interactions": "",
           "processors": "",
           "groups": "",
@@ -672,7 +672,7 @@
           "interactions": "",
           "processors": "",
           "groups": "",
-          "action": "Dash",
+          "action": "CycleGun",
           "isComposite": false,
           "isPartOfComposite": false
         }

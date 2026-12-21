@@ -8,7 +8,8 @@ namespace DarkWoods
     public static class HarbourRoadGraph
     {
         public const int Lines = 9; // 0..8 对应 -320, -240, ..., 320
-        public const float LaneOffset = 2.35f; // 靠右行驶偏移（半路宽 5.5m，车道中心约 2.35m）
+        public static float Offset(Vector3 node, Vector2Int dir, int lane=-1)
+            => HarbourGrid.LaneCenter(dir.x == 0 ? node.x : node.z, dir.x != 0, lane);
         const float CornerRadius = 6.2f;
 
         static Vector3 NodePos(int ix, int iz) => new(HarbourGrid.Origin + ix * HarbourGrid.Cell, 0, HarbourGrid.Origin + iz * HarbourGrid.Cell);
@@ -16,7 +17,7 @@ namespace DarkWoods
         public static bool TryPickRoadPoint(Vector3 world, out Vector3 snapped)
         {
             snapped = HarbourGrid.NearestRoadPoint(world);
-            if (!HarbourGrid.OnRoad(world, HarbourGrid.RoadHalf + 1.2f)) return false;
+            if (!HarbourGrid.OnRoad(world, 1.2f)) return false;
             snapped.y = 0;
             return true;
         }
@@ -29,7 +30,7 @@ namespace DarkWoods
             public Vector3 point;
         }
 
-        static Snap ProjectToRoad(Vector3 p)
+        static Snap ProjectToRoad(Vector3 p, Vector3? heading = null)
         {
             float cx = Mathf.Clamp(p.x, HarbourGrid.Origin, HarbourGrid.Max);
             float cz = Mathf.Clamp(p.z, HarbourGrid.Origin, HarbourGrid.Max);
@@ -37,7 +38,18 @@ namespace DarkWoods
             int iz = Mathf.Clamp(Mathf.RoundToInt((cz - HarbourGrid.Origin) / HarbourGrid.Cell), 0, Lines - 1);
             float rx = HarbourGrid.Origin + ix * HarbourGrid.Cell;
             float rz = HarbourGrid.Origin + iz * HarbourGrid.Cell;
-            bool horiz = Mathf.Abs(cz - rz) <= Mathf.Abs(cx - rx);
+            bool inVert = Mathf.Abs(cx - rx) <= HarbourGrid.HalfWidth(rx, false) + .5f;
+            bool inHoriz = Mathf.Abs(cz - rz) <= HarbourGrid.HalfWidth(rz, true) + .5f;
+            bool horiz;
+            if (inVert && inHoriz && heading.HasValue && (Mathf.Abs(heading.Value.x) + Mathf.Abs(heading.Value.z)) > .05f)
+            {
+                horiz = Mathf.Abs(heading.Value.x) >= Mathf.Abs(heading.Value.z);
+            }
+            else
+            {
+                var projected = HarbourGrid.NearestRoadPoint(p);
+                horiz = Mathf.Abs(projected.z - rz) < .001f;
+            }
 
             var s = new Snap { horizontal = horiz };
             if (horiz)
@@ -62,7 +74,7 @@ namespace DarkWoods
         // 计算从 start 到 end 的靠右车道平滑路点序列（世界坐标，y 保持路面附近）。
         public static List<Vector3> BuildRoute(Vector3 start, Vector3 forward, Vector3 end)
         {
-            var sSnap = ProjectToRoad(start);
+            var sSnap = ProjectToRoad(start, forward);
             var eSnap = ProjectToRoad(end);
 
             var centerline = new List<Vector3>();
@@ -141,7 +153,7 @@ namespace DarkWoods
             if (laned.Count > 0)
             {
                 var p0 = new Vector3(start.x, 0, start.z);
-                if ((laned[0] - p0).sqrMagnitude > 4f)
+                if ((sSnap.point - p0).sqrMagnitude > .01f && (laned[0] - p0).sqrMagnitude > 4f)
                 {
                     var dir0 = laned.Count > 1 ? (laned[1] - laned[0]).normalized : (laned[0] - p0).normalized;
                     if (Vector3.Dot(laned[0] - p0, dir0) > -2f)
@@ -221,7 +233,8 @@ namespace DarkWoods
             {
                 var d = pts[i + 1] - pts[i]; d.y = 0;
                 if (d.sqrMagnitude < .001f) d = Vector3.forward; else d.Normalize();
-                var right = new Vector3(d.z, 0, -d.x) * LaneOffset; // 右手侧（+Y 向上，forward × up? wait: Cross(up, forward) = (d.z, 0, -d.x)）
+                float axis = Mathf.Abs(d.x) > .5f ? pts[i].z : pts[i].x;
+                var right = new Vector3(d.z, 0, -d.x) * HarbourGrid.LaneCenter(axis, Mathf.Abs(d.x) > .5f);
                 segDir[i] = d;
                 segA[i] = pts[i] + right;
                 segB[i] = pts[i + 1] + right;
@@ -244,14 +257,28 @@ namespace DarkWoods
             {
                 if (i == segs - 1)
                 {
-                    AddSampled(curStart, segB[i]);
+                    if (Vector3.Dot(segB[i] - curStart, segDir[i]) > .25f)
+                        AddSampled(curStart, segB[i]);
                     break;
                 }
-                // 计算当前段右行线与下一段右行线的交点（转角控制点）
+                // 计算当前段右行线与下一段右行线的交点（转角控制点），用有向投影防止十车道右转倒刺
                 Vector3 corner = Intersect2D(segA[i], segDir[i], segA[i + 1], segDir[i + 1], pts[i + 1]);
-                float len1 = Vector3.Distance(curStart, corner);
-                float len2 = Vector3.Distance(corner, segB[i + 1]);
-                float r = Mathf.Min(CornerRadius, len1 * .42f, len2 * .42f);
+                float len1 = Vector3.Dot(corner - curStart, segDir[i]);
+                float len2 = Vector3.Dot(segB[i + 1] - corner, segDir[i + 1]);
+                if (len1 <= .25f || len2 <= .25f)
+                {
+                    Vector3 safeCorner = len1 > .25f ? corner : curStart;
+                    if (len1 > .25f) AddSampled(curStart, safeCorner);
+                    float forwardOnNext = Mathf.Max(0f, Vector3.Dot(safeCorner - segA[i + 1], segDir[i + 1]));
+                    float nextSegLen = Mathf.Max(0f, Vector3.Dot(segB[i + 1] - segA[i + 1], segDir[i + 1]));
+                    float mergeLead = Mathf.Min(Mathf.Max(6f, Mathf.Abs(len1) * 1.2f), Mathf.Max(0f, nextSegLen - forwardOnNext));
+                    Vector3 nextAnchor = segA[i + 1] + segDir[i + 1] * (forwardOnNext + mergeLead);
+                    if ((nextAnchor - safeCorner).sqrMagnitude > .25f) AddSampled(safeCorner, nextAnchor);
+                    curStart = nextAnchor;
+                    continue;
+                }
+                bool avenue = HarbourGrid.IsAvenue(pts[i+1].x) || HarbourGrid.IsAvenue(pts[i+1].z);
+                float r = Mathf.Min(avenue ? 8.4f : CornerRadius, len1 * .42f, len2 * .42f);
                 if (r < 1.2f)
                 {
                     AddSampled(curStart, corner);
@@ -282,7 +309,7 @@ namespace DarkWoods
             float dx = p2.x - p1.x, dz = p2.z - p1.z;
             float t = (dx * d2.z - dz * d2.x) / det;
             var hit = p1 + d1 * t;
-            if ((hit - fallback).sqrMagnitude > 225f) return fallback;
+            if ((hit - fallback).sqrMagnitude > 576f) return fallback;
             hit.y = 0;
             return hit;
         }

@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d746c344e56eba44855eba61318365c, type: 3}
+  m_Name: FieldGear
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.FieldGear
+  "\u6025\u6551\u5305\u5360\u683C": {x: 2, y: 1}
+  "\u8DF3\u8DC3\u88C5\u7F6E\u5360\u683C": {x: 1, y: 1}
+  "\u8DF3\u9AD8\u500D\u7387": 1.5

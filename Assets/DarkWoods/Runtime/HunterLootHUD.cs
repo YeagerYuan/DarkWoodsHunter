@@ -23,13 +23,14 @@ namespace DarkWoods
                 lootIcon.generateVisualContent+=ctx=>DrawIcon(ctx,marked);
                 lootTag.Add(lootIcon);lootCaption=new Label();lootTag.Add(lootCaption);
                 foreach(var e in new VisualElement[]{lootTag,lootIcon,lootCaption})e.pickingMode=PickingMode.Ignore;
-                battle.Add(lootTag);
+                battle.Insert(0,lootTag);
             }
             marked=target;Show(lootTag,target);
             if(!target)return;
             var view=h.eye.WorldToViewportPoint(target.Focus);
             var size=battle.contentRect.size;
-            lootCaption.text="["+h.PickupBinding+"]  "+target.ActionText;
+            // The item icon remains attached to the aim target. Sonny handles the spoken action.
+            lootCaption.text=h.portHUD?"":"["+h.PickupBinding+"]  "+target.ActionText;
             lootTag.style.left=Mathf.Clamp(view.x*size.x+15,0,Mathf.Max(0,size.x-190));
             lootTag.style.top=Mathf.Clamp((1-view.y)*size.y-18,0,Mathf.Max(0,size.y-32));
             lootIcon.MarkDirtyRepaint();
@@ -48,6 +49,11 @@ namespace DarkWoods
             {
                 Shape(true,new(3,8),new(24,8),new(24,21),new(3,21));
                 Shape(false,new(3,12),new(24,12));return;
+            }
+            if(marked.LooseKind==Item.跳跃型装置)
+            {
+                for(int y=4;y<18;y+=8)Shape(false,new(4,y+8),new(13,y),new(22,y+8));
+                return;
             }
             if(marked.LooseKind==Item.急救包)
             {

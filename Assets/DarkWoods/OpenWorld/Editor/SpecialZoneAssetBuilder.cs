@@ -193,9 +193,9 @@ namespace DarkWoods.EditorTools
                 t.半径 = radius;
             }
 
-            AddTask("task_north_gate", "九号潮闸巡检", "前往北侧九号潮闸检查闸口供电与停电悬线状态。", new Vector3(0, 0.5f, 200), 30f);
+            AddTask("task_north_gate", "北部城轨高架巡检", "前往北侧中心大道的断裂城轨高架下方，核查潮线列车供电与通行状态。", new Vector3(0, 0.5f, 120), 30f);
             AddTask("task_b1_garage", "B1 地下车库勘察", "进入东侧地下车库搜集遗留补给并确认车辆停放位。", new Vector3(120, 0.5f, -40), 30f);
-            AddTask("task_east_quay", "东港集装箱码头核查", "沿主干道驾车或步行抵达东南集装箱码头，核查装卸区异常信号。", new Vector3(240, 0.5f, -280), 32f);
+            AddTask("task_east_quay", "东港集装箱码头核查", "沿主干道驾车或步行抵达东南集装箱码头岸桥区，核查装卸区异常信号。", new Vector3(215, 0.5f, -363), 34f);
 
             EditorSceneManager.MarkSceneDirty(main);
             EditorSceneManager.SaveScene(main);

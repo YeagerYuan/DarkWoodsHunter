@@ -9,6 +9,10 @@ namespace DarkWoods
     [DefaultExecutionOrder(-80)]
     public class Arena : MonoBehaviour
     {
+        public const string HarbourScene="Assets/DarkWoods/Game/Scenes/灰潮港.unity";
+        public const string NexusScene="Assets/DarkWoods/Game/Scenes/交通中枢.unity";
+        public bool FreeExplore { get; private set; }
+        public bool NexusBattle { get; private set; }
         public enum Mode { 极性战斗, 首领遭遇, 白盒, 经典靶场, 基础, 射击, 恐怖 }
         public Mode mode; [Range(1,4)]public int 射击示例本地玩家数=1; public LocalShooterSession localMatch{get;private set;}
         public GameLibrary library;
@@ -25,7 +29,8 @@ namespace DarkWoods
         Hunter player; readonly Queue<MonsterData> pending=new Queue<MonsterData>();readonly List<Monster> tracked=new List<Monster>();
         EncounterSpawnPoint[] encounterPoints = Array.Empty<EncounterSpawnPoint>();
 
-        internal MassOrb ActiveMassOrb, FlyingMassOrb;
+        internal MassOrb ActiveMassOrb;
+        internal readonly MassOrb[] FlyingMassOrbs = new MassOrb[2];
         public bool UsesMonsterGates { get; private set; }
         float next;int spawnSlot; bool started;
         public bool IsPolarity=>mode==Mode.极性战斗||mode==Mode.首领遭遇||mode==Mode.白盒;
@@ -33,6 +38,8 @@ namespace DarkWoods
         bool InWorld(GameObject o)=>o.scene==gameObject.scene||HarbourWorld.SameWorld(o,gameObject);
         public void RefreshObjects()=>objects=FindObjectsByType<ArenaObject>(FindObjectsInactive.Exclude,FindObjectsSortMode.None).Where(o=>InWorld(o.gameObject)).ToArray();
         void Awake(){
+            FreeExplore=gameObject.scene.path==HarbourScene;
+            NexusBattle=gameObject.scene.path==NexusScene;
             UsesMonsterGates = FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(g => InWorld(g.gameObject));
             RefreshObjects();var start=objects.FirstOrDefault(p=>p.类型==Role.出生点);
             spawnPosition=start?start.transform.position:new Vector3(0,.2f,0);
@@ -62,7 +69,7 @@ namespace DarkWoods
             Vector3[] offsets=index==0?new[]{new Vector3(0,0,14),new Vector3(-3.2f,0,12.5f),new Vector3(3.2f,0,12.5f)}:index==1?new[]{new Vector3(0,0,14)}:new[]{new Vector3(-2.6f,0,14),new Vector3(2.6f,0,14)};
             for(int i=0;i<offsets.Length;i++){var e=Spawn(library.Get("DA_Drone_Standard"),spawnPosition+player.transform.rotation*offsets[i]+Vector3.up*.65f);if(e){e.startingColor=index==0?(i+2)%3:i%2;e.dummy=index==0;e.whitebox=true;}}
         }
-        public void SetMode(int m){if(UsesMonsterGates)return;if(mode==Mode.白盒){Whitebox(m);return;}if(mode!=Mode.极性战斗&&mode!=Mode.白盒)return;刷怪模式=m;手工波次=false;foreach(var e in tracked)if(e)Destroy(e.gameObject);tracked.Clear();pending.Clear();wave=0;started=false;next=Time.time+.25f;}
+        public void SetMode(int m){if(FreeExplore||UsesMonsterGates)return;if(mode==Mode.白盒){Whitebox(m);return;}if(mode!=Mode.极性战斗&&mode!=Mode.白盒)return;刷怪模式=m;手工波次=false;foreach(var e in tracked)if(e)Destroy(e.gameObject);tracked.Clear();pending.Clear();wave=0;started=false;next=Time.time+.25f;}
         public Monster Spawn(MonsterData m,Vector3 pos){
             if(!m||!m.外观)return null;var o=Instantiate(m.外观,pos,Quaternion.identity);var unit=o.GetComponent<Monster>();if(!unit)unit=o.AddComponent<Monster>();unit.data=m;unit.health=m.生命;unit.dummy=m.name.Contains("Dummy");tracked.Add(unit);return unit;
         }
@@ -78,7 +85,7 @@ namespace DarkWoods
             return library.Get(roll<工蜂权重.x?"DA_Drone_Standard":roll<工蜂权重.x+工蜂权重.y?"DA_Drone_Striker":"DA_Drone_Tanker");
         }
         public void NextWave(){
-            if (UsesMonsterGates) return;
+            if (FreeExplore || UsesMonsterGates) return;
             if (手工波次 && wave >= 波次.Count && !objects.Any(o => o && o.类型 == Role.怪物布设 && o.波次 > wave)) return;
             started=true;wave++;player.WaveChanged(wave);foreach(var p in objects.Where(o=>o.类型==Role.怪物布设&&o.波次==wave))FromPoint(p);
             if(手工波次){if(wave<=波次.Count)foreach(var g in 波次[wave-1].怪物清单)for(int i=0;i<g.数量;i++)if(g.怪物)pending.Enqueue(g.怪物);}
@@ -97,7 +104,7 @@ if(DevDebugController.FrozenAI)return;
             tracked.RemoveAll(e=>!e||e.health<=0);
             foreach(var platform in objects.Where(o=>o&&o.类型==Role.弹射浮台)){
                 var tower=tracked.Find(e=>e.Pulsing&&e.data.种类==Family.叹息之塔&&Mathf.Abs(e.LockedHeight-platform.transform.position.y)<=e.data.共鸣半宽);platform.Alarm(tower,tower?tower.warningColor:0);}
-            if(mode!=Mode.极性战斗 || UsesMonsterGates)return;
+            if(FreeExplore || mode!=Mode.极性战斗 || UsesMonsterGates)return;
             if(pending.Count>0&&tracked.Count<同屏上限){Spawn(pending.Dequeue(),Point());return;}
             if (手工波次 && pending.Count == 0 && tracked.Count == 0 && wave >= 波次.Count &&
                 !objects.Any(o => o && o.类型 == Role.怪物布设 && o.波次 > wave))
@@ -111,11 +118,16 @@ if(DevDebugController.FrozenAI)return;
         public Monster Boss=>tracked.FirstOrDefault(m=>m&&m.Major);
         public ArenaObject Nearby(Hunter p){
             var ray=new Ray(p.eye.transform.position,p.eye.transform.forward);
-            float closest=3.6f;
+            float reach = p.ThirdPersonPreview
+                ? Vector3.Distance(p.eye.transform.position, p.transform.position + Vector3.up * 1.4f) + 3.6f
+                : 3.6f;
+            float closest=reach;
             ArenaObject best=null;
             foreach(var hit in Physics.RaycastAll(ray,closest,-1,QueryTriggerInteraction.Collide))
             {
                 if(hit.distance>closest || hit.transform.IsChildOf(p.transform)) continue;
+                var car = hit.collider.GetComponentInParent<TrafficCarMonster>();
+                if(car && car.Dead) continue;
                 var item=hit.collider.GetComponentInParent<ArenaObject>();
                 bool pickup=item && item.isActiveAndEnabled && item.Interactable && item.类型!=Role.弹射浮台;
                 if(hit.collider.isTrigger && !pickup) continue;
@@ -124,6 +136,23 @@ if(DevDebugController.FrozenAI)return;
             }
             foreach(var item in objects)
                 if(item && item.isActiveAndEnabled && item.Interactable && item.AimAtVisual(ray,ref closest)) best=item;
+            if(!best)
+            {
+                float sphereClosest = closest;
+                foreach(var hit in Physics.SphereCastAll(ray, .16f, closest, -1, QueryTriggerInteraction.Collide))
+                {
+                    if(hit.distance>sphereClosest || hit.transform.IsChildOf(p.transform)) continue;
+                    var item=hit.collider.GetComponentInParent<ArenaObject>();
+                    bool pickup=item && item.isActiveAndEnabled && item.Interactable && item.类型!=Role.弹射浮台;
+                    if(!pickup) continue;
+                    if(Physics.Linecast(p.eye.transform.position, item.Focus, out var wall, -1, QueryTriggerInteraction.Ignore)
+                        && !wall.transform.IsChildOf(p.transform) && !wall.transform.IsChildOf(item.transform)
+                        && !(wall.collider.GetComponentInParent<TrafficCarMonster>() is TrafficCarMonster wreck && wreck.Dead))
+                        continue;
+                    sphereClosest=hit.distance;
+                    best=item;
+                }
+            }
             return best;
         }
         public void Interact(Hunter p){var prop=Nearby(p);if(prop)prop.Use(p);

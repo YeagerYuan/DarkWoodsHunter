@@ -37,6 +37,7 @@ namespace DarkWoods.EditorTools
             var camGo = new GameObject("MapBakeCamera");
             var cam = camGo.AddComponent<Camera>();
             cam.orthographic = true;
+            cam.useOcclusionCulling = false; // 正射地图包含高空视点不可见的街区
             cam.orthographicSize = HarbourMapUI.MapHeight * .5f; // 395m
             cam.aspect = HarbourMapUI.MapWidth / HarbourMapUI.MapHeight;
             cam.nearClipPlane = 1f;
@@ -95,6 +96,7 @@ namespace DarkWoods.EditorTools
                 imp.textureType = TextureImporterType.Default;
                 imp.sRGBTexture = true;
                 imp.mipmapEnabled = false;
+                imp.npotScale = TextureImporterNPOTScale.None; // 保留 1440 × 1580 像素，避免路面标线被重采样
                 imp.maxTextureSize = 2048;
                 imp.SaveAndReimport();
             }

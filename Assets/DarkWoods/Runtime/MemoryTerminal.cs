@@ -19,13 +19,14 @@ namespace DarkWoods
         {
             MemoryTerminal best = null;
             float distance = float.PositiveInfinity;
+            Vector3 probe = player.transform.position + Vector3.up * 1.35f;
             foreach (var terminal in terminals)
             {
-                if (!terminal || terminal.gameObject.scene != player.gameObject.scene) continue;
+                if (!terminal || !HarbourWorld.SameWorld(terminal.gameObject, player.gameObject)) continue;
                 var point = terminal.屏幕 ? terminal.屏幕.bounds.center : terminal.transform.position + Vector3.up;
-                var delta = point - player.eye.transform.position;
+                var delta = point - probe;
                 if (delta.sqrMagnitude > terminal.交互距离 * terminal.交互距离 || delta.sqrMagnitude >= distance) continue;
-                if (Physics.Linecast(player.eye.transform.position, point, out var hit, -1, QueryTriggerInteraction.Ignore)
+                if (Physics.Linecast(probe, point, out var hit, -1, QueryTriggerInteraction.Ignore)
                     && !hit.transform.IsChildOf(terminal.transform) && !hit.transform.IsChildOf(player.transform)) continue;
                 best = terminal;
                 distance = delta.sqrMagnitude;
@@ -33,6 +34,7 @@ namespace DarkWoods
             return best;
         }
 
+        public bool Uploaded {get;private set;}
         internal void Upload(Hunter player)
         {
             var marker = 复活位置;
@@ -42,8 +44,19 @@ namespace DarkWoods
                 point = ground.point + Vector3.up * .03f;
             Quaternion rotation = Quaternion.Euler(0, marker ? marker.eulerAngles.y : transform.eulerAngles.y, 0);
             player.SetCheckpoint(point, rotation);
+            Uploaded=true;
+            bool topped = false;
+            if (player.Prologue && player.pack != null)
+            {
+                for (int c = 0; c < 2; c++)
+                {
+                    if (player.pack.Equipped(c) == null) continue;
+                    int total = player.magazine[c] + player.pack.Count((Item)c) + player.pack.CountStorage((Item)c);
+                    if (total < 18 && player.pack.Add((Item)c, 18 - total, true) > 0) topped = true;
+                }
+            }
             if (屏幕) CombatVfx.Emission(屏幕, new Color(.13f, .95f, .6f), 1.7f);
-            player.Notice("记忆体上传成功");
+            player.Notice(topped ? "记忆体上传成功（已补充应急弹药）" : "记忆体上传成功");
         }
     }
 }

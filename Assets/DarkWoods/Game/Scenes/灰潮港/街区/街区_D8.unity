@@ -1509,8 +1509,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.32430115, y: 6.9184, z: 2.7522998}
-  m_Center: {x: 0, y: 3.6799998, z: 0}
+  m_Size: {x: 0.1974926, y: 6.9183993, z: 2.7523193}
+  m_Center: {x: -6.2564096, y: 3.6799996, z: 0}
 --- !u!205 &486189785
 LODGroup:
   m_ObjectHideFlags: 0
@@ -1519,7 +1519,7 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 486189781}
   serializedVersion: 2
-  m_LocalReferencePoint: {x: 0, y: 3.6799998, z: -0.000015258789}
+  m_LocalReferencePoint: {x: -6.2564096, y: 3.6799998, z: -0.000015258789}
   m_Size: 7.3599997
   m_FadeMode: 0
   m_AnimateCrossFading: 0
@@ -1816,7 +1816,7 @@ Transform:
   m_GameObject: {fileID: 596619454}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0.57062984, z: -0, w: 0.82120746}
-  m_LocalPosition: {x: -11, y: 0.16, z: 270.27695}
+  m_LocalPosition: {x: -22.160147, y: 0.16, z: 270.27695}
   m_LocalScale: {x: 0.9297657, y: 0.92976576, z: 0.9297657}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2518,8 +2518,8 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 789437239}
   serializedVersion: 2
-  m_LocalReferencePoint: {x: 0, y: 2.5499992, z: 0}
-  m_Size: 6.825699
+  m_LocalReferencePoint: {x: -9.926703, y: 2.5499992, z: 0}
+  m_Size: 6.539978
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
@@ -3224,8 +3224,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.7523205, y: 6.9184, z: 0.32427245}
-  m_Center: {x: 0, y: 3.6799998, z: 0}
+  m_Size: {x: 0.34000015, y: 6.9183993, z: 0.34002686}
+  m_Center: {x: -14.1777935, y: 3.6799996, z: 0}
 --- !u!205 &961497133
 LODGroup:
   m_ObjectHideFlags: 0
@@ -3234,8 +3234,8 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 961497129}
   serializedVersion: 2
-  m_LocalReferencePoint: {x: 0, y: 3.6799998, z: 0}
-  m_Size: 7.3599997
+  m_LocalReferencePoint: {x: -10.600037, y: 3.6799998, z: 0}
+  m_Size: 7.3823853
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
@@ -3765,7 +3765,7 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1091441295}
   serializedVersion: 2
-  m_LocalReferencePoint: {x: 0, y: 7.5275, z: -0.000015258789}
+  m_LocalReferencePoint: {x: -3.9102583, y: 7.5275, z: -0.000015258789}
   m_Size: 15.398895
   m_FadeMode: 0
   m_AnimateCrossFading: 0
@@ -4874,7 +4874,7 @@ Transform:
   m_GameObject: {fileID: 1287804672}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 0.9684115, z: -0, w: -0.24935748}
-  m_LocalPosition: {x: -11, y: 0.16, z: 281.36545}
+  m_LocalPosition: {x: -22.160147, y: 0.16, z: 281.36545}
   m_LocalScale: {x: 0.9938005, y: 0.9938005, z: 0.9938005}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -5541,7 +5541,7 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1428597979}
   serializedVersion: 2
-  m_LocalReferencePoint: {x: 0.0000009536743, y: 6.5275, z: -0.000022888184}
+  m_LocalReferencePoint: {x: -4.348528, y: 6.5275, z: -0.000022888184}
   m_Size: 22.323715
   m_FadeMode: 0
   m_AnimateCrossFading: 0
@@ -5938,7 +5938,7 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1500713426}
   serializedVersion: 2
-  m_LocalReferencePoint: {x: 0.0000009536743, y: 0.11499977, z: 0}
+  m_LocalReferencePoint: {x: -4.327919, y: 0.11499977, z: 0}
   m_Size: 21.493713
   m_FadeMode: 0
   m_AnimateCrossFading: 0
@@ -6857,7 +6857,7 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1732035121}
   serializedVersion: 2
-  m_LocalReferencePoint: {x: 0, y: 6.0315, z: 0.000015258789}
+  m_LocalReferencePoint: {x: -10.265536, y: 6.0315, z: 0.000015258789}
   m_Size: 12.063
   m_FadeMode: 0
   m_AnimateCrossFading: 0
@@ -8403,8 +8403,8 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2091468705}
   serializedVersion: 2
-  m_LocalReferencePoint: {x: 0, y: 3.105, z: 0}
-  m_Size: 52
+  m_LocalReferencePoint: {x: -4.6968536, y: 3.105, z: 0}
+  m_Size: 42.606293
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0

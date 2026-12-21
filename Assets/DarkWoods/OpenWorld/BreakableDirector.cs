@@ -7,7 +7,8 @@ namespace DarkWoods
     public sealed class BreakableDirector : MonoBehaviour
     {
         static BreakableDirector instance;
-        readonly Collider[] hits = new Collider[24];
+        static readonly List<HarbourBreakable> active = new();
+        readonly Collider[] hits = new Collider[64];
         readonly Dictionary<TideCar, Bounds> extents = new();
 
         public static void Ensure()
@@ -15,6 +16,38 @@ namespace DarkWoods
             if (instance) return;
             var go = new GameObject("可破坏物调度") { hideFlags = HideFlags.HideAndDontSave };
             instance = go.AddComponent<BreakableDirector>();
+        }
+
+        internal static void RegisterActive(HarbourBreakable item)
+        {
+            if (!item) return;
+            Ensure();
+            if (!active.Contains(item)) active.Add(item);
+        }
+
+        internal static void UnregisterActive(HarbourBreakable item)
+        {
+            if (item) active.Remove(item);
+        }
+
+        void OnDestroy()
+        {
+            if (instance == this) instance = null;
+            active.Clear();
+        }
+
+        void Update()
+        {
+            for (int i = active.Count - 1; i >= 0; i--)
+            {
+                if (i >= active.Count) continue;
+                var item = active[i];
+                if (!item || !item.isActiveAndEnabled || !item.TickFade())
+                {
+                    if (i < active.Count && ReferenceEquals(active[i], item))
+                        active.RemoveAt(i);
+                }
+            }
         }
 
         Bounds CarBounds(TideCar car)
@@ -56,7 +89,7 @@ namespace DarkWoods
                 {
                     var target = hits[i].GetComponentInParent<HarbourBreakable>();
                     if (!target || target.Knocked) continue;
-                    target.Ram(v, hits[i].ClosestPoint(car.transform.position));
+                    target.Ram(v, car.transform.position);
                 }
             }
         }

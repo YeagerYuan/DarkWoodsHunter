@@ -17,13 +17,14 @@ namespace DarkWoods
         public Transform 镜头焦点;
         [Range(12, 80)] public float 镜头半径 = 34;
         [Range(4, 50)] public float 镜头高度 = 16;
-        float armedAt;
+        float armedAt, driveHintAt;
 
         void Awake()
         {
             armedAt = Time.time + 2.5f;
             if (!定义 || GetComponentInChildren<HarbourTask>(true)) return;
             var go = new GameObject("首领任务");
+            go.SetActive(false);
             go.transform.SetParent(transform, false);
             var task = go.AddComponent<HarbourTask>();
             task.类型 = HarbourTaskKind.首领;
@@ -32,15 +33,21 @@ namespace DarkWoods
             task.半径 = 30;
             task.任务ID = 定义.Id;
             if (HarbourProgress.IsDone(定义.Id)) task.完成 = true;
+            go.SetActive(true);
         }
 
         void Update()
         {
             if (!定义 || SpecialZoneSession.Busy || Time.time < armedAt) return;
             var h = Hunter.Current;
-            if (!h || h.Driving || h.Frozen || h.health <= 0) return;
+            if (!h || h.Frozen || h.health <= 0) return;
             var local = transform.InverseTransformPoint(h.transform.position + Vector3.up * .9f) - 入口中心;
             if (Mathf.Abs(local.x) > 入口尺寸.x * .5f || Mathf.Abs(local.y) > 入口尺寸.y * .5f || Mathf.Abs(local.z) > 入口尺寸.z * .5f) return;
+            if (h.Driving)
+            {
+                if (Time.unscaledTime >= driveHintAt) { driveHintAt = Time.unscaledTime + 4f; h.DriveNotice("特殊区域入口：请下车步行进入", 2.6f); }
+                return;
+            }
             if (string.IsNullOrEmpty(定义.战斗关卡场景)) { h.Notice("此特殊区域尚未绑定战斗关卡"); armedAt = Time.time + 3; return; }
             SpecialZoneSession.Enter(this, h);
         }

@@ -18,7 +18,18 @@ namespace DarkWoods
         public void Sound(string key,AudioSource source,float pitch=1)
         {
             if(!source)return;
-            foreach(var s in 声音) if(s.name==key && s.clip){source.pitch=pitch;source.PlayOneShot(s.clip);return;}
+            foreach (var entry in 声音)
+            {
+                if (entry.name != key || !entry.clip) continue;
+                var clip = entry.clip;
+                if ((key == "S_Rifle" || key == "S_PillarAlarm") &&
+                    source.TryGetComponent<Hunter>(out var player) && player.isActiveAndEnabled &&
+                    player.arena && player.arena.library == this)
+                    clip = player.CombatVariant(key, pitch, clip);
+                source.pitch = pitch;
+                source.PlayOneShot(clip);
+                return;
+            }
         }
     }
 }

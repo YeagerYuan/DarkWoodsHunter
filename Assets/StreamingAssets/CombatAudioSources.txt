@@ -1,0 +1,111 @@
+DarkWoodsHunter · 战斗与移动音效
+
+Kenney / Kenney Vleugels
+Impact Sounds 1.0   https://kenney.nl/assets/impact-sounds
+Sci-Fi Sounds 1.0   https://kenney.nl/assets/sci-fi-sounds
+RPG Audio           https://kenney.nl/assets/rpg-audio
+以上 Kenney 音源均为 CC0 1.0，可用于商业游戏。
+https://creativecommons.org/publicdomain/zero/1.0/
+取得原包 OGG 与许可文本的镜像版本
+https://github.com/GeorgeQLe/assets-sfx-combat/tree/9662dc1bed3b06ae753045915f9accfac044c7ce
+该版本 LICENSES 下有三份原作者许可声明。
+
+项目内录音沿用同目录 WeaponAudioCredits.txt 的署名与许可。
+Gunshot Sounds — Vincent Sevedge © 2009 / Tabasco
+https://opengameart.org/content/gunshot-sounds
+https://creativecommons.org/licenses/by/3.0/
+由该录音改编的声音包括所有使用 S_Pistol、S_RedAlt、S_BluePistol、
+S_BlueAlt 或 S_Rifle 的条目，详见下表。
+Gun reload sounds — SpringySpringo
+https://opengameart.org/content/gun-reload-sounds
+Hollywood-style pistol silencer sound effect — bart
+https://opengameart.org/content/hollywood-style-pistol-silencer-sound-effect
+Swishes Sound Pack — artisticdude
+https://opengameart.org/content/swishes-sound-pack
+以上装填、消音、挥刀录音使用项目既有 CC0 1.0 版本，旧的刀鞘采样本版改由 Kenney 录音替代。
+S_PillarAlarm 另保留项目原报警信号作为底层。
+
+下表左列为游戏内声音，右列为原始层，S_ 开头为项目已有 WAV 底本，其余为 Kenney 的同名 OGG。
+处理包括裁剪、变调、分频均衡、错时叠层、早期反射、峰值软限幅及淡入淡出。
+门电机声音另做首尾交叠，所有交付文件为 44.1 kHz / 16-bit PCM / mono。
+
+Body  ←  impactPunch_heavy_001, impactMetal_medium_000, impactMetal_heavy_002, metalLatch, impactPlank_medium_000, impactMetal_light_002, impactPlate_light_001, impactPunch_heavy_002, footstep00
+CutGlass  ←  impactGlass_light_001, impactGlass_medium_002, handleCoins2, knifeSlice2, impactSoft_medium_000
+CutMetal  ←  impactMetal_medium_001, impactMetal_light_001, metalLatch, knifeSlice2, impactSoft_medium_000
+CutRubber  ←  impactSoft_medium_002, impactPunch_medium_000, handleSmallLeather2, knifeSlice2, impactSoft_medium_000
+CutSoil  ←  footstep_grass_001, impactPunch_medium_002, cloth4, knifeSlice2, impactSoft_medium_000
+CutStone  ←  impactPlate_medium_000, impactWood_medium_000, impactTin_medium_002, knifeSlice2, impactSoft_medium_000, impactGeneric_light_002, impactWood_light_002, impactGeneric_light_001, explosionCrunch_002, impactPlate_light_001, impactWood_light_001, impactTin_medium_001, impactGeneric_light_000, impactGlass_light_001
+CutWood  ←  impactWood_light_002, impactPlank_medium_002, chop, knifeSlice2, impactSoft_medium_000
+Door  ←  impactPlate_heavy_000, impactPlate_heavy_002, impactMining_001, impactMetal_heavy_001, impactMetal_heavy_002, impactPunch_heavy_001, impactPlank_medium_001, impactWood_heavy_001, explosionCrunch_000, explosionCrunch_002, clothBelt2, bookFlip1, handleSmallLeather, cloth2, clothBelt
+DoorStart  ←  metalLatch, impactMetal_medium_000, impactWood_medium_001, impactPlate_heavy_002, impactPlate_medium_000, impactMetal_medium_001
+DoorStop  ←  impactPlate_heavy_002, impactPunch_heavy_001, doorClose_2, metalLatch, impactMetal_medium_000, impactMetal_heavy_000, impactGeneric_light_002, impactTin_medium_001
+EnemyRat  ←  impactMetal_heavy_002, impactSoft_medium_000, metalLatch, impactTin_medium_001, impactMetal_medium_001, engineCircular_000, impactMetal_light_001, impactTin_medium_002, impactMetal_medium_002, engineCircular_002, impactMetal_heavy_001
+EnemySeek  ←  impactMetal_heavy_001, impactPunch_heavy_000, explosionCrunch_000, laserLarge_002, engineCircular_001, impactPlate_heavy_000, thrusterFire_001, knifeSlice, drawKnife3, spaceEngineSmall_001, thrusterFire_002
+EnemyStraight  ←  impactPlate_medium_002, impactMetal_medium_000, laserLarge_001, explosionCrunch_002, impactSoft_medium_001, metalLatch, impactMetal_medium_002, impactTin_medium_000
+Head  ←  impactPunch_heavy_002, impactMetal_heavy_000, impactGlass_light_001, impactMetal_light_002, impactBell_heavy_000, metalLatch, impactMetal_light_001, impactSoft_heavy_001
+Impact  ←  impactMetal_heavy_002, impactPlate_medium_001, impactGeneric_light_000, explosionCrunch_002, metalLatch
+Jump  ←  footstep_concrete_001, footstep_wood_000, cloth2, handleSmallLeather2, clothBelt2
+Land  ←  impactPunch_heavy_001, footstep_concrete_002, footstep_concrete_000, handleSmallLeather, cloth4, metalLatch
+LandSoft  ←  impactPunch_heavy_001, footstep_concrete_002, footstep_concrete_000, handleSmallLeather, cloth4, metalLatch
+Marksman  ←  S_Rifle, impactMetal_heavy_001, impactPunch_heavy_001, impactSoft_medium_001, explosionCrunch_003, metalLatch, impactMetal_medium_001, impactMining_000, S_Draw, lowFrequency_explosion_000
+S_BlueAlt  ←  S_BlueAlt, impactMetal_heavy_001, impactPunch_heavy_001, impactSoft_medium_001, explosionCrunch_002, metalLatch, impactMetal_medium_001, impactMetal_light_001, laserSmall_002, impactMetal_light_002, laserSmall_000, impactGlass_light_000, impactBell_heavy_001, impactMetal_medium_000, drawKnife2, impactGlass_light_002, impactBell_heavy_002, metalClick
+S_BluePistol  ←  S_BluePistol, impactMetal_heavy_000, impactPunch_heavy_000, impactSoft_medium_000, explosionCrunch_002, metalLatch, impactMetal_medium_000, impactMetal_light_001, laserSmall_002, impactMetal_light_002, laserSmall_000, impactGlass_light_000, impactBell_heavy_001, drawKnife2, impactGlass_light_002, impactBell_heavy_002, metalClick
+S_CoreChime  ←  explosionCrunch_002, impactSoft_heavy_000, laserLarge_000, forceField_000, impactMetal_light_001, metalLatch
+S_Draw  ←  S_Draw, dropLeather, metalLatch, impactWood_medium_001
+S_Empty  ←  metalLatch, impactGeneric_light_001, impactMetal_medium_002, impactMetal_medium_000, metalClick
+S_FieldOverload  ←  explosionCrunch_001, impactPlate_heavy_000, impactMining_000, forceField_000, impactMetal_light_002, explosionCrunch_002
+S_Hit  ←  impactPunch_heavy_000, impactWood_medium_000, cloth3, impactPlate_medium_000, impactSoft_heavy_000
+S_KnifeDraw  ←  drawKnife3, drawKnife2, cloth2, metalLatch, impactMetal_light_001
+S_PillarAlarm  ←  S_PillarAlarm, impactBell_heavy_000, impactBell_heavy_001, impactMetal_medium_001
+S_Pistol  ←  S_Pistol, impactMetal_heavy_000, impactPunch_heavy_000, impactSoft_medium_000, explosionCrunch_003, metalLatch, impactMetal_medium_000, impactWood_heavy_000, impactSoft_heavy_000, explosionCrunch_000, impactMetal_medium_001, impactMetal_heavy_002, impactPlank_medium_000, impactGeneric_light_001, impactTin_medium_001
+S_RatBlue  ←  impactTin_medium_001, explosionCrunch_000, impactGlass_medium_002, impactMetal_light_002, metalLatch, impactMetal_light_001, impactGlass_light_001, impactTin_medium_002, impactGeneric_light_002, impactPlank_medium_002
+S_RatRed  ←  impactTin_medium_001, explosionCrunch_000, impactGlass_medium_002, impactMetal_light_002, metalLatch, impactMetal_light_001, impactGlass_light_001, impactTin_medium_002, impactGeneric_light_002
+S_RedAlt  ←  S_RedAlt, impactMetal_heavy_001, impactPunch_heavy_001, impactSoft_medium_001, explosionCrunch_003, metalLatch, impactMetal_medium_001, impactPunch_heavy_000, impactWood_heavy_000, impactSoft_heavy_000, explosionCrunch_000, impactMetal_heavy_002, impactPlank_medium_000, impactGeneric_light_001, impactTin_medium_001
+S_Reload  ←  S_Reload, handleSmallLeather2, metalLatch, cloth3, impactWood_medium_000, dropLeather, metalClick, impactGeneric_light_000, impactMetal_medium_000
+S_Rifle  ←  S_Rifle, impactMetal_heavy_000, impactPunch_heavy_000, impactSoft_medium_000, explosionCrunch_003, metalLatch, impactMetal_medium_000, impactMining_000, impactMetal_medium_001, impactMetal_light_003, metalClick, S_Draw, S_Reload, doorClose_1, S_Pistol
+S_ShieldResonance  ←  impactMetal_heavy_000, impactSoft_medium_000, forceField_002, impactBell_heavy_000, impactMetal_light_001, impactPlate_medium_001, impactMetal_heavy_002, impactMetal_medium_000, metalLatch, impactPlate_medium_002, doorClose_4, thrusterFire_001, cloth4
+S_Stab  ←  S_Stab, cloth4, drawKnife2, beltHandle1, cloth2, S_Swing, knifeSlice
+S_Suppressed  ←  S_Suppressed, impactSoft_medium_000, S_Pistol, metalLatch
+S_Swing  ←  S_Swing, cloth4, knifeSlice, beltHandle1
+S_SwingBack  ←  knifeSlice2, cloth4, S_SwingBack
+ScorpionBlue  ←  S_Pistol, impactMetal_heavy_000, impactPunch_heavy_000, impactSoft_medium_000, explosionCrunch_002, metalLatch, impactMetal_medium_000, impactMetal_light_001, laserSmall_002
+ScorpionDraw  ←  cloth4, handleSmallLeather2, metalLatch, S_Reload, metalClick, doorClose_1
+ScorpionRed  ←  S_Rifle, impactMetal_heavy_001, impactPunch_heavy_001, impactSoft_medium_001, explosionCrunch_003, metalLatch, impactMetal_medium_001
+Scrape  ←  impactMetal_heavy_002, impactPlate_light_001, drawKnife3, metalLatch, impactMetal_light_001
+ShieldBlock  ←  impactPlate_heavy_000, impactMetal_heavy_001, impactTin_medium_001, metalLatch, impactWood_medium_001
+Slide  ←  dropLeather, impactPunch_medium_002, cloth4, cloth2, footstep_concrete_002, drawKnife3, clothBelt2, handleSmallLeather
+SlideGlass  ←  dropLeather, impactPunch_medium_002, cloth4, cloth2, footstep_concrete_002, drawKnife3, clothBelt2, handleSmallLeather, impactGlass_light_000, impactGlass_light_001, impactGlass_light_002, impactGlass_medium_001, drawKnife2, handleSmallLeather2
+SlideMetal  ←  clothBelt, clothBelt2, bookFlip1, bookFlip2, bookFlip3, handleSmallLeather, footstep_grass_004, cloth2, footstep_concrete_000, footstep_concrete_001, footstep_concrete_002, footstep_concrete_003
+SlideRubber  ←  dropLeather, impactPunch_medium_002, cloth4, cloth2, footstep_concrete_002, drawKnife3, clothBelt2, handleSmallLeather, handleSmallLeather2, impactSoft_medium_001, impactSoft_medium_002
+SlideSoil  ←  dropLeather, impactPunch_medium_002, cloth4, cloth2, footstep_concrete_002, drawKnife3, clothBelt2, handleSmallLeather, impactWood_light_000, impactGeneric_light_001, impactWood_light_002, impactGeneric_light_000, impactWood_light_001, impactGeneric_light_002, footstep_grass_001, cloth3, footstep_grass_002
+SlideWood  ←  dropLeather, impactPunch_medium_002, cloth4, cloth2, footstep_concrete_002, drawKnife3, clothBelt2, handleSmallLeather, impactWood_light_000, impactWood_light_001, impactWood_light_002, impactPlank_medium_002, impactWood_medium_000, cloth3, impactPlank_medium_001
+StepGlass1  ←  footstep_concrete_000, impactGlass_light_000, footstep_concrete_001, cloth1, handleSmallLeather2
+StepGlass2  ←  footstep_concrete_001, impactGlass_light_001, footstep_concrete_002, cloth2, handleSmallLeather2
+StepGlass3  ←  footstep_concrete_002, impactGlass_light_002, footstep_concrete_003, cloth3, handleSmallLeather2
+StepGlass4  ←  footstep_concrete_003, impactGlass_light_003, footstep_concrete_000, cloth4, handleSmallLeather2
+StepMetal1  ←  footstep00, footstep_concrete_003, impactSoft_heavy_000, footstep04, impactPlate_medium_002, doorClose_1, clothBelt2, cloth1, metalLatch, bookFlip1, footstep02
+StepMetal2  ←  footstep02, footstep_concrete_002, impactSoft_heavy_003, footstep06, impactPlate_medium_002, doorClose_1, clothBelt2, cloth2, metalLatch, bookFlip1, bookFlip2
+StepMetal3  ←  footstep08, footstep_concrete_001, impactSoft_heavy_002, footstep07, impactPlate_medium_002, doorClose_1, clothBelt2, cloth3, bookFlip3
+StepMetal4  ←  footstep09, footstep_concrete_004, impactSoft_heavy_004, footstep03, impactPlate_medium_002, doorClose_1, clothBelt2, cloth4, footstep08, bookFlip1
+StepRubber1  ←  footstep_carpet_000, footstep_concrete_000, footstep_carpet_001, cloth1, handleSmallLeather2
+StepRubber2  ←  footstep_carpet_001, footstep_concrete_001, footstep_carpet_002, cloth2, handleSmallLeather2
+StepRubber3  ←  footstep_carpet_002, footstep_concrete_002, footstep_carpet_003, cloth3, handleSmallLeather2
+StepRubber4  ←  footstep_carpet_003, footstep_concrete_003, footstep_carpet_000, cloth4, handleSmallLeather2
+StepSoil1  ←  footstep_grass_000, footstep_carpet_000, footstep_grass_001, cloth1, handleSmallLeather2, cloth4
+StepSoil2  ←  footstep_grass_001, footstep_carpet_001, footstep_grass_002, cloth2, handleSmallLeather2, cloth4
+StepSoil3  ←  footstep_grass_002, footstep_carpet_002, footstep_grass_003, cloth3, handleSmallLeather2, cloth4
+StepSoil4  ←  footstep_grass_003, footstep_carpet_003, footstep_grass_000, cloth4, handleSmallLeather2
+StepStone1  ←  footstep_concrete_000, impactGeneric_light_000, footstep_concrete_001, cloth1, handleSmallLeather2, footstep04, footstep_concrete_004, footstep_grass_000, footstep08, footstep06, footstep_grass_002
+StepStone2  ←  footstep_concrete_001, impactGeneric_light_001, footstep_concrete_002, cloth2, handleSmallLeather2, footstep08, footstep_concrete_003, footstep01, footstep03, footstep_grass_004
+StepStone3  ←  footstep_concrete_002, impactGeneric_light_002, footstep_concrete_003, cloth3, handleSmallLeather2, footstep02, footstep_concrete_000, footstep00, footstep04, footstep_grass_001
+StepStone4  ←  footstep_concrete_003, impactGeneric_light_003, footstep_concrete_000, cloth4, handleSmallLeather2, footstep07, footstep_concrete_001, footstep_grass_004, footstep09, footstep_grass_000
+StepWood1  ←  footstep_wood_000, impactWood_light_000, footstep_wood_001, cloth1, handleSmallLeather2
+StepWood2  ←  footstep_wood_001, impactWood_light_001, footstep_wood_002, cloth2, handleSmallLeather2
+StepWood3  ←  footstep_wood_002, impactWood_light_002, footstep_wood_003, cloth3, handleSmallLeather2
+StepWood4  ←  footstep_wood_003, impactWood_light_003, footstep_wood_000, cloth4, handleSmallLeather2
+PillarAlarmRise  ←  engineCircular_002, engineCircular_003, thrusterFire_003, S_PillarAlarm, doorClose_1, metalLatch, metalClick, clothBelt
+PillarAlarmShort  ←  engineCircular_002, engineCircular_003, thrusterFire_003, S_PillarAlarm, doorClose_1, metalLatch, metalClick, clothBelt
+RifleCycleB  ←  S_Rifle, impactMetal_heavy_000, impactPunch_heavy_000, impactSoft_medium_000, explosionCrunch_003, metalLatch, impactMetal_medium_000, impactMining_000, impactMetal_medium_004, impactMetal_light_000, impactPunch_heavy_001, metalClick, S_Draw, S_Reload, doorClose_1, S_Pistol
+RifleCycleC  ←  S_Rifle, impactMetal_heavy_000, impactPunch_heavy_000, impactSoft_medium_000, explosionCrunch_003, metalLatch, impactMetal_medium_000, impactMining_000, impactMetal_medium_002, impactMetal_light_002, impactPunch_heavy_002, metalClick, S_Draw, S_Reload, doorClose_1, S_Pistol
+StepMetal5  ←  footstep03, footstep_concrete_002, footstep_carpet_004, impactSoft_heavy_000, impactPlate_medium_002, cloth1, footstep04, clothBelt2, bookFlip2
+StepMetal6  ←  footstep05, footstep_concrete_004, footstep_carpet_002, impactSoft_heavy_004, impactPlate_medium_002, cloth2, footstep03, clothBelt2, bookFlip3

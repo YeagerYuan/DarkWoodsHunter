@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Tide_brass
+  m_Shader: {fileID: 4800000, guid: b10057ba0c2ae2c0f3c2d02b05e8668d, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 4f492e8c03aa32a4ab13a2bc77ddb64e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Wear:
+        m_Texture: {fileID: 2800000, guid: baa9476b258469c4a9a5537b53882fcf, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SkyLoss:
+        m_Texture: {fileID: 2800000, guid: 63044ad47556899ba05e632341665e7e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Banks:
+        m_Texture: {fileID: 2800000, guid: 63fc31a0f3d6011fd486674a94718e86, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Footprint:
+        m_Texture: {fileID: 2800000, guid: 7227f41c09500168c4a5ac1ebf4746c6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mineral:
+        m_Texture: {fileID: 2800000, guid: 0997aa3e48cdad5fd831645db8002a22, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Aggregate:
+        m_Texture: {fileID: 2800000, guid: 04f4ab619c7b50664e9b5bc1ff83bef6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrainSlope:
+        m_Texture: {fileID: 2800000, guid: c7f0a37fd099e4643a63dc79e1b17c0e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Metallic: 0.5
+    - _Rough: 0.52
+    - _Weather: 1
+    - _Kind: 0
+    - _Scale: 0.227
+    - _Wet: 0.78
+    m_Colors:
+    - _BaseColor: {r: 1.1, g: 0.84, b: 0.49, a: 1}
+    - _Glow: {r: 0, g: 0, b: 0, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

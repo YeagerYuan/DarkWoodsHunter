@@ -60,11 +60,12 @@ namespace DarkWoods
         string PointKey(DevSpawnPoint p){if(!string.IsNullOrWhiteSpace(p.spawnId) && points.Count(x=>x.spawnId==p.spawnId)==1)return p.spawnId;string path="";for(var t=p.transform;t;t=t.parent)path="/"+t.GetSiblingIndex()+":"+t.name+path;return p.spawnId+path;}
         internal int Count=>points?.Length??0;
         internal string Label(int i)=>string.IsNullOrWhiteSpace(points[i].spawnLabel)?points[i].name:points[i].spawnLabel;
-        internal void TogglePopup(){ui.SetOpen(!Popup);h.guard=false;h.Lock(!Popup && !h.tuning && !h.bag && !h.wheel);}
+        internal void TogglePopup(){ui.SetOpen(!Popup);h.guard=false;h.Lock(!Popup && !h.tuning && !h.bag && !h.wheel && !h.map);}
         internal void Teleport(int i){
             if(i<0 || i>=Count || !points[i])return;
             selected=i;var p=points[i];SetFlight(false);h.DevPosition(p.transform.position,p.transform.eulerAngles.y,true);
             if(Read(Pref+"remember","0")=="1")Write(SceneKey,PointKey(p));
+            HarbourMapUI.ForceClose();
             ui.SetOpen(false);h.tuning=h.bag=h.wheel=h.guard=false;h.Lock(true);
         }
         void SetFlight(bool on){if(Flying==on)return;Flying=on;h.DevFlight(on);}
@@ -132,13 +133,14 @@ namespace DarkWoods
         }
         float nextRead;
         internal void BuildPage(int page,VisualElement area,Action refresh){
-            void Button(string name,Action action)=>area.Add(new Button(()=>{action();refresh();}){text=name});
+            void Button(string name,Action action)=>area.Add(new Button(()=>{action();refresh();}){text=name,focusable=false});
             void Check(string name,bool state,Action<bool> action){var t=new Toggle(name){value=state};t.RegisterValueChangedCallback(e=>action(e.newValue));area.Add(t);}
             void Slide(string name,float lo,float hi,float value,Action<float> action){var s=new Slider(name,lo,hi){value=value,showInputField=true};s.RegisterValueChangedCallback(e=>action(e.newValue));area.Add(s);}
             if(page==1){
                 area.Add(new Label("生存与动作"));Check("无敌 F6",God,v=>God=v);Check("无限体力",endurance,v=>endurance=v);Check("无限装备区备弹",Ammo,v=>Ammo=v);Check("立即切枪",FastDraw,v=>FastDraw=v);
                 Button("自扣 40 HP",()=>h.health=Mathf.Max(1,h.health-40));Button("回满生命和体力",()=>{h.health=h.balance.生命上限;h.stamina=h.balance.体力上限;});
                 Button("填满装备区",()=>{h.pack.Add(Item.急救包,1,true,true);h.pack.Add(Item.红弹,60,true,true);h.pack.Add(Item.蓝弹,60,true,true);for(int i=0;i<h.pack.StorageStart;i++)h.pack.Add((Item)(i%2),60,true,true);});
+                Button("领取跳跃型装置",()=>h.Notice(h.pack.Add(Item.跳跃型装置,1,true,true)>0?"跳跃型装置已放入装备区":"装备区空间不足"));
                 Button("仓储区刷急救包",()=>h.Notice(h.pack.Add(Item.急救包,1,false,true)>0?"已放入仓储区":"仓储区空间不足"));
             }else if(page==3){
                 Check("穿墙飞行 V",Flying,SetFlight);Slide("飞行速度 m/s",7,42,speed,v=>speed=v);Slide("Shift 加速倍率",1,6,boost,v=>boost=v);
