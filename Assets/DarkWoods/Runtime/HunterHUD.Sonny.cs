@@ -240,7 +240,8 @@ namespace DarkWoods
             if(signals.Done("已登机")) FinishPrologueScript();
             if(h.Deaths>knownDeaths)
             {
-                knownDeaths++;Say("你...还是兰，是吧？", false);
+                knownDeaths=h.Deaths;
+                if(knownDeaths==1)Say("你...还是兰，是吧？", false);
                 return false;
             }
             if(h.Frozen||h.wheel){deferAirSince=-1f;Show(captions,false);return false;}
@@ -319,7 +320,7 @@ namespace DarkWoods
         {
             if(!modal && !string.IsNullOrWhiteSpace(text))Say(text,false);
         }
-        void Say(string text, bool recordPrompt = true)
+        void Say(string text, bool recordPrompt = true, bool arrival = false, AudioClip cueClip = null)
         {
             var message=new SonnyLine(text);
             if(string.IsNullOrWhiteSpace(message.Plain))return;
@@ -328,10 +329,22 @@ namespace DarkWoods
             if(recordPrompt)lastText=text;
             if(captions!=null)Show(captions,false);
             spokenText=message.Plain;
+            var bank=SonnyVoiceBank.Load();
+            var take=bank?bank.Current:null;
+            voice.Stop();
+            if(phrase)Destroy(phrase);
+            phrase=null;
+            voice.pitch=arrival?take?.音高??1f:take?.教学电子音高??1f;
+            voice.volume=arrival?take?.音量??.37f:take?.教学音量??.37f;
+            if(cueClip) voice.clip=cueClip;
+            else if(arrival && take!=null && take.塔的介绍)
+                voice.clip=take.塔的介绍;
+            else
+                voice.clip=phrase=SonnySpeech.Make(spokenText,message.Duration-.28f);
+            if(arrival)message.VoiceDuration=voice.clip.length/voice.pitch+.25f;
             sonny.Say(message);
             untilSpeech=Time.time+message.Duration;
-            voice.Stop();if(phrase)Destroy(phrase);
-            phrase=SonnySpeech.Make(spokenText,message.Duration-.28f);voice.clip=phrase;voice.volume=.37f;voice.Play();
+            voice.Play();
         }
         internal void OpenTutorialFinale()
         {
@@ -339,14 +352,14 @@ namespace DarkWoods
             Block();
             var sheet = Node(overlay, new VisualElement(), "choices");
             Node(sheet, new Label("◆   序章完成   /   逃离斯瓦尔巴"), "source-id");
-            Node(sheet, new Label("直升机旋翼已启动！下一站是「灰潮港」。沿着港区的信号，就能找到尼克斯看守的修普诺斯塔。"), "voice-line");
-            Action goHarbour = () => { if (!closing && Time.unscaledTime >= acceptAt) { ReleaseStory(); SceneManager.LoadScene("Assets/DarkWoods/Game/Scenes/灰潮港.unity"); } };
+            Node(sheet, new Label("旋翼已经启动。下一站，修普诺斯港。"), "voice-line");
+            Action goPort = () => { if (!closing && Time.unscaledTime >= acceptAt) { ReleaseStory(); PortDistrict.FromTutorial=true; SceneManager.LoadScene("Assets/DarkWoods/Game/Scenes/修普诺斯港.unity"); } };
             Action replay = () => { if (!closing && Time.unscaledTime >= acceptAt) { ReleaseStory(); h.ReloadCurrentScene(); } };
             Action stay = () => { if (!closing && Time.unscaledTime >= acceptAt) Resume(); };
-            modalChoices = new[] { goHarbour, replay, stay };
-            modalConfirm = goHarbour;
+            modalChoices = new[] { goPort, replay, stay };
+            modalConfirm = goPort;
             modalCancel = stay;
-            Node(sheet, new Button(goHarbour) { text = "[1]  前往灰潮港（主关卡）" }, "gold-button");
+            Node(sheet, new Button(goPort) { text = "[1]  飞往修普诺斯港" }, "gold-button");
             Node(sheet, new Button(replay) { text = "[2]  重玩新手教程关" }, "answer");
             Node(sheet, new Button(stay) { text = "[3]  留在停机坪继续探索（Esc）" }, "answer");
         }

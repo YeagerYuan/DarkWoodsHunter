@@ -29,8 +29,7 @@ namespace DarkWoods
             if(!target)return;
             var view=h.eye.WorldToViewportPoint(target.Focus);
             var size=battle.contentRect.size;
-            // The item icon remains attached to the aim target. Sonny handles the spoken action.
-            lootCaption.text=h.portHUD?"":"["+h.PickupBinding+"]  "+target.ActionText;
+            lootCaption.text="["+h.PickupBinding+"]  "+target.ActionText;
             lootTag.style.left=Mathf.Clamp(view.x*size.x+15,0,Mathf.Max(0,size.x-190));
             lootTag.style.top=Mathf.Clamp((1-view.y)*size.y-18,0,Mathf.Max(0,size.y-32));
             lootIcon.MarkDirtyRepaint();

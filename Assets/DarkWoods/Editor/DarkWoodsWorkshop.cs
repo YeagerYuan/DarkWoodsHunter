@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 namespace DarkWoods.EditorTools
 {
-    public class DarkWoodsWorkshop : EditorWindow
+    public partial class DarkWoodsWorkshop : EditorWindow
     {
         const string Root="Assets/DarkWoods/Game";
         GameLibrary db; Vector2 scroll; int tab; MonsterData chosen; UnityEditor.Editor inspector;Object inspected; ArenaObject a,b;
@@ -85,6 +85,8 @@ namespace DarkWoods.EditorTools
             if(tab!=nextTab){tab=nextTab;scroll=Vector2.zero;editingNexus=false;}
             scroll=EditorGUILayout.BeginScrollView(scroll);var arena=FindFirstObjectByType<Arena>();
             if(tab==0){
+                var port=FindFirstObjectByType<HypnosPort>();
+                if(port)PortPanel(port);
                 Levels();
                 if(arena){EditorGUILayout.Space();EditorGUILayout.LabelField("摆放物体",EditorStyles.boldLabel);
                     EditorGUILayout.BeginHorizontal();if(GUILayout.Button("弹射浮台"))Place(db.浮台);if(GUILayout.Button("弹药桌"))Place(db.补给台);if(GUILayout.Button("急救包"))Place(db.回血包);EditorGUILayout.EndHorizontal();

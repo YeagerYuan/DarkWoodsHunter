@@ -31,6 +31,8 @@ namespace DarkWoods
         {
             public string 解除条件;
             public GameObject 防爆门;
+            [Min(.1f)] public float 开启秒数 = 1.15f;
+            [NonSerialized] internal PassageDoor drive;
         }
         [Serializable] public sealed class Control
         {
@@ -65,9 +67,27 @@ namespace DarkWoods
         public float 落水高度=-3.25f;
 
         internal readonly HashSet<string> done=new();
+        internal Dictionary<string,EncounterReward.State> rewards;
+        internal EncounterReward.State RewardState(string id)
+            => rewards!=null && rewards.TryGetValue(id,out var value) ? value : null;
+        internal Dictionary<string,EncounterReward.State> CaptureRewards()
+        {
+            var result=new Dictionary<string,EncounterReward.State>();
+            void Save(string id,EncounterReward award)
+            {
+                if(award && award.Granted) result[id]=award.Capture();
+            }
+            foreach(var r in 遭遇)if(r.波次)Save(r.编号,r.波次.Reward);
+            if(TryGetComponent<PortDistrict>(out var district))
+            {
+                Save("P1",district.铸造场奖励);
+                Save("P3",district.中枢奖励);
+            }
+            return result;
+        }
         Room active;
         Hunter hero;
-        float armedAt,noticeAfter;
+        float armedAt;
         bool live;
         int shipStage;
         internal bool Met(string id)=>string.IsNullOrEmpty(id)||done.Contains(id);
@@ -125,27 +145,41 @@ namespace DarkWoods
             ApplyLook();
             foreach(var c in 开关)
                 if(c.门 && Met(c.编号) && !c.门.HasOpened)c.门.TryOpen(c.门.颜色);
-            foreach(var r in 遭遇)if(Met(r.编号)&&r.波次)r.波次.enabled=false;
+            foreach(var r in 遭遇)if(Met(r.编号)&&r.波次)r.波次.RestoreCompleted(RewardState(r.编号));
+            if(TryGetComponent<PortDistrict>(out var district))district.RestoreProgress(hero);
             foreach(var obj in 一次物件)if(obj && Met("gone/"+obj.name))obj.SetActive(false);
             armedAt=Time.time+.75f;
             Sync();
             live=true;
         }
-        void Say(string s)
-        {
-            if(string.IsNullOrEmpty(s))return;
-            if(hero.portHUD)hero.portHUD.PortRoute(s);
-            else hero.Notice(s);
-            noticeAfter=Time.time+2.05f;
-        }
         static void Set(GameObject go,bool show){if(go && go.activeSelf!=show)go.SetActive(show);}
         void Sync()
         {
-            foreach(var g in 闸门)Set(g.防爆门,!Met(g.解除条件));
+            foreach(var g in 闸门)
+            {
+                if(!g.防爆门 || !Met(g.解除条件) || g.drive)continue;
+                g.drive=RaiseShutter(g.防爆门,g.开启秒数,!live);
+            }
             foreach(var c in 开关)if(c.按钮)Set(c.按钮.gameObject,Met(c.前提)&&!Met(c.编号));
             foreach(var core in 船上核心)if(core)Set(core.gameObject,Met("P2W")&&!Met("P2"));
             if(Met("P2"))SetGuns(0);
             if(Met("P2W")&&!Met("P2"))SetGuns(3);
+        }
+        // The existing port shutters are a single moving assembly, including their own BoxCollider.
+        internal static PassageDoor RaiseShutter(GameObject panel,float seconds,bool restored)
+        {
+            if(!panel)return null;
+            var drive=panel.GetComponent<PassageDoor>();
+            if(!drive)drive=panel.AddComponent<PassageDoor>();
+            drive.上滑闸=true;
+            drive.右扇=panel.transform;
+            drive.开启后常开=true;
+            drive.开关用时=Mathf.Max(.1f,seconds);
+            drive.单扇行程=panel.TryGetComponent<BoxCollider>(out var box)
+                ? Mathf.Abs(panel.transform.localScale.y)*box.size.y+.10f : 5f;
+            if(restored)drive.RestoreOpen();
+            else drive.OpenAutomatically();
+            return drive;
         }
         void SetGuns(int stage)
         {
@@ -158,10 +192,11 @@ namespace DarkWoods
                 else if(!fire && gun.enabled){gun.停止喷射();gun.enabled=false;}
             }
         }
-        void Finish(string id,string msg)
+        internal void Finish(string id)
         {
             if(!done.Add(id))return;
-            Sync();Say(msg);
+            if(TryGetComponent<PortDistrict>(out var district))district.OnCompleted(id);
+            Sync();
         }
         void Update()
         {
@@ -169,25 +204,27 @@ namespace DarkWoods
             Vector3 p=hero.transform.position;
             if(hero.health<=0 || p.y<落水高度)
             {
-                if(hero.health>0)hero.Kill("落入外海");
+                if(hero.health>0)hero.Kill(p.x>73 && p.z<52?"落入外海":"坠落");
                 if(active!=null && active.波次)active.波次.ResetEncounter();
                 active=null;if(shipStage!=0)SetGuns(0);
                 return;
             }
             foreach(var c in 开关)
-                if(!Met(c.编号)&&c.门&&c.门.HasOpened)Finish(c.编号,c.提示);
+                if(!Met(c.编号)&&c.门&&c.门.HasOpened){
+                    Finish(c.编号);
+                    hero.portHUD?.Cue(HunterHUD.PortCue.Door,"gate/"+c.编号);
+                }
             if(active!=null && active.波次.Unlocked)
             {
                 string id=active.编号;
                 active=null;
-                Finish(id,hero.portHUD ? PortDialogue.Cleared(id)
-                    : id=="P2W"?"护航已清除，射击舰桥下的红蓝火控核心":"区域肃清　·　通路已恢复");
+                Finish(id);
             }
             if(Met("P2W")&&!Met("P2"))
             {
                 bool destroyed=船上核心.Length>0;
                 foreach(var core in 船上核心)if(core && core.Remaining>0)destroyed=false;
-                if(destroyed)Finish("P2","运输船停火　·　沿原桥返岸，北闸已开");
+                if(destroyed)Finish("P2");
                 else if(shipStage==0)
                     foreach(var room in 遭遇)if(room.编号=="P2W"&&room.触发区.Contains(p))SetGuns(3);
             }
@@ -198,8 +235,9 @@ namespace DarkWoods
                 {
                     if(!r.波次||!Met(r.前提)||Met(r.编号)||!r.触发区.Contains(p))continue;
                     active=r;
+                    if(r.编号=="P2W")hero.portHUD?.Cue(HunterHUD.PortCue.Deck,"P2");
                     r.波次.Activate();
-                    Say(r.标题);break;
+                    break;
                 }
             }
             if(active!=null)
@@ -213,7 +251,7 @@ namespace DarkWoods
                         active.波次.ResetEncounter();
                         if(shipStage!=0)SetGuns(0);
                         active=null;
-                        Say("已离开战区　·　返回时重新挑战本场");
+
                         return;
                     }
                 }
@@ -228,17 +266,11 @@ namespace DarkWoods
             {
                 if(!v.回程||!Met(v.前提)||Met(v.编号)||!v.入口.Contains(p))continue;
                 if(HypnosTransit.Enter(this,v,hero))live=false;
-                else {armedAt=Time.time+3;Say("无法载入战场，请查看构建场景列表");}
+                else {armedAt=Time.time+3;Debug.LogError("战场载入失败 "+v.场景);}
                 return;
             }
             if(塔门&&Met("B3")&&Met("R2")&&!Met("P4")&&(p-塔门.position).sqrMagnitude<24)
-                Finish("P4","修普诺斯塔　·　人类意识封存库　／　到达入口");
-            foreach(var s in 提示牌)
-            {
-                bool inside=Met(s.前提)&&(string.IsNullOrEmpty(s.失效)||!Met(s.失效))&&s.位置.Contains(p);
-                if(!inside)s.here=false;
-                else if(!s.here && Time.time>noticeAfter){Say(s.提示);s.here=true;}
-            }
+                Finish("P4");
         }
         internal HashSet<string> Capture()
         {

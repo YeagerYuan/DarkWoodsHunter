@@ -12,24 +12,66 @@ namespace DarkWoods
         [Min(.05f)] public float 单扇行程 = 1.55f, 开关用时 = .65f, 感应距离 = 2.6f;
         public UnityEvent 门已全开 = new UnityEvent(), 门已关闭 = new UnityEvent();
         public event Action Opened, Closed;
+        [Tooltip("厂房等一次开启的通道使用")]
+        public bool 开启后常开;
+        [Tooltip("单扇防爆闸沿父物体 Y 轴升起，仅由关卡进度启动。")]
+        public bool 上滑闸;
+        [Tooltip("相邻的道路闸门一起收进地槽，避免门扇滑入旁边通道。上滑闸优先。")]
+        public bool 下沉闸;
+        internal bool WaitForAccess;
+        public string 交互文字;
+        public bool Opening => requested;
         public bool FullyOpen => progress >= 1;
         public bool Locked => encounter && !encounter.Unlocked;
         static readonly List<PassageDoor> doors = new();
         Vector3 leftHome, rightHome;
         float progress, entrySide;
-        bool requested, crossed;
+        bool requested, crossed, automatic, haveHome;
         MonsterGate encounter;
         AudioSource drive;
         readonly RailAudio railAudio = new();
         void Awake()
         {
-            if (左扇) leftHome = 左扇.localPosition;
-            if (右扇) rightHome = 右扇.localPosition;
+            RememberHome();
             encounter = GetComponent<MonsterGate>();
             drive = gameObject.AddComponent<AudioSource>();
             drive.playOnAwake = false; drive.loop = true; drive.spatialBlend = 1;
             drive.volume = .46f; drive.clip = Resources.Load<AudioClip>("FieldAudio/Door");
         }
+        void RememberHome()
+        {
+            if (haveHome || (!左扇 && !右扇)) return;
+            if (左扇) leftHome = 左扇.localPosition;
+            if (右扇) rightHome = 右扇.localPosition;
+            haveHome = true;
+        }
+
+        // 只有门扇移动。控制器可以没有实体，单扇内闸只指定一侧。
+        public void OpenAutomatically()
+        {
+            RememberHome();
+            if (!haveHome) return;
+            automatic = requested = true;
+        }
+
+        public void RestoreOpen()
+        {
+            OpenAutomatically();
+            if (!haveHome || FullyOpen) return;
+            progress = 1;
+            railAudio.Halt();
+            MovePanels();
+        }
+
+        void MovePanels()
+        {
+            float travel = 单扇行程 * Mathf.SmoothStep(0, 1, progress);
+            bool sink = 下沉闸 && !上滑闸;
+            if (左扇) 左扇.localPosition = leftHome + (sink ? Vector3.down : Vector3.left) * travel;
+            if (右扇) 右扇.localPosition = rightHome + (上滑闸 ? Vector3.up : sink ? Vector3.down : Vector3.right) * travel;
+        }
+
+        void Start() => encounter = GetComponent<MonsterGate>();
         void OnEnable() => doors.Add(this);
         void OnDisable() { doors.Remove(this); railAudio.Halt(); }
 
@@ -40,17 +82,18 @@ namespace DarkWoods
             PassageDoor nearest = null; float best = float.PositiveInfinity;
             foreach (var door in doors)
             {
-                if (!door || !HarbourWorld.SameWorld(door.gameObject, h.gameObject) || door.requested || door.FullyOpen) continue;
+                if (!door || door.上滑闸 || door.WaitForAccess || (!door.左扇 && !door.右扇) || !HarbourWorld.SameWorld(door.gameObject, h.gameObject) || door.requested || door.FullyOpen) continue;
                 Vector3 p = door.LocalPlayer(h);
                 if (door.InReach(p) && p.sqrMagnitude < best) { best = p.sqrMagnitude; nearest = door; }
             }
             return nearest;
         }
-        public string Prompt => encounter && !encounter.Unlocked ? encounter.Status : requested ? "" : "F  打开双扇门";
+        public string Prompt => encounter && !encounter.Unlocked ? encounter.Status : requested ? "" : string.IsNullOrEmpty(交互文字) ? "F  打开双扇门" : 交互文字;
         public bool TryOpen(Hunter h)
         {
-            if (!h || !左扇 || !右扇 || !InReach(LocalPlayer(h)) || requested || progress >= 1f) return false;
+            if (!h || 上滑闸 || WaitForAccess || !左扇 || !右扇 || !InReach(LocalPlayer(h)) || requested || progress >= 1f) return false;
             if (encounter && !encounter.Unlocked) return false;
+            RememberHome();
             entrySide = Mathf.Sign(LocalPlayer(h).z);
             requested = true; crossed = false;
             return true;
@@ -66,19 +109,17 @@ namespace DarkWoods
                 bool inOpening = Mathf.Abs(p.x) <= 单扇行程 + .3f && p.y > -.3f && p.y < 3.2f;
                 occupied = inOpening && Mathf.Abs(p.z) < .8f;
                 if (requested && inOpening && p.z * entrySide < -.1f) crossed = true;
-                if (FullyOpen && crossed && !occupied) requested = false;
+                if (!automatic && !开启后常开 && FullyOpen && crossed && !occupied) requested = false;
             }
             if (!requested && occupied && progress > 0 && progress < 1)
             {
                 requested = true; crossed = false;
             }
             float next = Mathf.MoveTowards(progress, requested ? 1 : 0, Time.deltaTime / Mathf.Max(.05f, 开关用时));
-            if (progress == next || !左扇 || !右扇) return;
+            if (progress == next || (!automatic && (!左扇 || !右扇))) return;
             progress = next;
             railAudio.Move(this, drive, progress > 0 && progress < 1);
-            float travel = 单扇行程 * Mathf.SmoothStep(0, 1, progress);
-            左扇.localPosition = leftHome + Vector3.left * travel;
-            右扇.localPosition = rightHome + Vector3.right * travel;
+            MovePanels();
             if (FullyOpen) { Opened?.Invoke(); 门已全开.Invoke(); }
             else if (progress <= 0) { Closed?.Invoke(); 门已关闭.Invoke(); }
         }

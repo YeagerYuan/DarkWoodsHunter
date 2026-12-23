@@ -10,6 +10,8 @@
 - 灰潮港禁止用旧交通中心装配器或 Blender 全量导出覆盖。保留 `.bwmesh`、`.meta`、共享材质、场景引用以及用户保存的 [OrchidFraming.asset](Assets/DarkWoods/Game/Data/OrchidFraming.asset) 取景和材质选择。完整生成仅在隔离副本使用。
 - 永久保存型编辑器使用中文，放置物体沿 Scene 视野中心射线贴合表面。HUD、开发者出生点弹窗和触屏按钮共用 Noto Sans CJK SC，字体走 LFS，许可见 [OFL](ThirdPartyNotices/NotoSansCJK-OFL.txt)。
 
+- 新增道具优先复用最新版精修资产和材质。修普诺斯港沿用 P15 铸造场补给台。波次、Sonny 对话触发及街区封锁见 [修普诺斯港](Docs/HypnosPort.md)。
+
 ## 按改动选择资料
 
 路径以 `Assets/DarkWoods/` 为基准。运行逻辑在 `Runtime/`，工具在 `Editor/`，关卡、数值和物资分别在 `Game/Scenes/`、`Game/Data/`、`Game/Prefabs/`。

@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 namespace DarkWoods
 {
-    public enum Family { 工蜂, 叹息之石, 叹息之柱, 叹息之塔, 蜂王, 射击敌人, 共享单车 }
+    public enum Family { [InspectorName("巡逻机器人")] 工蜂, 叹息之石, 叹息之柱, 叹息之塔, 蜂王, 射击敌人, 共享单车 }
     public enum FieldResponse { 依怪物类型, 可以位移, 固定不动 }
     public enum Shot { 直线, 空中追踪, 机械鼠, 领域, 近战 }
     [Serializable] public class AttackChoice { public float 权重=1, 冷却, 弹速倍率=1, 预警=-1; }

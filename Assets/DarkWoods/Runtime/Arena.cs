@@ -115,6 +115,10 @@ if(DevDebugController.FrozenAI)return;
             else if(pending.Count==0&&tracked.Count==0&&(!started||自动进波))NextWave();
         }
         public System.Collections.Generic.IReadOnlyList<Monster> Monsters=>tracked;
+        internal void TrackResident(Monster boss)
+        {
+            if(boss && !tracked.Contains(boss))tracked.Add(boss);
+        }
         public Monster Boss=>tracked.FirstOrDefault(m=>m&&m.Major);
         public ArenaObject Nearby(Hunter p){
             var ray=new Ray(p.eye.transform.position,p.eye.transform.forward);
@@ -151,6 +155,20 @@ if(DevDebugController.FrozenAI)return;
                         continue;
                     sphereClosest=hit.distance;
                     best=item;
+                }
+            }
+            // Loose loot still needs the reticle. Tables also respond at arm's reach.
+            if(!best && p.portHUD){
+                var eye=p.eye.transform.position;
+                float nearest=2.25f*2.25f;
+                foreach(var prop in objects){
+                    if(!prop || !prop.isActiveAndEnabled || prop.类型!=Role.弹药桌)continue;
+                    var delta=prop.Focus-eye;
+                    float dist=delta.sqrMagnitude;
+                    if(dist>nearest || Vector3.Dot(p.eye.transform.forward,delta)<0)continue;
+                    if(Physics.Linecast(eye,prop.Focus,out var wall,-1,QueryTriggerInteraction.Ignore)
+                        && !wall.transform.IsChildOf(prop.transform) && !wall.transform.IsChildOf(p.transform))continue;
+                    best=prop;nearest=dist;
                 }
             }
             return best;

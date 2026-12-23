@@ -127,7 +127,7 @@ Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel&&!h.map);
             var door = PassageDoor.Nearby(h);
             bool hasDirectInteract = !string.IsNullOrEmpty(SonnySignals.HelicopterPrompt(h)) || MemoryTerminal.Nearby(h) || (door && !door.Locked);
             var aimedLoot = !hasDirectInteract && (h.arena.IsPolarity || h.Classic) ? h.arena.Nearby(h) : null;
-            UpdateLootMark(aimedLoot);
+            UpdateLootMark(h.portHUD && aimedLoot && aimedLoot.类型==Role.弹药桌 ? null : aimedLoot);
             if(Time.unscaledTime>=nextReadout) { nextReadout=Time.unscaledTime+.075f; UpdateReadouts(aimedLoot); }
         }
         void UpdateReadouts(ArenaObject aimedLoot)
@@ -173,9 +173,10 @@ Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel&&!h.map);
             var door = PassageDoor.Nearby(h);
             var nearby = !string.IsNullOrEmpty(heliPrompt) ? heliPrompt
                 : MemoryTerminal.Nearby(h) ? (terminalNeedsAmmo ? "[F] 上传记忆体 · 补充应急弹药" : "[F] 上传记忆体")
+                : h.portHUD && aimedLoot && aimedLoot.类型==Role.弹药桌 ? "[F] 搜索补给台"
                 : (aimedLoot && door && door.Locked) ? ""
                 : door?.Prompt ?? "";
-            if (string.IsNullOrEmpty(nearby))
+            if (!h.portHUD && string.IsNullOrEmpty(nearby))
                 nearby = LowCeilingHint();
             bool inspectHint = polarity && !aimedLoot && h.CanInspectUTL && string.IsNullOrEmpty(nearby);
             bool showBroken = polarity && h.Armed && !h.IsMarksman(h.slot) && h.Broken;
@@ -202,9 +203,8 @@ Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel&&!h.map);
             string timedGate = ColorGate.ActiveCountdownText(h.transform.position);
             if(h.portHUD)
             {
-                PortContext(nearby,aimedLoot,inspectHint,timedGate);
                 Write("outcome",PortCounter(outcome));
-                Write("nearby","");
+                Write("nearby",nearby.Contains("[F]") || door ? nearby : "");
                 Write("notice",h.Healing?$"急救　{h.HealFraction:0%}":timedGate.Replace("限时门保持开启","限时门"));
             }
             else
@@ -272,7 +272,7 @@ Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel&&!h.map);
                 bool immune=m.Changing||m.polarity==2||m.Signal=="中间态 · 免疫";
                 int displayPolar=immune?2:m.polarity;
                 string sig=!string.IsNullOrEmpty(m.Signal)?m.Signal:(m.Changing?"中间态 · 免疫":"");
-                if(h.portHUD && sig.Length>0){PortSignal(sig);sig="";}
+                if(h.portHUD && sig.Length>0)sig="";
                 label.text=(displayPolar==0?"△ ":displayPolar==1?"○ ":"◇ ")+m.data.名称+"　"+Mathf.CeilToInt(100*m.health/m.MaxLife)+"%"+(string.IsNullOrEmpty(sig)?"":"\n"+sig);
                 label.style.color=Effects.Polar(displayPolar);label.style.left=v.x*size.x-72;label.style.top=(1-v.y)*size.y-22;
             }
@@ -297,4 +297,3 @@ namespace DarkWoods {
         public static string Display(string s){switch(s){case "Gym_FlatGround":return "开阔平地";case "Boss_LamentTower_Resonance":return "叹息之塔 · 共鸣井";case "Boss_LamentTower":return "浮台井 · 原地图";case "Trial_LamentStone":return "叹息之石 · 试炼场";case "Boss_PillarOfLament":return "叹息之柱 · 首领关";default:return s;}}
     }
 }
-

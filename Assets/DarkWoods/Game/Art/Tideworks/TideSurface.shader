@@ -16,6 +16,7 @@ Shader "DarkWoods/Harbour/Tideworks"
   _Weather("侵蚀强度",Range(0,2))=1
   _Scale("每米平铺",Float)=.24
   _Kind("表面类型",Float)=0
+  _PortCross("路口中心 XZ",Vector)=(0,210,0,0)
   _Wet("积水程度",Range(0,1))=.65
  }
  SubShader {
@@ -46,7 +47,7 @@ Shader "DarkWoods/Harbour/Tideworks"
    TEXTURE2D(_Mineral); TEXTURE2D(_Aggregate); TEXTURE2D(_GrainSlope);
    TEXTURE2D(_Footprint); SAMPLER(sampler_Footprint);
    CBUFFER_START(UnityPerMaterial)
-    half4 _BaseColor,_Glow;float _Metallic,_Rough,_Weather,_Scale,_Kind,_Wet;
+    half4 _BaseColor,_Glow;float _Metallic,_Rough,_Weather,_Scale,_Kind,_Wet;float4 _PortCross;
    CBUFFER_END
    struct Attr{float3 pos:POSITION;float3 n:NORMAL;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 n:TEXCOORD1;half fog:TEXCOORD2;half3 light:TEXCOORD3;UNITY_VERTEX_OUTPUT_STEREO};
@@ -474,6 +475,65 @@ Shader "DarkWoods/Harbour/Tideworks"
         patina=lerp(patina,float3(.103,.093,.072),chips*.91);
         height-=chips*.00115;
       }
+    }
+    // Type 15 is reserved for resurfaced port streets. Do not project wall formwork onto asphalt.
+    if((id==16 || id==17) && n.y>.62){
+      float2 p=xz*.47;
+      float grit=FIELD(p*2.64).g;
+      float moss=FIELD(p*.18).r;
+      float pits=FIELD(p*.71+.172).b;
+      float flake=smoothstep(.66,.761,grit*.53+pits*.32+moss*.235);
+      float3 paint=id==16?float3(.558,.557,.50):float3(.682,.386,.088);
+      patina=lerp(paint*(.77+.21*moss+.16*grit),float3(.112,.12,.118),flake);
+      smooth=.33+.16*grit;
+      height=.0017*grit;
+      ao=.96;emit=0;metal=.023;
+    }
+    if((id==15 || id==18) && n.y>.62){
+      float2 r=float2(.801*xz.x+.599*xz.y,-.599*xz.x+.801*xz.y);
+      float2 stone=FIELD(r*.71).rg;
+      float grit=SAMPLE_TEXTURE2D(_Aggregate,sampler_Banks,r*.66).g;
+      float3 salt=SAMPLE_TEXTURE2D(_Mineral,sampler_Banks,r*.317).rgb;
+      float3 grime=FIELD(r*.067+3.24);
+      float poolMask=smoothstep(.44,.765,grime.g*.83+FIELD(xz*.033).r*.56);
+      float2 distRoad=abs(xz-_PortCross.xy);
+      float lateral=min(distRoad.x,distRoad.y);
+      float lineDist=abs(frac((lateral+grime.r*.137)/3.75)*3.75-1.875);
+      float tyre=(1-smoothstep(.075,.315,abs(lineDist-.812)))*(1-smoothstep(17.8,19.,lateral))*smoothstep(17.,22.,max(distRoad.x,distRoad.y));
+      float ring=1-smoothstep(.031,.078+aa,abs(lateral-18.56));
+      float seam=(1-smoothstep(.009,.024+aa,abs(frac((r.x+.26*grime.b)/8.1)-.5)*8.1))*(1-smoothstep(.03,.091,aa));
+      if(id==15){tyre=0;ring=0;}
+      float verge=smoothstep(17.5,18.7,lateral)*(1-smoothstep(18.7,19.1,lateral));
+      float tint=.607+grime.b*.31+grit*.225+stone.x*.314;
+      patina=(float3(.081,.089,.095)*tint+salt*.048)*(1-.31*poolMask-.15*tyre-.37*seam-.28*ring);
+      patina+=float3(.079,.06,.043)*verge*(.3+grime.r)*(id==18?1.:0.);
+      ao=.94;smooth=.252+.41*poolMask+.14*tyre+.081*stone.g;
+      grainN.xz=(SAMPLE_TEXTURE2D(_GrainSlope,sampler_Banks,r*.71).rg-.5)*.24*(1-smoothstep(12.,44.,dist));
+      height=.0023*(stone.r+grit*.34)-.002*seam;
+      // Paint is evaluated on the same fragment as the asphalt. No second depth surface or shadow pass.
+      if(id==18){
+        float axial=max(distRoad.x,distRoad.y);
+        float crossEdge=min(.235,max(.006,.64*fwidth(lateral)));
+        float lengthEdge=min(.355,max(.007,.64*fwidth(axial)));
+        float nib=(stone.x-.52)*.021+(grit-.55)*.036;
+        float transverse=abs(frac(lateral/1.245+.5)-.5)*1.245+nib;
+        float zebra=(1-smoothstep(.308-crossEdge,.308+crossEdge,transverse))
+            *(1-smoothstep(2.056-lengthEdge,2.056+lengthEdge,abs(axial-21.07)+nib))
+            *(1-smoothstep(17.79-crossEdge,17.79+crossEdge,lateral));
+        float stopLine=1-smoothstep(.135-lengthEdge,.135+lengthEdge,abs(axial-24.12)+nib);
+        float stripeW=lateral<.38?.093:.054;
+        float pitch=abs(frac(lateral/3.75+.5)-.5)*3.75;
+        float dash=(1-smoothstep(stripeW-crossEdge,stripeW+crossEdge,pitch+nib))
+            *(1-smoothstep(1.57-lengthEdge,1.57+lengthEdge,abs(frac((axial-27.5)/6.18+.5)-.5)*6.18))
+            *step(25.1,axial)*step(axial,54.6)*step(lateral,16.)*min(1.,stripeW/crossEdge);
+        float3 lampPaint=lateral<.31 && axial>25.?float3(.681,.371,.05):float3(.526,.525,.481);
+        float saltLoss=smoothstep(.529,.764,.37*stone.y+.45*grit+.277*grime.r);
+        float coverage=saturate(zebra+stopLine+dash)*(1-smoothstep(18.37,18.7,lateral));
+        coverage*=saturate(.863-.63*saltLoss-.395*seam-.154*poolMask-.17*tyre);
+        patina=lerp(patina,lampPaint*(.715+.416*grit),coverage);
+        smooth=lerp(smooth,.32+.125*grit,coverage);
+      }
+      emit=0;metal=0;
     }
     float3 dx=ddx(i.world),dy=ddy(i.world);
     float3 u=cross(dy,n),v=cross(n,dx);

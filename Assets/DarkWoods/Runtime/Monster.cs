@@ -14,6 +14,7 @@ namespace DarkWoods
         float spawnStunEnd, nextMeleeTime, startY, nextEngageCheck, fallSpeed;
         bool engaged;
         Transform wheelFront, wheelRear;
+        PatrolOptics optics;
         readonly List<GameObject> eyes=new List<GameObject>();readonly List<float> cooldown=new List<float>{0,0,0};
         readonly List<Monster> summonedGuards=new List<Monster>();
         static readonly RaycastHit[] castHits = new RaycastHit[32];
@@ -39,7 +40,7 @@ namespace DarkWoods
             polarity=startingColor>=0?startingColor:(data.固定极性>=0?data.固定极性:Random.Range(0,2));
             float stun = spawnSettings != null && spawnSettings.出生僵直覆写 >= 0 ? spawnSettings.出生僵直覆写 : Mathf.Max(0f, data.出生僵直时间);
             spawnStunEnd = AIClock + stun;
-            if (data.种类==Family.叹息之柱 && gameObject.scene.name=="Boss_PillarOfLament" && BindP15())return;
+            if (data.种类==Family.叹息之柱 && (gameObject.scene.name=="Boss_PillarOfLament" || GetComponentInParent<PortFoundry>()) && BindP15())return;
             var shape=GetComponentsInChildren<Renderer>(true);
             beacon=shape.FirstOrDefault(r=>r.name=="AttackBeacon"||r.name=="WarningStripe");
             shutters=shape.Where(r=>r.name.StartsWith("HydraulicShutter")).Select(r=>r.transform).ToArray();closed=shutters.Select(t=>t.localPosition).ToArray();closedRot=shutters.Select(t=>t.localRotation).ToArray();lifts=new float[closed.Length];opening=new bool[closed.Length];
@@ -57,6 +58,12 @@ namespace DarkWoods
                     SetColor();RunAI(BikeAI());return;
                 }
                 var eye=Effects.Shape("头部弱点",PrimitiveType.Sphere,transform,data.核心挂点.Length>0?data.核心挂点[0]:new Vector3(0,.45f,.40f),Vector3.one*.36f,Effects.Polar(polarity),true);eyes.Add(eye);
+                if(data.种类==Family.工蜂 && (optics=GetComponentInChildren<PatrolOptics>()))
+                {
+                    // Keep the combat collider. Only the imported lens is visible.
+                    eye.GetComponent<Renderer>().enabled=false;
+                    optics.Bind(this);
+                }
                 var body=gameObject.AddComponent<CapsuleCollider>();body.radius=.42f;body.height=1.05f;body.center=Vector3.up*.22f;
                 SetColor();RunAI(Drone());return;
             }
@@ -357,6 +364,18 @@ if(DevDebugController.FrozenAI)return;
                 var dir=(target-p).normalized;
                 spawnPos=p+dir*.55f;
             }
+            if(optics)
+            {
+                optics.Fire();
+                if(kind!=Shot.机械鼠)
+                {
+                    Vector3 socket=optics.Port;
+                    Vector3 launch=socket+(target-socket).normalized*.125f;
+                    // Avoid shooting through cover or backwards when a stationary enemy faces away.
+                    if(Vector3.Dot(transform.forward,target-socket)>0 && optics.ClearPath(p,launch))
+                        spawnPos=launch;
+                }
+            }
             EnemyBolt.Fire(this,kind,color,spawnPos,target,Mathf.Max(.1f,speed)*BoltSpeedScale,damage*DamageScale,turn);
         }
         IEnumerator Pillar(){
@@ -426,7 +445,7 @@ Random.Range(0,2);
                 threshold=false;
                 cue="蜂群护卫 · 本体无敌";summonedGuards.Clear();int n=data.蜂群数量[Mathf.Min(2,PhaseIndex)];
                 for(int i=0;i<n;i++){float a=2*Mathf.PI*i/n;var g=arena.Spawn(arena.library.Get("Grunt_Drone"),transform.position+new Vector3(Mathf.Sin(a)*4,1.3f,Mathf.Cos(a)*4));if(g){g.forcedShot=(Shot)((i+PhaseIndex)%3);g.flyingWorker=true;summonedGuards.Add(g);}}
-                int last=-1;while(summonedGuards.Exists(g=>g&&g.health>0)){int left=summonedGuards.Count(g=>g&&g.health>0);if(last!=left){last=left;cue=$"蜂王无敌　／　剩余 {left} 只工蜂，瞄准蜂头光点";}yield return null;}
+                int last=-1;while(summonedGuards.Exists(g=>g&&g.health>0)){int left=summonedGuards.Count(g=>g&&g.health>0);if(last!=left){last=left;cue=$"蜂王无敌　／　剩余 {left} 台巡逻机器人，瞄准头部光点";}yield return null;}
                 yield return Open(data.蜂王暴露);var aim=player.transform.position+Vector3.up;var origin=transform.position+Vector3.up*1.55f;cue="蜂王振翅　／　横移躲开三枚蜂刺";if(eyes.Count>0){eyes[0].SetActive(true);CombatVfx.Emission(eyes[0].GetComponent<Renderer>(),Effects.Polar(polarity),3);}yield return WaitAI(.9f);
                 if(eyes.Count>0)eyes[0].SetActive(false);for(int i=-1;i<=1;i++)EnemyBolt.Fire(this,Shot.直线,polarity,origin,origin+Quaternion.Euler(0,i*13,0)*(aim-origin),10*BoltSpeedScale,18*DamageScale);
             }

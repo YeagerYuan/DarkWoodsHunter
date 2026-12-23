@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace DarkWoods
 {
-    public enum EncounterSignal { 自动, 普通门或怪物门全开, 普通门或怪物门关闭, 进入位置区域, 颜色门全开 }
+    public enum GateRole { 主门, 次门 }
+    public enum EncounterSignal { 自动, 普通门或怪物门全开, 普通门或怪物门关闭, 进入位置区域, 颜色门全开, 外部调用 }
 
     [Serializable]
     public class WaveCondition
@@ -59,33 +60,73 @@ namespace DarkWoods
         public List<GateGroup> 怪物清单 = new();
     }
 
-    [RequireComponent(typeof(PassageDoor)), AddComponentMenu("DarkWoods/怪物门波次")]
+    [DisallowMultipleComponent, RequireComponent(typeof(PassageDoor)), AddComponentMenu("DarkWoods/怪物门波次")]
     public class MonsterGate : MonoBehaviour
     {
+        public GateRole 角色;
+        public MonsterGate 主门;
+        public bool 通关自动开门, 等待外部达成;
+        public Transform 战区中心;
+        public event Action<MonsterGate> Completed;
+        public bool IsPrimary => 角色 == GateRole.主门;
+        public MonsterGate Primary => IsPrimary ? this :
+            主门 && 主门.IsPrimary && 主门.gameObject.scene == gameObject.scene ? 主门 : null;
+        public EncounterReward Reward => IsPrimary ? GetComponent<EncounterReward>() : null;
+
         public WaveCondition 遭遇启动条件 = new();
         [Tooltip("绑定所有由本怪物门控制的怪物出生点。各出生点可为每只怪配置所属波次（1, 2, 3...）和详细倍率。")]
         public List<EncounterSpawnPoint> 绑定的出生点 = new();
         [Tooltip("按顺序配置第 1、2、3... 波的触发条件。若波次数量少于出生点最大波次，超出部分将在上波清空后自动触发。")]
         public List<GateWave> 波次 = new();
         public GameObject 骷髅标志;
-        public bool Unlocked { get; private set; }
+        bool cleared, externalMet;
+        public bool Unlocked => IsPrimary ? cleared : Primary && 主门.cleared;
         public int WavesStarted { get; private set; }
         public int TotalWaves
         {
             get
             {
+                if (!IsPrimary) return Primary ? 主门.TotalWaves : 0;
                 int max = 波次.Count;
                 foreach (var point in 绑定的出生点)
                     if (point) max = Mathf.Max(max, point.MaxWave);
                 return max;
             }
         }
-        public string Status => !started ? "战斗门已锁定" : living.Exists(Alive) ? $"清除第 {WavesStarted}/{Mathf.Max(1, TotalWaves)} 波敌人" : "等待波次触发";
+        public string Status => !IsPrimary ? (Primary ? 主门.Status : "请检查主门绑定") : !started ? "战斗门已锁定" : living.Exists(Alive) ? $"清除第 {WavesStarted}/{Mathf.Max(1, TotalWaves)} 波敌人" : 等待外部达成 && !externalMet && WavesStarted >= TotalWaves ? "等待训练达成" : "等待波次触发";
         readonly List<Monster> living = new();
         Arena arena;
         bool started, initialized, nextSignaled;
         WaveCondition waiting;
         static bool Alive(Monster monster) => monster && monster.health > 0;
+
+        // 只接受直接指向同场景主门的绑定。检查链时绝不递归访问 Primary。
+        public string BindingError()
+        {
+            if (!IsPrimary)
+            {
+                if (!主门) return "次门未绑定主门。";
+                if (主门 == this) return "次门不能绑定自身。";
+                var seen = new HashSet<MonsterGate>();
+                for (var g = this; g && !g.IsPrimary; g = g.主门)
+                    if (!seen.Add(g)) return "次门存在循环绑定。";
+                if (!主门.IsPrimary) return "次门不能绑定另一扇次门。";
+                if (!Primary) return "主次门必须位于同一场景。";
+                return null;
+            }
+            var points = new HashSet<EncounterSpawnPoint>();
+            foreach (var p in 绑定的出生点)
+            {
+                if (!p) return "出生点列表中有空引用。";
+                if (!points.Add(p)) return $"出生点「{p.name}」重复。";
+            }
+            if (points.Count == 0) return null;
+            foreach (var other in FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (other != this && other.IsPrimary)
+                    foreach (var p in other.绑定的出生点)
+                        if (p && points.Contains(p)) return $"出生点「{p.name}」也绑定到主门「{other.name}」。";
+            return null;
+        }
 
         void Awake()
         {
@@ -94,12 +135,16 @@ namespace DarkWoods
 
         internal void BindSpawnPoints()
         {
+            // 角色切换时旧清单仍会序列化。阻止遗留点以独立出生点的方式开局刷怪。
+            // 同一点已移交主门时，优先使用主门，与组件初始化顺序无关。
             foreach (var point in 绑定的出生点)
-                if (point) point.BindGate(this);
+                if (point && (!point.BoundGate || (IsPrimary && !point.BoundGate.IsPrimary)))
+                    point.BindGate(this);
         }
 
         void OnEnable()
         {
+            if (!IsPrimary || cleared) return;
             BindSpawnPoints();
             if (!started) 遭遇启动条件.Listen(Activate, true);
             if (waiting != null) waiting.Listen(OnNextSignal, true);
@@ -111,11 +156,22 @@ namespace DarkWoods
             if (waiting != null) waiting.Listen(OnNextSignal, false);
         }
 
-        void Start() => HarbourWorld.WhenReady(InitializeGate);
+        void Start()
+        {
+            string error = BindingError();
+            if (error != null)
+            {
+                Debug.LogError($"{name}：{error}", this);
+                enabled = false;
+                return;
+            }
+            if (IsPrimary) HarbourWorld.WhenReady(InitializeGate);
+            else if (Unlocked && !GetComponent<PassageDoor>().Opening) OpenPanel(true);
+        }
 
         void InitializeGate()
         {
-            if (!this) return;
+            if (!this || cleared) return;
             foreach (var a in FindObjectsByType<Arena>(FindObjectsSortMode.None))
                 if (HarbourWorld.SameWorld(a.gameObject, gameObject)) { arena = a; break; }
             BindSpawnPoints();
@@ -126,7 +182,7 @@ namespace DarkWoods
 
         public void Activate()
         {
-            if (started || !isActiveAndEnabled) return;
+            if (!IsPrimary || cleared || started || !isActiveAndEnabled) return;
             started = true;
             遭遇启动条件.Listen(Activate, false);
             WatchNext();
@@ -143,15 +199,26 @@ namespace DarkWoods
             }
         }
 
-        public void ResetEncounter()
+        public void SetExternalConditionMet()
         {
-            if (Unlocked || !started || !initialized) return;
+            if (IsPrimary && started && !cleared && 等待外部达成) externalMet = true;
+        }
+
+        void StopWaves()
+        {
+            externalMet = false;
             foreach (var m in living)
                 if (m) { m.CleanupSummons(); m.health = 0; m.gameObject.SetActive(false); Destroy(m.gameObject); }
             living.Clear();
             WavesStarted = 0;
             nextSignaled = false;
             if (waiting != null) { waiting.Listen(OnNextSignal, false); waiting = null; }
+        }
+
+        public void ResetEncounter()
+        {
+            if (!IsPrimary || cleared || !started) return;
+            StopWaves();
             if (遭遇启动条件.条件 == EncounterSignal.自动 || 遭遇启动条件.IsAlreadySatisfied())
             {
                 started = true;
@@ -165,22 +232,63 @@ namespace DarkWoods
             }
         }
 
+        public void RestoreCompleted() => RestoreCompleted(null);
+
+        public void RestoreCompleted(EncounterReward.State state)
+        {
+            if (!IsPrimary) return;
+            if (!cleared)
+            {
+                cleared = true;
+                遭遇启动条件.Listen(Activate, false);
+                StopWaves();
+                WavesStarted = TotalWaves;
+                OpenGroup(true);
+            }
+            Reward?.Restore(state);
+        }
+
+        void OpenGroup(bool restoring)
+        {
+            bool auto = 通关自动开门 || restoring;
+            foreach (var gate in FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (gate == this || gate.Primary != this) continue;
+                gate.OpenPanel(restoring);
+                auto = true;
+            }
+            if (auto) OpenPanel(restoring);
+            else if (骷髅标志) 骷髅标志.SetActive(false);
+        }
+
+        void OpenPanel(bool restoring)
+        {
+            if (骷髅标志) 骷髅标志.SetActive(false);
+            var door = GetComponent<PassageDoor>();
+            if (restoring) door.RestoreOpen();
+            else door.OpenAutomatically();
+        }
+
         void OnNextSignal()
         {
             if (!initialized || !started || Unlocked) return;
-            if (!living.Exists(Alive)) BeginWave();
-            else nextSignaled = true;
+            // 保留旧门对一次性开关信号的记忆。进波始终由 Update 在清场后执行。
+            nextSignaled = true;
         }
 
         void Update()
         {
-            if (!arena || !started || Unlocked || living.Exists(Alive)) return;
+            if (!IsPrimary || !initialized || !started || cleared || living.Exists(Alive)) return;
+            if (!arena && !等待外部达成) return;
             if (WavesStarted >= TotalWaves)
             {
-                Unlocked = true;
-                if (骷髅标志) 骷髅标志.SetActive(false);
+                if (等待外部达成 && !externalMet) return;
+                cleared = true;
+                OpenGroup(false);
+                Reward?.TryGrant();
+                Completed?.Invoke(this);
             }
-            else if (waiting == null || waiting.条件 == EncounterSignal.自动 || nextSignaled)
+            else if (waiting == null || waiting.条件 == EncounterSignal.自动 || nextSignaled || waiting.IsAlreadySatisfied())
             {
                 nextSignaled = false;
                 BeginWave();
@@ -227,6 +335,7 @@ namespace DarkWoods
 
         void OnDrawGizmosSelected()
         {
+            if (!IsPrimary) return;
             Gizmos.color = new Color(1f, 0.35f, 0.15f, 0.85f);
             foreach (var point in 绑定的出生点)
                 if (point) Gizmos.DrawLine(transform.position + Vector3.up * 1.8f, point.transform.position + Vector3.up * 0.25f);

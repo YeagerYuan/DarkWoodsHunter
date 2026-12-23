@@ -15,6 +15,7 @@ namespace DarkWoods
         static void ResetRunner()=>current=null;
         string harbour,battle,id;
         HashSet<string> flags;
+        Dictionary<string,EncounterReward.State> rewards;
         Pose exit;
         bool loaded,returning,sawPillar;
         float leaveAt=-1;
@@ -62,6 +63,7 @@ namespace DarkWoods
             var r=current=go.AddComponent<HypnosTransit>();
             r.harbour=port.gameObject.scene.path;r.battle=visit.场景;r.id=visit.编号;
             r.flags=port.Capture();
+            r.rewards=port.CaptureRewards();
             r.exit=new Pose(visit.回程.position,visit.回程.rotation);
             r.Snapshot(h);
             if(!Load(r.battle)){Destroy(go);current=null;return false;}
@@ -118,6 +120,7 @@ namespace DarkWoods
             var r=current;
             if(!r || !r.returning || port.gameObject.scene.path!=r.harbour)return;
             port.done.UnionWith(r.flags);
+            port.rewards=r.rewards;
             r.Apply(h);
             var controller=h.GetComponent<CharacterController>();
             bool on=controller&&controller.enabled;

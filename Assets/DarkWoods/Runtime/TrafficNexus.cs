@@ -10,6 +10,10 @@ namespace DarkWoods
     public sealed partial class TrafficNexus : MonoBehaviour
     {
         public TrafficNexusSettings 配置;
+        [Tooltip("支路中的交通中枢，走入路口就地开始，不重新摆放玩家")]
+        public bool 街区战;
+        internal bool ApproachOpen;
+        Vector3 Origin => transform.position;
         public Transform 机体, 转子;
         public Material 暗灯, 红, 黄, 绿, 蓝, 黑, 白, 红漆, 蓝漆;
         [Serializable] public class Face
@@ -47,21 +51,24 @@ namespace DarkWoods
         float Z=>layout.eastWest.Half;
         public bool EastWest=>Safe%2==0;
         // Aim down the inside half of each 2.90 m crossing, clear of the corner bollards.
-        public Vector3 Corner(int i)=>new((i==0||i==3?-1:1)*(X+2.32f),.19f,(i<2?1:-1)*(Z+2.32f));
+        public Vector3 Corner(int i)=>Origin+new Vector3((i==0||i==3?-1:1)*(X+2.32f),.19f,(i<2?1:-1)*(Z+2.32f));
         public bool At(Vector3 p,int i)
         {
             Vector3 d=p-Corner(i);
-            return Mathf.Abs(d.x)<=2.32f && Mathf.Abs(d.z)<=2.32f && Mathf.Abs(p.y)<4;
+            return Mathf.Abs(d.x)<=2.32f && Mathf.Abs(d.z)<=2.32f && Mathf.Abs(d.y)<4;
         }
         public bool Legal(Vector3 p)
         {
             for(int i=0;i<4;i++)if(At(p,i))return true;
+            p-=Origin;
             float x=Mathf.Abs(p.x),z=Mathf.Abs(p.z);
             return Mathf.Abs(p.y)<4 && ((x<=X && z>=Z-.15f && z<=Z+4.70f) ||
                                       (z<=Z && x>=X-.15f && x<=X+4.70f));
         }
         public bool InJunction(Vector3 p)
         {
+            p-=Origin;
+            if(街区战)return ApproachOpen && p.y> -1 && p.y<3.8f && Mathf.Abs(p.x)<=X+4.65f && Mathf.Abs(p.z)<=Z+4.65f;
             float x=Mathf.Abs(p.x), z=Mathf.Abs(p.z);
             float tx = Mathf.Max(6f, X - 2.0f), tz = Mathf.Max(6f, Z - 2.0f);
             return p.y> -1 && p.y<3.8f && x<tx && z<tz;
@@ -112,7 +119,8 @@ namespace DarkWoods
                 return;
             }
             if(h.health<=0){End(false);return;}
-            if(Mathf.Abs(h.transform.position.x)>X+24f || Mathf.Abs(h.transform.position.z)>Z+24f)
+            var offset=h.transform.position-Origin;
+            if(Mathf.Abs(offset.x)>X+24f || Mathf.Abs(offset.z)>Z+24f)
             {
                 outsideTimer+=Time.deltaTime;
                 if(outsideTimer>=2.5f)
@@ -159,12 +167,14 @@ namespace DarkWoods
             HarbourMapUI.ForceClose();
             Active=true;armed=false;Safe=0;Round=0;Health=配置.最大生命;
             nextShot=0;lastPhase=-1;outsideTimer=0;
-            h.DeployAtCrossing(Corner(0));
+            if(!街区战)h.DeployAtCrossing(Corner(0));
             // Temporarily park unrelated traffic. Never take over or destroy an exploration vehicle.
             if(TrafficCarDirector.Instance)Park(TrafficCarDirector.Instance.gameObject);
             foreach(var car in TideCar.Fleet.ToArray())
-                if(car && car.transform.position.sqrMagnitude<120*120)Park(car.gameObject);
+                if(car && (car.transform.position-Origin).sqrMagnitude<120*120)Park(car.gameObject);
             Yellow(true);
+            // Leave time to walk from the south apron to the first crossing.
+            if(街区战)until+=Vector3.Distance(h.transform.position,Corner(0))/Mathf.Max(2f,h.balance.持枪走跑蹲.x);
         }
         void Park(GameObject obj)
         {
@@ -316,7 +326,7 @@ namespace DarkWoods
                 var l=arrows[i];l.enabled=i<count;
                 if(i>=count)continue;
                 var c=Corner(Safe)+f*(2.32f+(path.magnitude-4.64f)*(i+.5f)/count);
-                c.y=.08f;l.startColor=l.endColor=Green?Go:Wait;
+                c.y=Origin.y+.08f;l.startColor=l.endColor=Green?Go:Wait;
                 l.SetPosition(0,c-r*.43f-f*.28f);l.SetPosition(1,c+f*.28f);l.SetPosition(2,c+r*.43f-f*.28f);
             }
         }

@@ -18,7 +18,7 @@ namespace DarkWoods
         // transforms and red-light gating remain the authority for all hitscan and blast tests.
         bool InstallSignalModel()
         {
-            if(gameObject.scene.path!=Arena.NexusScene)return false;
+            if(!街区战 && gameObject.scene.path!=Arena.NexusScene)return false;
             var old=机体.GetComponentsInChildren<Renderer>(true);
             var art=PortArt.Instantiate("T20",机体);
             if(!art)return false;

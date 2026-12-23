@@ -165,7 +165,7 @@ namespace DarkWoods
             root.Q<Button>("traces").clicked+=()=>{h.showTraces=!h.showTraces;BuildOptions();};
             root.Q<Button>("hitboxes").clicked+=()=>{h.showHitboxes=!h.showHitboxes;BuildOptions();};
             root.Q<Button>("resetLab").clicked+=()=>h.ReloadCurrentScene();
-            string[] pages={"极性与护盾","玩家与枪感","工蜂与弹幕","关卡与刷怪"};
+            string[] pages={"极性与护盾","玩家与枪感","巡逻机器人与弹幕","关卡与刷怪"};
             
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 pages=pages.Concat(new[]{"极性与 Boss 调试"}).ToArray();
@@ -258,9 +258,9 @@ if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);if(tab==4)return;
                 Number("射速（发/分）",40,1200,h.Weapon.rpm,v=>h.Weapon.rpm=v);
             }else if(tab==2){
                 var drone=h.arena.Monsters.FirstOrDefault(e=>e&&e.data&&e.data.种类==Family.工蜂);
-                if(!drone){area.Add(new Label("场上暂无工蜂"));return;}
+                if(!drone){area.Add(new Label("场上暂无巡逻机器人"));return;}
                 var m=drone.data;
-                area.Add(new Label("当前工蜂　"+m.名称));
+                area.Add(new Label("当前巡逻机器人　"+m.名称));
                 Number("移动速度（米/秒）",1,8,m.移速,v=>m.移速=v);Number("弹丸初速（米/秒）",3,30,m.弹速,v=>m.弹速=v);
                 Number("开火预警（秒）",.2f,2,m.预警,v=>m.预警=v);Number("变色间隔（秒）",1,10,m.换色间隔,v=>m.换色间隔=v);
                 Number("攻击间隔（秒）",.2f,10,m.开火间隔,v=>m.开火间隔=v);Number("连发数量",1,5,m.连发,v=>m.连发=Mathf.RoundToInt(v));Number("连发间隔（秒）",.1f,.5f,m.连发间隔,v=>m.连发间隔=v);

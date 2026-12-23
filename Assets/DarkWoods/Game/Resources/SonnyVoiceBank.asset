@@ -1,0 +1,101 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c3931d128652544bb33ce2e4dce75e9, type: 3}
+  m_Name: SonnyVoiceBank
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.SonnyVoiceBank
+  "\u5165\u6E2F\u53F0\u8BCD": "\u5170\uFF0C\u770B\u89C1\u8FDC\u5904\u90A3\u5EA7\u5854\u4E86\u5417\uFF1F\u90A3\u662F**\u4FEE\u666E\u8BFA\u65AF\u5854**\u3002\u4EBA\u7C7B\u6700\u540E\u7684\u68A6\uFF0C\u90FD\u9501\u5728\u91CC\u9762\u3002\u6211\u4EEC\u5F97\u53BB\u90A3\u513F\u3002"
+  "\u7248\u672C":
+  - "\u540D\u79F0": "01  \u65E7\u5408\u91D1 \xB7 \u4F4E\u58F0\u8FD1\u8BB2"
+    "\u5854\u7684\u4ECB\u7ECD": {fileID: 8300000, guid: 9e83c8b529a8f684d95f29a2f2753254, type: 3}
+    "\u6E2F\u533A\u5BF9\u8BDD":
+    - {fileID: 8300000, guid: 50c005babcdcaa84b8f46886db3c79f1, type: 3}
+    - {fileID: 8300000, guid: 2d8aa89277d697942a0d447a604d7d46, type: 3}
+    - {fileID: 8300000, guid: 81af454b78c2d6747b5b54ce67b11424, type: 3}
+    - {fileID: 8300000, guid: 9a067a7a824693e40a35d8b0ab0ca1a3, type: 3}
+    - {fileID: 8300000, guid: 34fb6c22252c5f6488cbd4594d611fff, type: 3}
+    "\u97F3\u9AD8": 1
+    "\u97F3\u91CF": 0.76
+    "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 0.84
+    "\u6559\u5B66\u97F3\u91CF": 0.37
+  - "\u540D\u79F0": "02  \u56DE\u8EAB\u71D5 \xB7 \u8F7B\u76C8\u660E\u4EAE"
+    "\u5854\u7684\u4ECB\u7ECD": {fileID: 8300000, guid: 3606267c295a8544aa68723d3004e748, type: 3}
+    "\u6E2F\u533A\u5BF9\u8BDD":
+    - {fileID: 8300000, guid: a26211b7af4d840429c4ad24d37debab, type: 3}
+    - {fileID: 8300000, guid: 3993f8658197fed43a60ac6884df5203, type: 3}
+    - {fileID: 8300000, guid: 4751df3588a26254db9bfb5deae5db11, type: 3}
+    - {fileID: 8300000, guid: a7a080dc003236d4cb0cdc425987caa0, type: 3}
+    - {fileID: 8300000, guid: 2cd05310eb75cb44fac70ead6be58b87, type: 3}
+    "\u97F3\u9AD8": 1
+    "\u97F3\u91CF": 0.69
+    "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 1.15
+    "\u6559\u5B66\u97F3\u91CF": 0.37
+  - "\u540D\u79F0": "03  \u77ED\u6CE2 \xB7 \u65E7\u7535\u53F0"
+    "\u5854\u7684\u4ECB\u7ECD": {fileID: 8300000, guid: 0db6ca4de0bf63f4b90c904bb2f8da58, type: 3}
+    "\u6E2F\u533A\u5BF9\u8BDD":
+    - {fileID: 8300000, guid: 2cb5bf68d950e7249892c202fd96ea23, type: 3}
+    - {fileID: 8300000, guid: 85c84076b13b5774d84ace993785ec76, type: 3}
+    - {fileID: 8300000, guid: 20826c445823f414a86e43d843be745a, type: 3}
+    - {fileID: 8300000, guid: 867e3df0df1b8604c86cd0d2a5317b02, type: 3}
+    - {fileID: 8300000, guid: 8e9011be7b9ca294caa33ab459737901, type: 3}
+    "\u97F3\u9AD8": 1
+    "\u97F3\u91CF": 0.73
+    "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 0.96
+    "\u6559\u5B66\u97F3\u91CF": 0.37
+  - "\u540D\u79F0": "04  \u65E7\u7248 \xB7 \u7535\u5B50\u97F3\u8282"
+    "\u5854\u7684\u4ECB\u7ECD": {fileID: 0}
+    "\u6E2F\u533A\u5BF9\u8BDD":
+    - {fileID: 0}
+    - {fileID: 0}
+    - {fileID: 0}
+    - {fileID: 0}
+    - {fileID: 0}
+    "\u97F3\u9AD8": 1
+    "\u97F3\u91CF": 0.37
+    "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 1
+    "\u6559\u5B66\u97F3\u91CF": 0.37
+  - "\u540D\u79F0": "05  \u63A0\u71D5 \xB7 \u77ED\u5541\u557E"
+    "\u5854\u7684\u4ECB\u7ECD": {fileID: 8300000, guid: d7340f15f4555ddf8d7bf87bbd452bc0, type: 3}
+    "\u6E2F\u533A\u5BF9\u8BDD":
+    - {fileID: 8300000, guid: 2e17ea9f247c50af86220d917f001028, type: 3}
+    - {fileID: 0}
+    - {fileID: 0}
+    - {fileID: 8300000, guid: 647dbe662e095f5cb4735c45ad9fa35e, type: 3}
+    - {fileID: 0}
+    "\u97F3\u9AD8": 1
+    "\u97F3\u91CF": 1
+    "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 1
+    "\u6559\u5B66\u97F3\u91CF": 0.37
+  - "\u540D\u79F0": "06  \u94DC\u82AF \xB7 \u673A\u68B0\u5171\u9E23"
+    "\u5854\u7684\u4ECB\u7ECD": {fileID: 8300000, guid: d6a42f11e7b05b3ea8c4a70b9a1cbc8d, type: 3}
+    "\u6E2F\u533A\u5BF9\u8BDD":
+    - {fileID: 8300000, guid: f6841b958763579292e962cfcf4a0402, type: 3}
+    - {fileID: 0}
+    - {fileID: 0}
+    - {fileID: 8300000, guid: c62fce4ac8da5c73b1e3ea228b1a3c41, type: 3}
+    - {fileID: 0}
+    "\u97F3\u9AD8": 1
+    "\u97F3\u91CF": 1
+    "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 1
+    "\u6559\u5B66\u97F3\u91CF": 0.37
+  - "\u540D\u79F0": "07  \u6F6E\u6C50 \xB7 \u6C14\u606F\u53CC\u97F3"
+    "\u5854\u7684\u4ECB\u7ECD": {fileID: 8300000, guid: 561c2ff39d2b5659a8efc54512ed2b0a, type: 3}
+    "\u6E2F\u533A\u5BF9\u8BDD":
+    - {fileID: 8300000, guid: f70939de91105eea94fa51e2e7133e2e, type: 3}
+    - {fileID: 0}
+    - {fileID: 0}
+    - {fileID: 8300000, guid: 968cbbbabd1f5c36a297b800ab606444, type: 3}
+    - {fileID: 0}
+    "\u97F3\u9AD8": 1
+    "\u97F3\u91CF": 1
+    "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 1
+    "\u6559\u5B66\u97F3\u91CF": 0.37
+  "\u4F7F\u7528\u7248\u672C": 6

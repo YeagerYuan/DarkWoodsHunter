@@ -23,6 +23,8 @@ namespace DarkWoods
         {
             var g = new GameObject("炉顶检修升降台");
             SceneManager.MoveGameObjectToScene(g, owner.gameObject.scene);
+            var room=owner.GetComponentInParent<PortFoundry>();
+            if(room)g.transform.SetParent(room.transform,false);
             g.transform.position = owner.transform.position;
             var lift = g.AddComponent<P15Hoist>();
             lift.boss = owner;
@@ -238,7 +240,13 @@ namespace DarkWoods
         void LateUpdate()
         {
             var h = Hunter.Current;
-            if (!h || h.Frozen || Time.deltaTime <= 0 || !boss || boss.health <= 0) return;
+            if (!h || h.Frozen || Time.deltaTime <= 0)return;
+            bool descending=!boss || boss.health<=0;
+            if(descending)
+            {
+                if(!transform.parent || progress<=0)return;
+                returning=true;
+            }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (DevDebugController.FrozenAI) return;
 #endif
@@ -262,7 +270,7 @@ namespace DarkWoods
                     boarded = false;
                     returning = true;
                     abandoned = 0;
-                    boss.cue = "升降台返回 · 在金色导轨旁等候";
+                    if(boss)boss.cue = "升降台返回 · 在金色导轨旁等候";
                 }
             }
             if (!boarded && !returning) return;
@@ -275,9 +283,9 @@ namespace DarkWoods
             if (returning && progress <= 0)
             {
                 returning = false;
-                boss.cue = "炉心失稳 · 前往金色升降台";
+                if(boss)boss.cue = "炉心失稳 · 前往金色升降台";
             }
-            if (boarded && progress >= 1)
+            if (boss && boarded && progress >= 1)
                 boss.cue = "靠近踏板前沿 · 红枪向下瞄准岩浆";
         }
     }

@@ -8,7 +8,7 @@ using UnityEditor;
 
 namespace DarkWoods.EditorTools
 {
-    public static class PortArtBuilder
+    public static partial class PortArtBuilder
     {
         const string Art = "Assets/DarkWoods/Game/Art/PortArt/";
         const string Library = "Assets/DarkWoods/Game/Resources/PortArt/";
@@ -110,10 +110,11 @@ namespace DarkWoods.EditorTools
             return t;
         }
 
-        static Material Finish(Surface s, bool bird)
+        static Material Finish(Surface s, bool bird, bool aircraft)
         {
             string key = s.name + (s.name=="Accent" || s.name=="Beam" ? "_" + s.hex : "");
             if(bird && (s.name=="Iron" || s.name=="Rim" || s.name=="Coal")) key="01B_"+key;
+            if (aircraft) key="Air_"+key;
             string path = Art+"Finish/"+key+".mat";
             var material=AssetDatabase.LoadAssetAtPath<Material>(path);
             bool create=!material;
@@ -132,16 +133,17 @@ namespace DarkWoods.EditorTools
             {
                 bool micro=coat||metal||elastomer;
                 // Scaled local enamel grain replaces the tower's concrete and black drips on painted machines.
-                var tex=micro?Enamel():AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/DarkWoods/Game/Art/P15/"+s.pat+".png");
+                bool marine=aircraft && s.pat=="SaltPaint";
+                var tex=marine?AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"SaltPaint.png"):micro?Enamel():AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/DarkWoods/Game/Art/P15/"+s.pat+".png");
                 if(!tex)throw new FileNotFoundException(s.pat);
                 material.SetTexture("_BaseMap",tex);
-                var boost=s.name=="Ivory"?1.028f:micro?1.13f:s.pat=="Weather"?1.66f:1.14f;
+                var boost=marine ? 1.04f : s.name=="Ivory"?1.028f:micro?1.13f:s.pat=="Weather"?1.66f:1.14f;
                 var boosted=color.linear*boost;
                 boosted.a=1;
                 material.SetColor("_BaseColor",boosted.gamma);
-                material.SetTexture("_BumpMap",Relief());
-                if(s.name=="Ivory")material.SetFloat("_Smoothness",.612f);
-                material.SetFloat("_BumpScale",s.name=="Ivory"?.066f:coat?.195f:metal?.31f:elastomer?.51f:.71f);
+                material.SetTexture("_BumpMap",marine ? AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"SaltDent.png") : Relief());
+                if(!aircraft && s.name=="Ivory")material.SetFloat("_Smoothness",.612f);
+                material.SetFloat("_BumpScale",marine?.57f:s.name=="Ivory"?.066f:coat?.195f:metal?.31f:elastomer?.51f:.71f);
                 material.EnableKeyword("_NORMALMAP");
                 // The unlit floor is restricted to these materials and retains their texture.
                 // It stays below the lit colour, preserving the sun and reflection response.
@@ -156,7 +158,7 @@ namespace DarkWoods.EditorTools
                 };
                 material.EnableKeyword("_EMISSION");
                 material.SetTexture("_EmissionMap",tex);
-                material.SetColor("_EmissionColor",color.linear*amount);
+                material.SetColor("_EmissionColor",color.linear*(marine?.113f:amount));
                 material.globalIlluminationFlags=MaterialGlobalIlluminationFlags.BakedEmissive;
             }
             if(s.em>0)
@@ -168,6 +170,7 @@ namespace DarkWoods.EditorTools
             }
             if(s.alpha<1)
             {
+                if(aircraft)material.SetFloat("_Cull",0);
                 material.SetFloat("_Surface",1);material.SetFloat("_Blend",0);
                 // Keep the specular highlight on the thin bottle, at low opacity.
                 material.SetFloat("_BlendModePreserveSpecular",1);
@@ -195,7 +198,7 @@ namespace DarkWoods.EditorTools
             }
             var model=AssetDatabase.LoadAssetAtPath<GameObject>(path);
             var filters=model.GetComponentsInChildren<MeshFilter>(true).ToDictionary(m=>m.name);
-            var finish=design.palette.Where(x=>design.parts.Any(p=>p.materials.Contains(x.name))).ToDictionary(x=>x.name,x=>Finish(x,code=="Sonny01B"));
+            var finish=design.palette.Where(x=>design.parts.Any(p=>p.materials.Contains(x.name))).ToDictionary(x=>x.name,x=>Finish(x,code=="Sonny01B",code is "R01" or "H01"));
             var root=new GameObject(code);
             try
             {
@@ -212,7 +215,7 @@ namespace DarkWoods.EditorTools
                     tr.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
                     var r=tr.gameObject.AddComponent<MeshRenderer>();
                     r.sharedMaterials=p.materials.Select(m=>finish[m]).ToArray();
-                    if(p.name=="Vial" || p.name.StartsWith("Lamp_") || p.name.StartsWith("Light_"))
+                    if(p.name=="Flare" || p.name=="OpticalCover" || p.name=="Canopy" || p.name=="Vial" || p.name.StartsWith("Lamp_") || p.name.StartsWith("Light_"))
                         r.shadowCastingMode=ShadowCastingMode.Off;
                     if(p.name.StartsWith("Wing_") || p.name.StartsWith("Door_") || p.name.StartsWith("Light_"))
                         Debug.Log($"PORT axis {code}/{p.name} FBX {src.transform.position:F3} -> {tr.position:F3}, center {mesh.bounds.center:F3}");
@@ -221,6 +224,7 @@ namespace DarkWoods.EditorTools
                 var bounds=rs[0].bounds;foreach(var r in rs)bounds.Encapsulate(r.bounds);
                 if(code[0]=='S' && table["Wing_R"].GetComponent<Renderer>().bounds.center.x<table["Wing_R"].position.x)throw new InvalidDataException("翼轴反向");
                 if((code[0]=='B'||code[0]=='C') && Mathf.Abs(bounds.min.y)>.03f)throw new InvalidDataException("轮胎离地 "+bounds.min.y);
+                if(code is "H01" or "R01") SetupFlightParts(code,root,table);
                 if(!PrefabUtility.SaveAsPrefabAsset(root,Library+code+".prefab"))throw new IOException("不能保存 "+code);
                 Debug.Log($"PORT saved {code}  parts={rs.Length}  tri={design.tri}  size={bounds.size:F3} min={bounds.min:F3}");
             }

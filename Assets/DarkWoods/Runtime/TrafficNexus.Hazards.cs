@@ -47,7 +47,7 @@ namespace DarkWoods
                     bool car=kind==Kind.Car;
                     if(!art && car && !defaultCar)
                         defaultCar=Resources.Load<TrafficCarConfig>("TrafficCarConfig")?.基础车预制体;
-                    if(!art && gameObject.scene.path==Arena.NexusScene)
+                    if(!art && (街区战 || gameObject.scene.path==Arena.NexusScene))
                         a.presentation=NexusVehicleRig.Attach(t,car,color,color==0?红:蓝);
                     if(a.presentation)
                     {
@@ -127,13 +127,13 @@ namespace DarkWoods
                 Vector3 dir=(EastWest?Vector3.forward:Vector3.right)*sign;
                 int lane=Shielded?arrivals[k].lane:section.EachWay-1-((k/2+Round-1)%section.EachWay);
                 var point=(Corner(Safe)+Corner(Target))*.5f+Vector3.Cross(Vector3.up,dir)*section.Center(lane);
-                point.y=.06f;
+                point.y=Origin.y+.06f;
                 var start=point-dir*(lead*speed);
                 int color=Random.value<crossing.红车概率?0:1;
                 GameObject model=null;
                 if(crossing.车型 is {Length:>0})model=crossing.车型[k%crossing.车型.Length];
                 var a=Rent(Kind.Car,color,model,start,dir);
-                if(ReturnsToShell(point,dir) || (Shielded && lane==0 && Vector3.Dot(point,dir)>0))
+                if(ReturnsToShell(point,dir) || (Shielded && lane==0 && Vector3.Dot(point-Origin,dir)>0))
                     MarkReturn(a,point);
                 a.speed=speed;a.life=crossing.车身生命;a.damage=crossing.撞击伤害;
                 a.expires=Time.time+lead+82/speed;
@@ -164,7 +164,7 @@ namespace DarkWoods
                     }
                     aim.y=0;
                     if(aim.sqrMagnitude>.001f)t.forward=a.direction=aim.normalized;
-                    prev.y=Mathf.Abs(prev.x)>X&&Mathf.Abs(prev.z)>Z?.17f:.042f;
+                    prev.y=Origin.y+(Mathf.Abs(prev.x-Origin.x)>X&&Mathf.Abs(prev.z-Origin.z)>Z?.17f:.042f);
                 }
                 float distance=dt*a.speed;
                 t.position=prev+a.direction*distance;

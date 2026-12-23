@@ -9,6 +9,23 @@ namespace DarkWoods
         public Transform 主旋翼;
         public Transform 尾桨;
 
+        [Header("H01 双侧滑门")]
+        public Transform 左舱门, 右舱门;
+        [Min(0)] public float 关门行程 = 1.571f;
+        [Min(.1f)] public float 关门时间 = .92f;
+        Vector3 leftOpen, rightOpen;
+        float closing;
+        bool leave;
+
+        void Awake()
+        {
+            if (左舱门) leftOpen = 左舱门.localPosition;
+            if (右舱门) rightOpen = 右舱门.localPosition;
+        }
+
+        public void 乘员就位(bool value) => leave = value;
+        public float 舱门闭合度 => closing;
+
         [Header("运转参数")]
         [Tooltip("勾选后进入运行模式时旋翼自动旋转。停机展示时可取消勾选。")]
         public bool 启动旋翼 = false;
@@ -28,6 +45,13 @@ namespace DarkWoods
 
         void Update()
         {
+            if (左舱门 && 右舱门)
+            {
+                closing = Mathf.MoveTowards(closing, leave ? 1 : 0, Time.deltaTime / Mathf.Max(.1f, 关门时间));
+                var slide = Vector3.forward * Mathf.SmoothStep(0, 关门行程, closing);
+                左舱门.localPosition = leftOpen + slide;
+                右舱门.localPosition = rightOpen + slide;
+            }
             float target = 启动旋翼 ? 1f : 0f;
             currentFactor = Mathf.MoveTowards(currentFactor, target, Time.deltaTime / Mathf.Max(0.1f, 加减速时间));
 

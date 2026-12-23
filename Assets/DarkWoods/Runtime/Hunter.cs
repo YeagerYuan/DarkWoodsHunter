@@ -126,7 +126,6 @@ namespace DarkWoods
         void Feedback(string text,Color tint)
         {
             feedback=text;feedbackColor=tint;feedbackTime=Time.time;feedbackVersion++;
-            if(portHUD)portHUD.PortFeedback(text);
         }
         OrchidView orchid;
         void ShotVisual(Vector3 endpoint)
@@ -223,6 +222,13 @@ namespace DarkWoods
             {
                 Notice($"已装备 {label}（按 {(pickedSlot == 0 ? "1" : pickedSlot == 1 ? "2" : "3")} 切换）");
             }
+        }
+        internal void ReturnToStreet(Transform point, bool landing = false)
+        {
+            RestoreFlight();motor.enabled=false;
+            transform.SetPositionAndRotation(point.position,point.rotation);
+            motor.enabled=true;falling=false;peak=point.position.y;vertical=0;pitch=landing?EntryPitch:0;
+            guard=false;nexusPush=Vector3.zero;Scope=0;
         }
         void Respawn()
         {
@@ -339,7 +345,7 @@ namespace DarkWoods
         public bool Healing=>healStart>-99;
         void CancelHeal(){healStart=-100;healingKit=null;if(!wheel)selectedKit=null;if(dressing)dressing.SetActive(false);}
         internal void CancelModalActions(){Scope=0;guard=false;reloadEnd=0;CancelHeal();}
-        float EntryPitch => arena.gameObject.scene.name=="Boss_PillarOfLament" ? -16f : 0;
+        float EntryPitch => arena.gameObject.scene.name=="Boss_PillarOfLament" ? -16f : arena.GetComponent<PortDistrict>() ? -8f : 0;
         void Awake()
         {
             Current=this;controls=Instantiate(Resources.Load<InputActionAsset>("DarkWoodsControls"));controls.Enable();motor=GetComponent<CharacterController>();motor.minMoveDistance=0;motor.height=1.8f;motor.radius=.34f;motor.center=Vector3.up*.9f;
@@ -371,7 +377,6 @@ dev=gameObject.AddComponent<DevDebugController>();
         public void Notice(string text)
         {
             message=text;messageEnd=Time.time+2;
-            if(portHUD)portHUD.PortLine(text);
         }
         readonly BayonetMotion bayonet=new BayonetMotion();
         float knifeContactAt = -1f;
@@ -522,6 +527,7 @@ if(dev && dev.InputTick()){guard=false;return;}
 
             if(cinematic||HarbourWorld.Loading){guard=false;return;}
             if(A("Restart").WasPressedThisFrame()){
+                if(portHUD && arena.TryGetComponent<PortDistrict>(out var district) && district.Retreat(this))return;
                 if(HypnosTransit.TryLeave() || SpecialZoneSession.TryAbandon())return;
                 if((InHarbour || Prologue) && Time.unscaledTime>restartConfirmUntil){
                     restartConfirmUntil=Time.unscaledTime+2.5f;

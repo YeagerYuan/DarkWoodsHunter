@@ -226,7 +226,18 @@ namespace DarkWoods.EditorTools
                 Require(Get<Transform>().All(t=>GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject)==0),"脚本丢失");
                 Require(Get<MeshFilter>().All(f=>f.sharedMesh),"网格丢失");
                 Require(Get<MeshRenderer>().All(r=>r.sharedMaterials.All(m=>m && m.shader)),"材质丢失");
-                Require(map.战场.Length==2 && map.战场.All(x=>x.入口.中心 && x.回程 && AssetDatabase.LoadAssetAtPath<SceneAsset>(x.场景)),"两处战场");
+                var district=Get<PortDistrict>().Single();
+                Require(map.战场.Length==0 && map.提示牌.Length==0,"旧传送口或路标仍在使用");
+                Require(district.工厂大门 && district.工厂大门.左扇 && district.工厂大门.右扇 && district.铸造场副本 &&
+                    district.铸造场副本.炉体 && district.铸造场副本.待机外壳 && district.铸造场副本.内闸 && district.炉外存档点 && district.炉心位置,"铸造厂");
+                Require(district.路口 && district.路口.街区战 && district.路口存档点 && district.接驳机 && district.着陆点,"交通中枢与停机坪");
+                var faces=district.路口.灯面;
+                Require(faces!=null && faces.Length==4 && faces.All(f=>f!=null && f.核心 && f.灯!=null &&
+                    f.灯.Length==3 && f.灯.All(l=>l)) && faces.SelectMany(f=>f.灯).Distinct().Count()==12,
+                    "交通中枢应保留四组独立的三色战斗灯和命中区");
+                Require(!Get<Transform>().Any(t=>t.parent && t.parent.name.Contains("机修站") &&
+                    (t.name=="交通灯" || t.name=="信号箱")), "机修站残留前置装饰信号灯");
+                Require(SonnyVoiceBank.Load() && SonnyVoiceBank.Load().Current!=null,"开场声音");
                 Require(map.甲板炮.Length==2 && map.甲板炮.All(x=>x && x.喷口) && map.船上核心.Length==2 && map.船上核心.All(x=>x),"舰炮与核心");
                 Require(map.闸门.All(g=>g.防爆门) && map.开关.All(c=>c.按钮 && c.门 && new SerializedObject(c.门).FindProperty("移动门体").objectReferenceValue && c.门.颜色==c.按钮.颜色 && c.按钮.绑定门.Contains(c.门)),"开关与门绑定");
                 Require(map.遭遇.All(r=>r.触发区.中心 && r.波次 && r.波次.TotalWaves>0 && r.波次.绑定的出生点.All(p=>p && p.怪物清单.All(g=>g.怪物类型))),"遭遇与出生点");
@@ -235,7 +246,7 @@ namespace DarkWoods.EditorTools
                 Picture(scene,"01_Gate",new Vector3(0,1.61f,-27),new Vector3(0,4,4),67,sky,true);
                 Picture(scene,"02_Pump",new Vector3(-29,1.65f,44),new Vector3(-9,6.2f,56),71,sky,true);
                 Picture(scene,"03_Deck",new Vector3(109,1.61f,7),new Vector3(113,4,-25),61,sky,true);
-                Picture(scene,"04_Vault",new Vector3(0,1.61f,148),new Vector3(0,17,180),71,sky,true);
+                Picture(scene,"04_Vault",new Vector3(0,1.61f,290),new Vector3(0,17,321),71,sky,true);
             }
             finally{EditorSceneManager.ClosePreviewScene(scene);}
         }

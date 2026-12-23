@@ -77,20 +77,20 @@ namespace DarkWoods.EditorTools
                 var canvas=paper.GetComponent<Canvas>();
                 var line=Read<object>(speaker,"line");
                 string plain=Read<string>(line,"Plain");
-                var clip=Read<AudioClip>(hud,"phrase");
+                var clip=Read<AudioSource>(hud,"voice").clip;
                 var voice=Read<AudioSource>(hud,"voice");
                 Require(!string.IsNullOrWhiteSpace(script) && script==plain,"empty or different speech");
                 Require(clip && clip.samples>0 && voice && voice.clip==clip && voice.volume>0,"syllable track missing");
                 Require(!Read<bool>(speaker,"Choosing") && paper.IsChildOf(bot) && canvas &&
                     canvas.renderMode==RenderMode.WorldSpace && canvas.worldCamera==hero.eye,"not a world-space companion line");
                 bool speaking=Read<bool>(speaker,"Speaking");
-                if(port)
-                {
-                    Require(speaking && paper.gameObject.activeInHierarchy && speech.isActiveAndEnabled,"no live port line: "+script);
-                    if(encounter=="start")Require(script.Contains("海关") && script.Contains("青灯"),"missing route intro: "+script);
-                    if(encounter=="port")Require(script.Contains("旧泵庭") || script.Contains("冷却井"),"missing return hand-off: "+script);
-                    if(encounter=="end")Require(script.Contains("意识封存库"),"tower threshold didn't supersede old advice: "+script);
-                }
+                Require(!Read<bool>(hud,"introPending"),"arrival repeated");
+                var arrival=script==SonnyVoiceBank.Load().入港台词.Replace("**","");
+                var approved=(string[])typeof(HunterHUD).GetField("PortWords",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
+                Require(arrival || (encounter!="start" && System.Array.IndexOf(approved,script)>=0),"unexpected route advice: "+script);
+                if(encounter=="start")
+                    Require(speaking && paper.gameObject.activeInHierarchy && speech.isActiveAndEnabled,"no arrival line: "+script);
+                if(encounter=="end")Require(!speaking,"unexpected advice at vault");
                 if(speaking)Require(!string.IsNullOrWhiteSpace(speech.text) && script.Contains(speech.text),"page differs from active utterance");
                 var labels=Read<Dictionary<string,Label>>(hud,"labels");
                 foreach(var name in new[]{"notice","nearby","shieldHint","bindings","shortcuts"})

@@ -1,0 +1,544 @@
+{
+ "code": "R01",
+ "parts": [
+  {
+   "name": "Armature",
+   "parent": "",
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "materials": [
+    "Coal",
+    "Iron",
+    "Rim",
+    "Seam",
+    "Smoke",
+    "Honey",
+    "Nickel",
+    "Fade",
+    "Brass",
+    "Ivory"
+   ],
+   "tri": 16400,
+   "bounds": [
+    0.788433,
+    0.45,
+    0.796716
+   ]
+  },
+  {
+   "name": "Scanner",
+   "parent": "Armature",
+   "origin": [
+    0.0,
+    0.323,
+    0.0
+   ],
+   "materials": [
+    "Seam",
+    "Ivory",
+    "Nickel",
+    "Rim",
+    "Honey",
+    "Coal",
+    "Iron",
+    "Smoke",
+    "Lens",
+    "Brass"
+   ],
+   "tri": 20414,
+   "bounds": [
+    0.7771,
+    0.44533,
+    0.7771
+   ]
+  },
+  {
+   "name": "Iris",
+   "parent": "Scanner",
+   "origin": [
+    0.0,
+    0.45,
+    0.299
+   ],
+   "materials": [
+    "Beam"
+   ],
+   "tri": 1488,
+   "bounds": [
+    0.1808,
+    0.1808,
+    0.051212
+   ]
+  },
+  {
+   "name": "Lid_L",
+   "parent": "Scanner",
+   "origin": [
+    0.0,
+    0.45,
+    0.0
+   ],
+   "materials": [
+    "Ivory",
+    "Seam",
+    "Nickel",
+    "Smoke",
+    "Iron",
+    "Brass",
+    "Coal",
+    "Rim"
+   ],
+   "tri": 1952,
+   "bounds": [
+    0.187772,
+    0.241398,
+    0.154768
+   ]
+  },
+  {
+   "name": "Lid_R",
+   "parent": "Scanner",
+   "origin": [
+    0.0,
+    0.45,
+    0.0
+   ],
+   "materials": [
+    "Ivory",
+    "Seam",
+    "Nickel",
+    "Smoke",
+    "Iron",
+    "Brass",
+    "Coal",
+    "Rim"
+   ],
+   "tri": 1952,
+   "bounds": [
+    0.187772,
+    0.241398,
+    0.154768
+   ]
+  },
+  {
+   "name": "Hardware",
+   "parent": "Armature",
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "materials": [
+    "Iron",
+    "Seam",
+    "Nickel",
+    "Rust",
+    "Brass"
+   ],
+   "tri": 3192,
+   "bounds": [
+    0.7905,
+    0.2465,
+    0.7905
+   ]
+  },
+  {
+   "name": "Keel",
+   "parent": "Armature",
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "materials": [
+    "Seam",
+    "Nickel",
+    "Coal",
+    "Iron",
+    "Brass",
+    "Rim"
+   ],
+   "tri": 8456,
+   "bounds": [
+    0.741009,
+    0.198904,
+    0.714303
+   ]
+  },
+  {
+   "name": "Thrusters",
+   "parent": "Armature",
+   "origin": [
+    -0.0,
+    -0.122,
+    -0.0
+   ],
+   "materials": [
+    "Coal",
+    "Smoke",
+    "Seam",
+    "Nickel",
+    "Iron",
+    "Rim",
+    "Ivory",
+    "Honey",
+    "Glow",
+    "Rubber",
+    "Brass"
+   ],
+   "tri": 18800,
+   "bounds": [
+    1.04647,
+    0.229,
+    0.968378
+   ]
+  },
+  {
+   "name": "AttackBeacon",
+   "parent": "Thrusters",
+   "origin": [
+    0.0,
+    -0.176,
+    0.479
+   ],
+   "materials": [
+    "Brass"
+   ],
+   "tri": 76,
+   "bounds": [
+    0.153938,
+    0.007,
+    0.028962
+   ]
+  },
+  {
+   "name": "Flare",
+   "parent": "Thrusters",
+   "origin": [
+    -0.0,
+    -0.285,
+    -0.0
+   ],
+   "materials": [
+    "Plume"
+   ],
+   "tri": 360,
+   "bounds": [
+    1.030196,
+    0.101,
+    0.903652
+   ]
+  },
+  {
+   "name": "OpticalCover",
+   "parent": "Scanner",
+   "origin": [
+    0.0,
+    0.45,
+    0.34
+   ],
+   "materials": [
+    "Glass"
+   ],
+   "tri": 792,
+   "bounds": [
+    0.148,
+    0.148,
+    0.042
+   ]
+  },
+  {
+   "name": "Keyways",
+   "parent": "Scanner",
+   "origin": [
+    0.0,
+    0.45,
+    0.0
+   ],
+   "materials": [
+    "Nickel",
+    "Rim"
+   ],
+   "tri": 936,
+   "bounds": [
+    0.676402,
+    0.26347,
+    0.238918
+   ]
+  },
+  {
+   "name": "Far_Body",
+   "parent": "Armature",
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "materials": [
+    "Smoke",
+    "Ivory",
+    "Honey",
+    "Coal",
+    "Lens"
+   ],
+   "tri": 1372,
+   "bounds": [
+    0.794,
+    0.805326,
+    0.794
+   ]
+  },
+  {
+   "name": "Far_Pod",
+   "parent": "Thrusters",
+   "origin": [
+    -0.0,
+    -0.122,
+    -0.0
+   ],
+   "materials": [
+    "Smoke",
+    "Iron"
+   ],
+   "tri": 504,
+   "bounds": [
+    1.041226,
+    0.199,
+    0.955198
+   ]
+  },
+  {
+   "name": "Service",
+   "parent": "Armature",
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "materials": [
+    "Seam",
+    "Nickel",
+    "Brass"
+   ],
+   "tri": 2352,
+   "bounds": [
+    0.695282,
+    0.141228,
+    0.685937
+   ]
+  }
+ ],
+ "palette": [
+  {
+   "name": "Coal",
+   "hex": "454344",
+   "metal": 0.68,
+   "rough": 0.4,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Seam",
+   "hex": "1b1b1e",
+   "metal": 0.28,
+   "rough": 0.58,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Rubber",
+   "hex": "2b2929",
+   "metal": 0.03,
+   "rough": 0.67,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Nickel",
+   "hex": "b4aba0",
+   "metal": 0.75,
+   "rough": 0.37,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Rim",
+   "hex": "8b8782",
+   "metal": 0.68,
+   "rough": 0.36,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Iron",
+   "hex": "564e49",
+   "metal": 0.71,
+   "rough": 0.44,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Rust",
+   "hex": "8c4a28",
+   "metal": 0.39,
+   "rough": 0.65,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Brass",
+   "hex": "bb8948",
+   "metal": 0.67,
+   "rough": 0.39,
+   "em": 0,
+   "alpha": 1,
+   "pat": "Weather"
+  },
+  {
+   "name": "Honey",
+   "hex": "d59a3b",
+   "metal": 0.29,
+   "rough": 0.44,
+   "em": 0,
+   "alpha": 1,
+   "pat": "SaltPaint"
+  },
+  {
+   "name": "Fade",
+   "hex": "ad8050",
+   "metal": 0.24,
+   "rough": 0.55,
+   "em": 0,
+   "alpha": 1,
+   "pat": "SaltPaint"
+  },
+  {
+   "name": "Ivory",
+   "hex": "cec2af",
+   "metal": 0.27,
+   "rough": 0.465,
+   "em": 0,
+   "alpha": 1,
+   "pat": "SaltPaint"
+  },
+  {
+   "name": "Marine",
+   "hex": "677a73",
+   "metal": 0.57,
+   "rough": 0.53,
+   "em": 0,
+   "alpha": 1,
+   "pat": "SaltPaint"
+  },
+  {
+   "name": "Smoke",
+   "hex": "aaa28e",
+   "metal": 0.25,
+   "rough": 0.46,
+   "em": 0,
+   "alpha": 1,
+   "pat": "SaltPaint"
+  },
+  {
+   "name": "Window",
+   "hex": "293235",
+   "metal": 0.61,
+   "rough": 0.245,
+   "em": 0,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Glass",
+   "hex": "2f424a",
+   "metal": 0.41,
+   "rough": 0.155,
+   "em": 0,
+   "alpha": 0.454,
+   "pat": ""
+  },
+  {
+   "name": "Lens",
+   "hex": "261113",
+   "metal": 0.37,
+   "rough": 0.19,
+   "em": 0,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Cyan",
+   "hex": "6bdefb",
+   "metal": 0.25,
+   "rough": 0.21,
+   "em": 2.0,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Beam",
+   "hex": "f21a0e",
+   "metal": 0.13,
+   "rough": 0.22,
+   "em": 3.2,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Red",
+   "hex": "a82510",
+   "metal": 0.27,
+   "rough": 0.24,
+   "em": 0.31,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Pearl",
+   "hex": "ffedcd",
+   "metal": 0.2,
+   "rough": 0.18,
+   "em": 5.0,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Plume",
+   "hex": "ff8454",
+   "metal": 0.09,
+   "rough": 0.37,
+   "em": 3.46,
+   "alpha": 0.25,
+   "pat": ""
+  },
+  {
+   "name": "Green",
+   "hex": "54ffa8",
+   "metal": 0.25,
+   "rough": 0.22,
+   "em": 2.1,
+   "alpha": 1,
+   "pat": ""
+  },
+  {
+   "name": "Glow",
+   "hex": "fe773d",
+   "metal": 0.22,
+   "rough": 0.22,
+   "em": 3.3,
+   "alpha": 1,
+   "pat": ""
+  }
+ ],
+ "tri": 79046
+}

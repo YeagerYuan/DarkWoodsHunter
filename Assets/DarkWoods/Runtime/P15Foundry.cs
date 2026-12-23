@@ -22,12 +22,37 @@ namespace DarkWoods
         public static void Dress(Monster boss)
         {
             if(!boss || !Application.isPlaying)return;
+            var room=boss.GetComponentInParent<PortFoundry>();
+            if(room){room.Dress();return;}
             var scene=boss.gameObject.scene;
             if(scene.name!="Boss_PillarOfLament" || scene!=SceneManager.GetActiveScene())return;
             var roots=scene.GetRootGameObjects();
             foreach(var root in roots)if(root.name==Stage)return;
             var stage=new GameObject(Stage).AddComponent<P15Foundry>();
             stage.SetUp(roots);
+        }
+
+        bool embedded;
+        internal void Interior(GameObject[] parts)
+        {
+            embedded=true;
+            SetUp(parts);
+        }
+        internal static void DressSupplies(Transform parent, IEnumerable<ArenaObject> tables)
+        {
+            var batch=new GameObject("补给台 · 铸造场精修套件").AddComponent<P15Foundry>();
+            batch.transform.SetParent(parent,false);
+            batch.iron=Resources.Load<Material>("P15/Steel");
+            batch.black=Resources.Load<Material>("P15/Trim");
+            if(!batch.iron||!batch.black)return;
+            batch.warm=batch.Own(new Material(CombatVfx.Beam){name="补给台工作灯"});
+            batch.warm.SetColor("_Tint",new Color(4,2.07f,.75f,1));
+            batch.ochre=batch.Tint(Resources.Load<Material>("P15/Concrete"),"警戒黄",new Color(1.24f,.86f,.30f));
+            foreach(var table in tables)
+                if(table && table.类型==Role.弹药桌 && table.gameObject.activeInHierarchy &&
+                    !table.GetComponentInParent<PortFoundry>() && table.transform.Find("Worktop"))
+                    batch.Supply(table.gameObject);
+            batch.Flush("P15 物资箱与支撑件",true);
         }
 
         void SetUp(GameObject[] roots)
@@ -97,6 +122,17 @@ namespace DarkWoods
                             mr.SetPropertyBlock(block);
                         }
                     }
+            }
+            if(embedded)
+            {
+                // Derive the trim from the actual port prefab, keeping the separate boss arena unchanged.
+                var wall=transform.Find("井壁 00");
+                var cover=transform.Find("导弹截击掩体 1");
+                float wallOffset=wall ? wall.localPosition.z-13.85f : 0;
+                float coverRadius=cover ? Vector3.ProjectOnPlane(cover.localPosition,Y).magnitude : 9.56f;
+                CastingPit(wallOffset,coverRadius);
+                Flush("炉区",true);
+                return;
             }
             if(cloud)RenderSettings.skybox=cloud;
             RenderSettings.ambientMode=AmbientMode.Trilight;
@@ -221,34 +257,40 @@ namespace DarkWoods
             var off=Y*y;Surface(mat).Quad(off+s*r,off+s*(r+width),off+e*(r+width),off+e*r);
         }
 
-        void CastingPit()
+        void CastingPit(float wallOffset=0, float coverRadius=9.56f)
         {
+            // Eleven regular wall bays and a fixed east entrance in the port variant.
+            float halfExtra=wallOffset*Mathf.Tan(15*Mathf.Deg2Rad);
+            float coverOffset=coverRadius-9.56f;
             if(pool)
             {
                 const float h=.0015f;
-                Surface(pool).Quad(new(-14,h,-14),new(-14,h,14),new(14,h,14),new(14,h,-14));
+                float edge=14+wallOffset;
+                pool.SetVector("_PitShape",new Vector4(13.59f+wallOffset,coverRadius,edge*edge,embedded?1:0));
+                Surface(pool).Quad(new(-edge,h,-edge),new(-edge,h,edge),new(edge,h,edge),new(edge,h,-edge));
             }
             for(int i=0;i<144;i++)
             {
                 var angle=i*2.5f;
-                Inlay(black,angle,2.49f,11.68f,.28f,.005f);
+                Inlay(black,angle,2.49f,11.68f+wallOffset,.28f,.005f);
                 Inlay(black,angle,2.49f,6.24f,.1f,.005f);
                 Inlay(ochre,angle,2.27f,6.44f,.05f,.005f);
-                for(int j=0;j<4;j++)Inlay(iron,angle+(j-1.5f)*.625f,.35f,11.69f,.26f,.009f);
+                for(int j=0;j<4;j++)Inlay(iron,angle+(j-1.5f)*.625f,.35f,11.69f+wallOffset,.26f,.009f);
                 if(i%4==0)Inlay(ochre,angle,.35f,6.55f,i%12==0?.29f:.12f,.005f);
             }
             for(int i=0;i<12;i++)
             {
+                if(embedded && i==3)continue; // 同步让出东侧厂门
                 var q=Spin(30*i);
-                Vector3 P(float x,float y,float z)=>q*new Vector3(x,y,z);
+                Vector3 P(float x,float y,float z)=>q*new Vector3(x,y,z+wallOffset);
                 void Block(Material m,float x,float y,float z,float w,float h,float d)=>Box(m,P(x,y,z),w,h,d,q);
-                Block(black,0,.21f,13.50f,7.21f,.31f,.165f);
-                Block(iron,0,5.24f,13.53f,7.23f,.27f,.13f);
-                Block(black,0,6.03f,13.86f,7.55f,.12f,.82f);
-                Block(iron,0,6.54f,13.55f,7.35f,.035f,.035f);
-                Block(oxide,0,7.01f,13.55f,7.33f,.047f,.047f);
+                Block(black,0,.21f,13.50f,7.21f+2*halfExtra,.31f,.165f);
+                Block(iron,0,5.24f,13.53f,7.23f+2*halfExtra,.27f,.13f);
+                Block(black,0,6.03f,13.86f,7.55f+2*halfExtra,.12f,.82f);
+                Block(iron,0,6.54f,13.55f,7.35f+2*halfExtra,.035f,.035f);
+                Block(oxide,0,7.01f,13.55f,7.33f+2*halfExtra,.047f,.047f);
                 for(int j=-2;j<=2;j++)
-                    Block(black,j*1.80f,6.55f,13.55f,.044f,.93f,.044f);
+                    Block(black,j*(1.80f+halfExtra*.5f),6.55f,13.55f,.044f,.93f,.044f);
                 foreach(int d in new[]{-1,1})
                 {
                     Block(black,d*3.14f,2.76f,13.51f,.28f,4.88f,.18f);
@@ -281,12 +323,14 @@ namespace DarkWoods
                     // Continuous return-water headers. Keep the east gantry envelope free.
                     for(int j=0;j<3;j++)
                     {
-                        float y=2.67f-j*.53f, r=.22f-j*.043f;
-                        Pipe(j==1?oxide:iron,P(-3.5f,y,13.17f),P(3.5f,y,13.17f),r);
+                        // Keep the dock's enlarged pit clear at standing eye height.
+                        float y=(wallOffset>1 ? 3.30f : 2.67f)-j*.53f, r=.22f-j*.043f;
+                        float halfPipe=3.5f+halfExtra;
+                        Pipe(j==1?oxide:iron,P(-halfPipe,y,13.17f),P(halfPipe,y,13.17f),r);
                         for(int k=-3;k<=3;k++)
                             Pipe(black,P(k-.04f,y,13.17f),P(k+.04f,y,13.17f),r+.038f);
                     }
-                    for(int j=-1;j<=1;j++)Block(black,j*2.47f,1.28f,13.18f,.13f,.17f,.84f);
+                    for(int j=-1;j<=1;j++)Block(black,j*2.47f,wallOffset>1 ? 1.97f : 1.28f,13.18f,.13f,.17f,.84f);
                     Block(black,0,3.87f,13.48f,4.21f,.89f,.18f);
                     for(int j=0;j<8;j++)Block(iron,0,3.5f+j*.108f,13.33f,4.15f,.04f,.16f);
                     for(int j=-2;j<=2;j++)Block(black,j*1.02f,3.88f,13.25f,.04f,.92f,.09f);
@@ -298,14 +342,14 @@ namespace DarkWoods
                 var q=Spin(45+i*90);
                 for(int k=-1;k<=1;k+=2)
                 {
-                    foreach(float z in new[]{8.82f,10.3f})
+                    foreach(float z in new[]{8.82f+coverOffset,10.3f+coverOffset})
                     {
                         Box(iron,q*new Vector3(k*1.138f,1.58f,z),.236f,3.02f,.077f,q);
                         for(int j=0;j<4;j++)
                             Box(black,q*new Vector3(k*1.138f,.34f+.81f*j,z),.28f,.062f,.11f,q);
                     }
                     for(int j=-5;j<=5;j++)
-                        Box(ochre,q*new Vector3(j*.182f,2.73f,9.565f+k*.745f),.11f,.207f,.041f,q*Quaternion.Euler(0,0,25));
+                        Box(ochre,q*new Vector3(j*.182f,2.73f,9.565f+coverOffset+k*.745f),.11f,.207f,.041f,q*Quaternion.Euler(0,0,25));
                 }
             }
         }
@@ -314,7 +358,7 @@ namespace DarkWoods
         {
             // Keep the authored loot component and precise worktop/feet colliders in place.
             var t=original.transform;
-            Vector3 P(float x,float y,float z)=>t.TransformPoint(x,y,z);
+            Vector3 P(float x,float y,float z)=>transform.InverseTransformPoint(t.TransformPoint(x,y,z));
             void B(Material m,float x,float y,float z,float w,float h,float d)=>Box(m,P(x,y,z),w,h,d,t.rotation);
             foreach(var r in original.GetComponentsInChildren<MeshRenderer>())
             {
@@ -530,4 +574,3 @@ namespace DarkWoods
         }
     }
 }
-

@@ -68,7 +68,7 @@ namespace DarkWoods
         internal static string HelicopterPrompt(Hunter player)
         {
             if (active == null || !active.NearHelicopter(player)) return "";
-            return "[F] 登上直升机 · 前往灰潮港";
+            return "[F] 登上直升机 · 前往修普诺斯港";
         }
         internal static bool TryBoardHelicopter(Hunter player)
         {

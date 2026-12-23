@@ -1,6 +1,10 @@
 Shader "DarkWoods/P15 Runoff"
 {
-    Properties { [NoScaleOffset] _Banks("Clouds",2D)="gray"{} }
+    Properties
+    {
+        [HideInInspector] _PitShape("Wall, cover, roof radius squared, port",Vector)=(13.59,9.56,196,0)
+        [NoScaleOffset] _Banks("Clouds",2D)="gray"{}
+    }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent-110" "RenderType"="Transparent" }
@@ -15,10 +19,14 @@ Shader "DarkWoods/P15 Runoff"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_Banks); SAMPLER(sampler_Banks);
-            struct Interpolator { float4 pos:SV_POSITION; float3 w:TEXCOORD0; half haze:TEXCOORD1; };
+            CBUFFER_START(UnityPerMaterial)
+                float4 _PitShape;
+            CBUFFER_END
+            struct Interpolator { float4 pos:SV_POSITION; float3 w:TEXCOORD0; half haze:TEXCOORD1; float2 pit:TEXCOORD2; };
             Interpolator vert(float4 v:POSITION)
             {
                 Interpolator o;
+                o.pit=v.xz;
                 o.w=TransformObjectToWorld(v.xyz);
                 o.pos=TransformWorldToHClip(o.w);
                 o.haze=ComputeFogFactor(o.pos.z);
@@ -39,12 +47,18 @@ Shader "DarkWoods/P15 Runoff"
             }
             half4 frag(Interpolator i):SV_Target
             {
-                float2 p=i.w.xz;
+                // Keep contact shadows, seams and the roof reflection centred on the furnace in both scenes.
+                float2 p=i.pit;
                 float r=length(p);
                 float2 q=abs(p);
                 float major=max(q.x,q.y),minor=min(q.x,q.y);
-                float wall=13.59-max(major,.8660254*major+.5*minor);
-                float2 cover=abs(float2((q.x-q.y)*.707107,(q.x+q.y)*.707107-9.56))-float2(1.275,.70);
+                float wall=_PitShape.x-max(major,.8660254*major+.5*minor);
+                if (_PitShape.w > .5)
+                {
+                    clip(wall+.02);
+                    if (abs(p.y)<3.1) clip(14.3-p.x);
+                }
+                float2 cover=abs(float2((q.x-q.y)*.707107,(q.x+q.y)*.707107-_PitShape.y))-float2(1.275,.70);
                 float dist=max(0,min(min(r-6,wall),length(max(cover,0))));
                 half ao=.49*exp2(-dist*9)+.29*exp2(-dist*2.4);
                 float2 g=p*float2(.68,1.23);
@@ -63,7 +77,7 @@ Shader "DarkWoods/P15 Runoff"
                 float u=dot(rayXZ,p);
                 float nearest=r*r-u*u;
                 float slope=bounce.y*rsqrt(max(dot(bounce.xz,bounce.xz),.00001));
-                float height=(sqrt(max(196.-nearest,0.))-u)*slope;
+                float height=(sqrt(max(_PitShape.z-nearest,0.))-u)*slope;
                 half lit=smoothstep(5.6,7.4,height+rough*.7);
                 float skyCone=lerp(10.,1.9,smoothstep(8.,12.4,-u*slope));
                 if(u<0)lit*=lerp(smoothstep(skyCone-1,skyCone+.8,nearest),1.,smoothstep(12.15,13.,-u*slope));

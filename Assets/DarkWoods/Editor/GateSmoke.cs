@@ -1,0 +1,259 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace DarkWoods.EditorTools
+{
+    // 仅供独立工作树批处理使用。不打开或保存正式场景。
+    public static class GateSmoke
+    {
+        const string Key = "DarkWoods.Gates.Smoke";
+        const string Example = "Assets/DarkWoods/Game/Prefabs/主次怪物门示例.prefab";
+        const string Result = "Logs/GateSmoke.txt";
+        static IEnumerator steps;
+        static int frame;
+        static double deadline;
+        static bool failed;
+
+        static void Check(bool ok, string what)
+        {
+            if (!ok) throw new Exception(what);
+            File.AppendAllText(Result, "PASS " + what + "\n");
+        }
+
+        static Transform Node(string name, Transform parent, Vector3 p, Vector3 size = default)
+        {
+            var go = size == default ? new GameObject(name) : GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = p;
+            if (size != default)
+            {
+                go.transform.localScale = size;
+                string mat = name.EndsWith("扇") ? "Slate" : "Steel";
+                go.GetComponent<Renderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+                    $"Assets/DarkWoods/Game/Materials/Game/Polarity/Materials/MI_{mat}.mat");
+            }
+            return go.transform;
+        }
+
+        static MonsterGate Door(Transform parent, string name, float x, MonsterGate main = null)
+        {
+            var root = Node(name, parent, new Vector3(x, 0, 0));
+            var door = root.gameObject.AddComponent<PassageDoor>();
+            door.左扇 = Node("左扇", root, new(-.75f,1.45f,0), new(1.5f,2.9f,.25f));
+            door.右扇 = Node("右扇", root, new(.75f,1.45f,0), new(1.5f,2.9f,.25f));
+            Node("左框", root, new(-1.65f,1.5f,0), new(.3f,3,.44f));
+            Node("右框", root, new(1.65f,1.5f,0), new(.3f,3,.44f));
+            Node("门楣", root, new(0,3,0), new(3.6f,.25f,.46f));
+            var gate = root.gameObject.AddComponent<MonsterGate>();
+            if (main) { gate.角色 = GateRole.次门; gate.主门 = main; }
+            return gate;
+        }
+
+        // 首次生成示例时使用。后续运行加载已交付的预制体，不覆盖资产。
+        static void CreateExample()
+        {
+            var root = new GameObject("主次怪物门示例").transform;
+            var gate = Door(root, "主门", 0);
+            Door(root, "西侧次门", -7, gate);
+            Door(root, "东侧次门", 7, gate);
+            gate.通关自动开门 = true;
+            gate.战区中心 = Node("战区中心", root, new(0,0,-4));
+            var reward = gate.gameObject.AddComponent<EncounterReward>();
+            reward.宝箱预制体 = AssetDatabase.LoadAssetAtPath<LootContainer>("Assets/DarkWoods/Game/Prefabs/关卡物资/宝箱.prefab");
+            var point = Node("两波木桩", root, new(0,1,-6)).gameObject.AddComponent<EncounterSpawnPoint>();
+            var dummy = AssetDatabase.LoadAssetAtPath<MonsterData>("Assets/DarkWoods/Game/Data/DA_Drone_Dummy.asset");
+            point.怪物清单[0].怪物类型 = dummy;
+            point.怪物清单.Add(new EncounterMonster { 怪物类型 = dummy, 所属波次 = 2, 局部偏移 = Vector3.right * 2 });
+            gate.绑定的出生点.Add(point);
+            gate.波次.Add(new GateWave { 名称 = "首波" });
+            gate.波次.Add(new GateWave { 名称 = "增援" });
+            PrefabUtility.SaveAsPrefabAsset(root.gameObject, Example);
+            Object.DestroyImmediate(root.gameObject);
+        }
+
+        public static void Run()
+        {
+            if (!Application.isBatchMode) throw new InvalidOperationException("仅限隔离批处理");
+            File.WriteAllText(Result, Application.unityVersion + "\n");
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            if (!File.Exists(Example)) CreateExample();
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Example));
+            var gates = instance.GetComponentsInChildren<MonsterGate>();
+            var main = gates.Single(g => g.IsPrimary);
+            var sides = gates.Where(g => !g.IsPrimary).ToArray();
+            Check(sides.Length == 2 && sides.All(g => g.Primary == main) && main.TotalWaves == 2 &&
+                main.Reward && main.Reward.宝箱预制体, "prefab reload and references");
+            var p = main.绑定的出生点.Single();
+            DarkWoodsWorkshop.ResizeGroup(p, 1, p.怪物清单[0].怪物类型, 2);
+            Undo.FlushUndoRecordObjects();
+            Check(p.怪物清单.Count == 3, "resize");
+            Undo.PerformUndo();
+            Check(p.怪物清单.Count == 2, "undo");
+            sides[0].主门 = null;
+            Check(sides[0].BindingError() != null, "null primary");
+            sides[0].主门 = sides[0];
+            Check(sides[0].BindingError() != null, "self binding");
+            sides[0].主门 = sides[1]; sides[1].主门 = sides[0];
+            Check(sides[0].BindingError().Contains("循环") && !sides[0].Unlocked, "cycle");
+            sides[1].角色 = GateRole.主门;
+            sides[1].绑定的出生点.Add(p);
+            Check(main.BindingError() != null, "duplicate ownership");
+            Object.DestroyImmediate(instance);
+            SessionState.SetBool(Key, true);
+            EditorApplication.EnterPlaymode();
+        }
+
+        [InitializeOnLoadMethod]
+        static void Listen()
+        {
+            EditorApplication.playModeStateChanged -= Mode;
+            EditorApplication.playModeStateChanged += Mode;
+        }
+
+        static void Mode(PlayModeStateChange state)
+        {
+            if (!SessionState.GetBool(Key, false)) return;
+            if (state == PlayModeStateChange.EnteredEditMode)
+            {
+                SessionState.EraseBool(Key);
+                EditorApplication.Exit(SessionState.GetInt(Key + ".result", 2));
+            }
+            if (state != PlayModeStateChange.EnteredPlayMode) return;
+            frame = -1;
+            deadline = EditorApplication.timeSinceStartup + 90;
+            Time.captureDeltaTime = 1f / 30;
+            steps = Steps();
+            Application.logMessageReceived += OnLog;
+            EditorApplication.update += Tick;
+        }
+
+        static void OnLog(string message, string trace, LogType severity)
+        {
+            if (severity != LogType.Error && severity != LogType.Exception && severity != LogType.Assert) return;
+            failed = true;
+            File.AppendAllText(Result, "ERROR " + message + "\n" + trace + "\n");
+        }
+
+        static void Tick()
+        {
+            try
+            {
+                if (EditorApplication.timeSinceStartup > deadline) throw new TimeoutException();
+                if (frame == Time.frameCount) return;
+                frame = Time.frameCount;
+                Time.timeScale = 1;
+                if (steps.MoveNext()) return;
+            }
+            catch (Exception e) { failed = true; File.AppendAllText(Result, "FAIL " + e + "\n"); }
+            EditorApplication.update -= Tick;
+            Application.logMessageReceived -= OnLog;
+            File.AppendAllText(Result, failed ? "FAILED\n" : "SUCCESS\n");
+            SessionState.SetInt(Key + ".result", failed ? 1 : 0);
+            EditorApplication.ExitPlaymode();
+        }
+
+        static Monster[] Living() => Object.FindObjectsByType<Monster>(FindObjectsSortMode.None).Where(m => m.health > 0).ToArray();
+
+        static IEnumerator Steps()
+        {
+            Node("地面", null, new(0,-.2f,0), new(50,.4f,50));
+            var group = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Example), new Vector3(0,0,8), Quaternion.identity);
+            var gates = group.GetComponentsInChildren<MonsterGate>();
+            var gate = gates.Single(g => g.IsPrimary);
+            var doors = group.GetComponentsInChildren<PassageDoor>();
+            gate.遭遇启动条件.条件 = EncounterSignal.外部调用;
+            int opened = 0, completed = 0;
+            foreach (var door in doors) door.Opened += () => opened++;
+            gate.Completed += _ => completed++;
+            var arenaObj = new GameObject("测试战区");
+            arenaObj.SetActive(false);
+            var arena = arenaObj.AddComponent<Arena>();
+            arena.library = AssetDatabase.LoadAssetAtPath<GameLibrary>("Assets/DarkWoods/Game/游戏资源.asset");
+            arenaObj.SetActive(true);
+            for (int i = 0; i < 4; i++) yield return null;
+            var h = Hunter.Current;
+            Check(h && Living().Length == 0 && gates.All(g => !g.Unlocked), "external start waits");
+            gate.Activate(); gate.Activate();
+            for (int i = 0; i < 4; i++) yield return null;
+            Check(Living().Length == 1 && gate.WavesStarted == 1, "single start");
+            gate.ResetEncounter();
+            yield return null;
+            Check(Living().Length == 0 && gate.WavesStarted == 0 && !gate.Reward.Granted, "retreat");
+            gate.Activate();
+            for (int i = 0; i < 4; i++) yield return null;
+            Check(gate.WavesStarted == 1 && Living().Length == 1, "reentry from first wave");
+            Living().Single().health = 0;
+            for (int i = 0; i < 4; i++) yield return null;
+            Check(gate.WavesStarted == 2 && Living().Length == 1 && !gate.Unlocked, "second wave waits for kill");
+            var motor = h.GetComponent<CharacterController>();
+            motor.enabled = false;
+            h.transform.position = gate.transform.position;
+            motor.enabled = true;
+            Physics.SyncTransforms();
+            Living().Single().health = 0;
+            for (int i = 0; i < 7; i++) yield return null;
+            Check(doors.All(d => d.Opening && !d.FullyOpen && d.左扇.localPosition.x < -.75f), "sliding together");
+            for (int i = 0; i < 30; i++) yield return null;
+            Check(opened == 3 && completed == 1 && gates.All(g => g.Unlocked) &&
+                doors.All(d => d.FullyOpen && d.左扇.GetComponent<Collider>().bounds.center.x < d.transform.position.x - 2 &&
+                    d.transform.Find("门楣").gameObject.activeInHierarchy), "panels, colliders, frames, events");
+            var box = gate.Reward.Chest;
+            Check(box && arena.objects.Contains(box.GetComponent<ArenaObject>()) &&
+                Vector3.Distance(box.transform.position, gate.战区中心.position) < .1f, "interactive center chest");
+            box.SearchFor(.26f);
+            box.BeginSearch();
+            Check(box.Revealed == 1 && box.Inventory.items.Count == 3, "search and reopen");
+            var stack = box.Inventory.items[0];
+            Check(box.Inventory.Transfer(stack, h.pack, -1) && !box.Inventory.items.Contains(stack), "whole stack transfer");
+            h.Kill();
+            typeof(Hunter).GetMethod("Respawn", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(h, null);
+            gate.Activate(); gate.ResetEncounter(); gate.RestoreCompleted();
+            Check(h.health > 0 && gate.Reward.Chest == box && box.Inventory.items.Count == 2 &&
+                !gate.Reward.TryGrant() && completed == 1, "respawn and idempotent completion");
+            var saved = gate.Reward.Capture();
+            Object.Destroy(box.gameObject);
+            Object.Destroy(group);
+            yield return null;
+            var back = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Example), new Vector3(0,0,8), Quaternion.identity);
+            var restored = back.GetComponentsInChildren<MonsterGate>().Single(g => g.IsPrimary);
+            restored.RestoreCompleted();
+            Check(!restored.Reward.TryGrant() && !restored.Reward.Chest, "completion flag does not refill");
+            restored.RestoreCompleted(saved);
+            restored.RestoreCompleted(saved);
+            yield return null;
+            Check(restored.Reward.Chest.Revealed == 1 && restored.Reward.Chest.Inventory.items.Count == 2 &&
+                back.GetComponentsInChildren<PassageDoor>().All(d => d.FullyOpen) && Living().Length == 0, "restore remaining only");
+            var training = new GameObject("训练").AddComponent<MonsterGate>();
+            training.等待外部达成 = true;
+            training.Activate();
+            for (int i = 0; i < 3; i++) yield return null;
+            Check(!training.Unlocked, "empty training waits");
+            training.SetExternalConditionMet();
+            yield return null;
+            yield return null;
+            Check(training.Unlocked, "training complete");
+            var legacy = Door(null, "旧门", -12);
+            for (int i = 0; i < 3; i++) yield return null;
+            Check(legacy.Unlocked && !legacy.GetComponent<PassageDoor>().Opening, "legacy stays manual");
+            motor.enabled = false;
+            h.transform.position = legacy.transform.position - Vector3.forward;
+            motor.enabled = true;
+            Check(legacy.GetComponent<PassageDoor>().TryOpen(h), "manual interaction after unlock");
+            foreach (var id in new[] { "P1", "P3" })
+            {
+                var boss = new GameObject(id).AddComponent<EncounterReward>();
+                boss.transform.position = new Vector3(id == "P1" ? -6 : 6, 0, -4);
+                boss.宝箱预制体 = restored.Reward.宝箱预制体;
+                Check(boss.TryGrant() && boss.Chest && !boss.TryGrant(), id + " once");
+            }
+            Check(Object.FindObjectsByType<LootContainer>(FindObjectsSortMode.None).Length == 3, "exact chest count");
+        }
+    }
+}

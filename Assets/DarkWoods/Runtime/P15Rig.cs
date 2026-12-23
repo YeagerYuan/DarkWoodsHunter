@@ -33,7 +33,7 @@ namespace DarkWoods
             if(!prefab || !prefab.transform.Find("Lens0") || !prefab.transform.Find("Crucible"))return null;
             foreach(var mesh in boss.GetComponentsInChildren<Renderer>(true))mesh.enabled=false;
             foreach(var collider in boss.GetComponentsInChildren<Collider>(true))collider.enabled=false;
-            boss.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
+            if(!boss.GetComponentInParent<PortFoundry>())boss.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
             boss.transform.localScale=Vector3.one;
             var assembly=Instantiate(prefab,boss.transform,false);
             var rig=assembly.AddComponent<P15Rig>();

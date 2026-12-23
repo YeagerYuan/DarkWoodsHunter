@@ -17,7 +17,8 @@ namespace DarkWoods
         readonly List<Accent> styles = new();
         readonly List<int> pages = new() { 0 };
         public readonly string Plain;
-        public float Duration => Mathf.Clamp(.95f + Plain.Length * .155f, 2.05f, 13f);
+        internal float VoiceDuration;
+        public float Duration => VoiceDuration>0?VoiceDuration:Mathf.Clamp(.95f + Plain.Length * .155f, 2.05f, 13f);
         public int Count => pages.Count - 1;
         public int PageLength(int i) => pages[i+1]-pages[i];
         public string Page(int i) => Plain.Substring(pages[i],PageLength(i));
