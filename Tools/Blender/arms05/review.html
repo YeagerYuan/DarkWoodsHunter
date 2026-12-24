@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双臂工作室 05 · 腕肘修订</title>
+<style>
+:root{color-scheme:dark;--ink:#ecf3f6;--muted:#a1b2bb;--aqua:#83ead7;--line:#30434c;--panel:#18232d;--base:#0c141a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(94vw,1490px);margin:auto;padding-bottom:32px}
+header,nav,.bar,.controls,footer,.btns,.item{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;padding:24px 0;border-bottom:1px solid var(--line)}
+.brand{font-weight:650;font-size:21px;letter-spacing:.035em}
+.brand em{color:var(--aqua);font:500 20px ui-monospace,monospace;letter-spacing:.07em;padding-left:10px}
+nav{gap:6px}
+a{color:var(--aqua);text-underline-offset:4px;text-decoration-thickness:1px}
+button{font:inherit;font-size:15px;color:#bdcdd4;line-height:1.4;background:transparent;border-radius:6px;border:1px solid var(--line);padding:7px 15px;cursor:pointer}
+button:hover{background:#223945;color:#eafcf8}
+button:focus-visible,a:focus-visible{outline:2px solid #b8dbfa;outline-offset:3px}
+button[aria-pressed="true"]{color:var(--aqua);background:#183837;border-color:#487d74}
+nav button{border-color:transparent}
+.bar{justify-content:space-between;align-items:flex-end;padding:25px 0 18px;gap:20px}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(25px,2.45vw,38px);font-weight:580;line-height:1.4}
+.bar p{color:var(--muted);margin-top:6px;letter-spacing:.01em}
+.controls,.btns{gap:7px}
+.controls button{min-width:58px}
+#compare,.gallery{animation:none}
+[hidden]{display:none!important}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pano{display:block;overflow:auto}
+.pano img{display:block;width:100%;min-width:930px;height:auto}
+.caption{display:flex;align-items:center;gap:16px;padding:14px 19px;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+.caption p{flex:1 1 320px;color:var(--muted)}
+.caption a{white-space:nowrap}
+.readout{font-size:15px;border:1px solid #43555d;padding:5px 13px;border-radius:5px;color:#cfdae0}
+.readout b{font:500 20px ui-monospace,monospace;margin:0 5px;color:#ffd3a4}
+.readout:last-of-type b{color:var(--aqua)}
+.notes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:36px;padding:25px 4px 22px}
+.notes article+article{border-left:1px solid var(--line);padding-left:32px}
+h2{font-size:18px;font-weight:540;margin-bottom:8px}
+h2 small{font:500 14px ui-monospace,monospace;color:var(--aqua);padding-right:12px}
+article p{color:var(--muted);line-height:1.85;font-size:15px}
+footer{color:var(--muted);font-size:13px;justify-content:space-between;border-top:1px solid var(--line);padding-top:18px}
+.gallery{display:grid;grid-template-columns:minmax(0,1fr) 305px;gap:18px;align-items:start;margin:21px 0}
+aside{padding:12px 0}
+aside h1{font-size:26px;margin-bottom:15px}
+aside>p{color:var(--muted);font-size:15px;line-height:1.85;margin-top:22px}
+aside .controls{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+aside .one{grid-template-columns:1fr}
+aside button{padding:9px 6px}
+.gallery img{display:block;width:100%;max-height:calc(100vh - 215px);object-fit:contain}
+.gallery .stage{background:#101a22}
+.gallery .caption{justify-content:space-between}
+.gallery .caption span{color:#d4e1e7}
+.mobile{display:none}
+@media(max-width:990px){
+ header{padding:16px 0;gap:8px}.bar{gap:12px}.bar p{font-size:14px}
+ .gallery{display:flex;flex-direction:column-reverse}.gallery>*{width:100%}
+ .gallery aside{padding:0}.gallery aside h1{font-size:21px;margin-bottom:8px}
+ aside .controls{display:flex;gap:6px}aside button{padding:6px 10px}
+ aside>p{font-size:14px;margin-top:10px}.notes{gap:14px;padding:20px 0}
+ .notes article+article{padding-left:16px}.mobile{display:inline}
+}
+@media(max-width:700px){
+ header nav{display:grid;width:100%;grid-template-columns:repeat(4,1fr)}
+ nav button{font-size:14px;padding:7px 0}
+ .notes{grid-template-columns:1fr}.notes article+article{border:0;padding:0}
+ .caption{padding:10px;gap:9px}.readout{font-size:13px;padding:4px 8px}.readout b{font-size:16px}
+ #angles{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;width:100%}
+ #angles button{font-size:14px;padding:7px 1px;min-width:0}
+ .gallery .caption{font-size:12px}.controls button{font-size:14px}
+}
+#wipe{position:relative;isolation:isolate;overflow:hidden;--pct:50%}
+#wipe img{width:100%;aspect-ratio:8/5;object-fit:contain}
+#wipe-old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--pct)) 0 0)}
+#wipe-line{position:absolute;left:var(--pct);inset-block:0;width:2px;background:var(--aqua);pointer-events:none;transform:translateX(-50%)}
+#wipe-line::before{content:'↔';display:grid;place-items:center;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:42px;height:42px;line-height:1;border:2px solid var(--aqua);border-radius:50%;background:var(--base);color:var(--aqua);font-size:25px}
+#wipe-position{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#wipe:focus-within{outline:2px solid var(--aqua);outline-offset:-2px}
+#wipe b{position:absolute;top:14px;padding:4px 12px;background:#102632e8;border-radius:5px;font-size:14px;font-weight:500;pointer-events:none}
+#label-old{left:14px}#label-new{right:14px;color:var(--aqua)}
+#cuts{display:flex;gap:5px;flex-wrap:wrap}
+#cuts button{padding:6px 10px;font-size:14px}
+@media(max-width:700px){
+ header nav{display:flex;flex-wrap:wrap;gap:4px}nav button{padding:5px 8px}
+ .gallery .caption{padding:10px;gap:10px}
+ .gallery #legend{font-size:13px}
+ #wipe b{padding:3px 9px;font-size:12px}
+ #wipe-line::before{width:30px;height:30px;font-size:21px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand">双臂工作室 <em>/ 05</em></div>
+<nav aria-label="预览类别">
+<button data-tab="joints">腕肘修订</button>
+<button data-tab="elbow">屈肘对照</button>
+<button data-tab="bones">骨架比例</button>
+<button data-tab="poses">姿势预览</button>
+<button data-tab="panel">操作面板</button>
+</nav>
+</header>
+<section id="compare">
+<div class="bar">
+<div><h1>深屈肘时，皮肤为什么会塌陷</h1>
+<p>选一个角度，看右侧两组 05 的肘窝轮廓。<span class="mobile">图片可以横向滑动。</span></p></div>
+<div id="angles" class="controls" role="group" aria-label="选择屈肘角度"></div>
+</div>
+<figure class="stage">
+<div class="pano"><img id="study" src="屈肘/145.png" alt="145 度屈肘时五种绑定的轮廓" width="2110" height="550"></div>
+<figcaption class="caption" aria-live="polite">
+<p id="judgement">只更换 05 肘部权重，比较相同区域内不相邻三角面的相交对数。</p>
+<div class="readout">第一版 <b id="before">113</b> 对</div><div class="readout">修订版 <b id="after">0</b> 对</div>
+<a id="large" href="屈肘/145.png" target="_blank" rel="noopener">查看原图 ↗</a>
+</figcaption>
+</figure>
+<div class="notes">
+<article><h2><small>01</small>原配绑定能直接用吗</h2>
+<p>可以。最左边是 MPFB 2 原始人物配套的 Game Engine 骨架。深弯时肘窝会挤在一起。它的网格密度和静置角度与 04、05 不同，这一列只供目视参考。</p></article>
+<article><h2><small>02</small>关掉保体积会怎样</h2>
+<p>第二、三列是同一份 04。关闭保体积和平滑后，内侧的皮肤更容易挤到一处。第一版 05 的大凹陷在这两列都没有出现。</p></article>
+<article><h2><small>03</small>05 怎样修复</h2>
+<p>骨头决定关节怎么转，权重决定各处皮肤跟谁动。修订版让肘窝附近的皮肤更多跟着转一半角度的辅助骨，再逐渐过渡到两侧臂骨。换回旧权重就能复现塌陷。</p></article>
+</div>
+</section>
+<section id="gallery" class="gallery" hidden>
+<figure class="stage">
+<img id="photo" alt="">
+<div id="wipe" hidden>
+<img id="wipe-new" alt="">
+<img id="wipe-old" alt="">
+<b id="label-old">修订前</b><b id="label-new">修订后</b>
+<div id="wipe-line"></div>
+<input id="wipe-position" type="range" min="0" max="100" value="50" aria-label="调节修订前画面的占比">
+</div>
+<figcaption class="caption"><span id="legend" aria-live="polite"></span>
+<div id="cuts" hidden role="group" aria-label="选择显示方式">
+<button data-cut="100">修订前</button><button data-cut="50">左右对照</button><button data-cut="0">修订后</button>
+</div><a id="original" target="_blank" rel="noopener">查看原图 ↗</a></figcaption>
+</figure>
+<aside><h1 id="topic"></h1><div id="choices" role="group" class="controls"></div><p id="detail"></p></aside>
+</section>
+<footer><span id="method"></span><span>← → 切换图片　·　Blender 5.3.1</span></footer>
+<noscript>请启用本地 JavaScript 以切换预览。也可以直接打开同目录下的图片。</noscript>
+</main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const degrees=[60,90,110,120,130,140,145]
+const pairs=[0,35,64,80,94,105,113]
+const pages={
+ joints:{title:'腕根与肘窝',method:'同一静置形体、动作与机位。近景使用 Blender 工作台的未细分网格，支持左右拖动。',items:[
+ ['三组前后对照','腕肘_前后对照','上排是本次修改前的 05，下排是腕肘修订版。手臂长度、手指位置和关节角度相同。点选任一姿势，可拖动分隔线查看近景。'],
+ ['屈腕 75°','腕肘/current-FLEX','沿分隔线左右拖动，观察掌侧腕根怎样接到前臂。新版把弯折集中到手腕，保留一条短的挤压褶。'],
+ ['伸腕 70°','腕肘/current-EXTEND','对比腕背上缘和前臂末端。手腕伸展时辅助骨会向受压面移动，手放平时额外支撑归零。'],
+ ['深屈肘 144.5°','腕肘/current-ELBOW','观察前臂和上臂靠近的地方。新版把原先的凹口收成一道接触褶。两版都使用面板的深屈肘姿势。']]},
+ elbow:{method:'沿屈肘轴正交观察，按上臂长度统一显示比例。完全伸直记作 0°，所有模型均关闭细分。'},
+ bones:{title:'关节与比例',method:'双臂共 58 根游戏骨，56 根参与蒙皮。Root 和 spine_03 不分配顶点。',items:[
+ ['骨架结构','03_骨架结构','双臂镜像，图中展示左侧。每侧的 3 根扭转骨、肘部与腕部辅助骨都没有子骨。手指沿本地 Z 轴弯曲。'],
+ ['臂长对照','02_臂长对照','中间一组是当前 05。上臂和前臂分别为 26.94 厘米和 23.35 厘米。与 04 相比，前臂缩短约 6 毫米，两段骨长之和保持不变。第三组是参考尺寸，数据来源见使用说明。'],
+ ['屈肘总览','01_屈肘对照','上下两排是 90° 和 145° 的基础网格。观察右侧两列的肘窝内侧和肘尖轮廓。打开「屈肘对照」可以查看其余角度。']]},
+ poses:{title:'12 个检查姿势',method:'使用母版的皮肤、指甲材质和两级渲染细分。母版和正式 FBX 均不包含动画。',items:[
+ ['深屈肘','姿势/ELBOW','静置约 12.5°，再弯曲 132°。肘窝有收紧的折痕，肘尖仍保留弧度。'],
+ ['握拳','姿势/FIST','四指先弯曲，再合拢拇指。检查指根、指缝和虎口。基础网格为拇指与食指留出约 0.89 毫米的余量。'],
+ ['拇指对掌','姿势/PINCH','拇指与食指靠近，基础网格留约 0.77 毫米的余量，方便在调节形体时避免穿插。'],
+ ['放松','姿势/RELAX','观察左手手背、掌指关节、指甲和自然放松时的指尖弧度。'],
+ ['屈腕','姿势/FLEX','手腕向掌心侧弯 75°。观察腕部辅助骨支撑的内侧折痕与手背外弧。'],
+ ['伸腕','姿势/EXTEND','手腕向手背侧伸 70°，与屈腕共用侧面机位。'],
+ ['旋前','姿势/PRONATE','转腕 85°。两根前臂扭转骨分担约 42.5° 和 76.5°。'],
+ ['旋后','姿势/SUPINATE','向相反方向转腕 85°。与旋前共用机位，观察前臂从肘到腕的过渡。'],
+ ['掌弓','姿势/CUP','通过掌骨控制手掌弧度。无名指和小指一侧向掌心内收。'],
+ ['静置','姿势/REST','双臂默认静置形态。左右对称，在肩部内侧保留原来的接合开口。'],
+ ['双臂前伸','姿势/REACH','从眼位观察双手向前伸。该视图只用来判断近大远小对前臂的影响。'],
+ ['组合检查','姿势/CHECK','同一个第一人称机位，左手握拳，右手对掌。肩、肘、腕和手指同时参与动作。']]},
+ panel:{title:'在 Blender 中检查',method:'使用同目录上两级的「打开双臂工作室_05.command」。在 3D 视图按 N 选择「双臂 05」。',items:[
+ ['控制器','界面/05_控制器','控制器模式默认使用 FK。选中前臂控制器，沿本地 Z 轴转动即可弯肘。上方可切换控制器、游戏骨和纯模型。'],
+ ['检查姿势','界面/05_检查面板','选择握拳、深屈肘或其他检查姿势会自动切换机位。点「回到试姿前」恢复控制器。检查过程不会生成关键帧。'],
+ ['左手 IK','界面/05_左手IK','点左臂 IK，移动手腕控制器，手肘会跟着动。肘部目标控制弯曲方向。切回 FK 时，面板先对齐当前姿势。']]}
+}
+let tab='joints',cursor={joints:0,elbow:6,bones:0,poses:0,panel:0}
+const tabs=[...document.querySelectorAll('[data-tab]')]
+const range=$('wipe-position')
+const cuts=[...document.querySelectorAll('[data-cut]')]
+function setCut(value){
+ const percent=Number(value)
+ range.value=percent
+ range.setAttribute('aria-valuetext','修订前 '+percent+'%，修订后 '+(100-percent)+'%')
+ $('wipe').style.setProperty('--pct',percent+'%')
+ $('wipe-line').hidden=percent===100||percent===0
+ $('label-old').hidden=percent<22
+ $('label-new').hidden=percent>78
+ cuts.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cut==='50'?percent>0&&percent<100:Number(b.dataset.cut)===percent)))
+ $('original').href=percent===100?$('wipe-old').src:$('wipe-new').src
+ $('original').textContent=(percent===100?'修订前原图':'修订后原图')+' ↗'
+}
+range.oninput=()=>setCut(range.value)
+cuts.forEach(b=>b.onclick=()=>setCut(b.dataset.cut))
+const group=()=>tab==='elbow'?$('angles'):$('choices')
+function select(index){
+ const buttons=[...group().children]
+ const i=(index+buttons.length)%buttons.length
+ cursor[tab]=i
+ buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
+ const code=tab==='elbow'?degrees[i]:i
+ if(tab==='elbow'){
+  const src='屈肘/'+code+'.png'
+  $('study').src=src
+  $('study').alt=code+' 度屈肘时五种绑定的轮廓'
+  $('large').href=src
+  $('before').textContent=pairs[i]
+ }else{
+  const [label,path,detail]=pages[tab].items[i]
+  $('detail').textContent=detail
+  const zoomed=tab==='joints'&&i>0
+  $('photo').hidden=zoomed
+  $('wipe').hidden=$('cuts').hidden=!zoomed
+  if(zoomed){
+   $('wipe-new').src=path+'.png'
+   $('wipe-old').src=path.replace('current-','before-')+'.png'
+   $('wipe-new').alt=label+' 修订后'
+   $('wipe-old').alt=label+' 修订前'
+   setCut(33)
+  }else{
+   $('photo').src=path+'.png'
+   $('photo').alt=label
+   $('original').href=path+'.png'
+   $('original').textContent='查看原图 ↗'
+  }
+  $('legend').textContent=String(i+1).padStart(2,'0')+' / '+String(buttons.length).padStart(2,'0')+'　'+label
+ }
+ location.replace('#'+tab+'-'+code)
+}
+function view(key){
+ tab=key
+ tabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)))
+ const elbow=tab==='elbow',p=pages[tab]
+ $('compare').hidden=!elbow
+ $('gallery').hidden=elbow
+ $('method').textContent=p.method
+ $('topic').textContent=p.title||''
+ $('choices').classList.toggle('one',tab!=='poses')
+ const options=elbow?degrees.map(n=>n+'°'):p.items.map(o=>o[0])
+ group().replaceChildren(...options.map((label,index)=>{
+  const b=document.createElement('button')
+  b.textContent=label
+  b.onclick=()=>select(index)
+  return b
+ }))
+ select(cursor[tab])
+}
+tabs.forEach(b=>b.onclick=()=>view(b.dataset.tab))
+document.addEventListener('keydown',e=>{
+ if(e.target===range||e.altKey||e.ctrlKey||e.metaKey||!['ArrowRight','ArrowLeft'].includes(e.key))return
+ e.preventDefault()
+ select(cursor[tab]+(e.key==='ArrowRight'?1:-1))
+ if(group().contains(document.activeElement))group().children[cursor[tab]].focus()
+})
+const [start,n]=location.hash.slice(1).split('-')
+if(Object.hasOwn(pages,start)){
+ tab=start
+ let index=tab==='elbow'?degrees.indexOf(Number(n)):Number(n)
+ if(Number.isInteger(index)&&index>=0&&index<(tab==='elbow'?degrees.length:pages[tab].items.length))cursor[tab]=index
+}
+view(tab)
+</script>
+</body>
+</html>

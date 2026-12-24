@@ -56,6 +56,10 @@ namespace DarkWoods
         [Range(-15,20)] public float 入场仰角=6.8f;
         public Camera 预览相机;
         public Light[] 区域灯;
+        // A serialized scene dependency keeps Resources.Load on first equip
+        // from loading the whole animation set in the middle of a frame.
+        [Tooltip("随场景加载的第一人称预制体。只保留资源引用，不生成实例。")]
+        public GameObject[] 入场预载;
         [Header("灰潮港写实增强（仅影响灰潮港）")]
         public bool 启用写实增强 = true;
         public UniversalRenderPipelineAsset 写实管线资产;

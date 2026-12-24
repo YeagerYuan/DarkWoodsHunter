@@ -24,6 +24,7 @@ namespace DarkWoods
         Mesh arms04;
         Material skin04;
         Bounds bounds;
+        bool inStudio;
 
         internal bool Sleeves => hands.sharedMesh == sleeveArms;
         internal bool HasFpp => blade && fpp && fpp.clips != null && fpp.clips.Length == 49;
@@ -54,7 +55,9 @@ namespace DarkWoods
         void OnEnable()
         {
             var settings = framing.Read();
-            Preview(settings.knifeSleeves);
+            var owner = GetComponentInParent<Hunter>();
+            inStudio = owner && owner.InStudio;
+            Preview(inStudio ? settings.studioKnifeHands == OrchidHandModel.Sleeves : settings.knifeSleeves);
             ApplyScheme(settings.knifeFpp);
         }
 
@@ -102,7 +105,8 @@ namespace DarkWoods
         internal bool Save()
         {
             var settings = framing.Read();
-            settings.knifeSleeves = Sleeves;
+            if (inStudio) settings.studioKnifeHands = Sleeves ? OrchidHandModel.Sleeves : OrchidHandModel.Arms04;
+            else settings.knifeSleeves = Sleeves;
             settings.knifeFpp = UseFpp;
             return framing.Save(settings);
         }

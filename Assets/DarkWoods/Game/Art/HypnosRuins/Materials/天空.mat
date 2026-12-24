@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: "\u5929\u7A7A"
+  m_Shader: {fileID: 4800000, guid: ca27ab3393fe34e1c90b0c2dd149f5b7, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _NoiseMap:
+        m_Texture: {fileID: 2800000, guid: f087ca23416d84bafa34bbe4fab0dca6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Cover: 0.62
+    - _Exposure: 1
+    m_Colors:
+    - _Cloud: {r: 1.38, g: 1.44, b: 1.34, a: 1}
+    - _CloudDark: {r: 0.48, g: 0.59, b: 0.6, a: 1}
+    - _Mid: {r: 0.78, g: 0.9, b: 0.87, a: 1}
+    - _Top: {r: 0.38, g: 0.51, b: 0.54, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

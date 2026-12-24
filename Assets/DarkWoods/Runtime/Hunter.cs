@@ -36,7 +36,7 @@ namespace DarkWoods
                 return;
             }
             guard=false; reloadEnd=0;
-            if (held) { bayonet.Release(); Destroy(held); held=null; orchid=null; }
+            if (held) { bayonet.Release(); ReleaseHeldView(); orchid=null; }
             for (int i=2;i>=0;i--)
             {
                 if (pack.Equipped(i)==null) continue;
@@ -76,7 +76,8 @@ namespace DarkWoods
         public float ReloadFraction=>reloadEnd>0?Mathf.Clamp01(1-(reloadEnd-Time.time)/Mathf.Max(.01f,reloadLength)):-1;
         public string WeaponName=>!Armed?"空手":arena.mode==Arena.Mode.射击?new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]:arena.mode==Arena.Mode.经典靶场?new[]{"AK","USP","匕首"}[slot]:(slot == 2 ? "归零之刃" : SlotName(slot));
         internal bool CanInspectUTL => bayonet.UsesCharacter && !ThirdPersonPreview && !CarAtDoor && !Healing && !guard && !Equipping;
-        public string AmmoReadout=>!Armed?"—":arena.mode==Arena.Mode.射击?sampleAmmo[sampleWeapon]+" / "+new[]{30,12,4}[sampleWeapon]:slot==2?"左键近身挥刀":$"{magazine[slot]:00} / {(Classic?classicSpare[slot]:pack.Count((Item)slot)):00}";
+        public string AmmoReadout=>!Armed?"—":arena.mode==Arena.Mode.射击?sampleAmmo[sampleWeapon]+" / "+new[]{30,12,4}[sampleWeapon]:slot==2?"左键近身挥刀":
+            InStudio && UnlimitedReserve ? $"{magazine[slot]:00} / ∞" : $"{magazine[slot]:00} / {(Classic?classicSpare[slot]:pack.Count((Item)slot)):00}";
         internal int reportWave;int[] baseline=new int[2],previous=new int[2];
         public string AmmoReport=>($"已用弹药　红 {spent[0]-baseline[0]}　蓝 {spent[1]-baseline[1]}")+(reportWave>1?$"\n上一轮　红 {previous[0]}　蓝 {previous[1]}":"");
         public void WaveChanged(int next){for(int i=0;i<2;i++){previous[i]=spent[i]-baseline[i];baseline[i]=spent[i];}reportWave=next;}
@@ -130,6 +131,11 @@ namespace DarkWoods
         OrchidView orchid;
         void ShotVisual(Vector3 endpoint)
         {
+            if (HasStudioRifle && studioRifle.isActiveAndEnabled)
+            {
+                if (showTraces) CombatVfx.Trace(studioRifle.WorldMuzzle,endpoint,Effects.Polar(slot));
+                return;
+            }
             if (orchid && orchid.isActiveAndEnabled && orchid.HasMuzzleFlash)
             {
                 // The imported clip already includes the flash and sparks.
@@ -353,8 +359,9 @@ namespace DarkWoods
             pitch = EntryPitch;
             motor.stepOffset = Mathf.Clamp(balance.最大台阶高度, .05f, .85f);
             motor.slopeLimit = Mathf.Clamp(balance.最大步行坡度, 5, 80);
-            if(arena.mode==Arena.Mode.射击 && arena.射击示例本地玩家数>1){controls.devices=new UnityEngine.InputSystem.InputDevice[]{Keyboard.current,Mouse.current};}health=balance.生命上限;stamina=balance.体力上限;pack=new FieldPack(balance,Prologue,UsesHarbourRig?2:0);
+            if(arena.mode==Arena.Mode.射击 && arena.射击示例本地玩家数>1){controls.devices=new UnityEngine.InputSystem.InputDevice[]{Keyboard.current,Mouse.current};}health=balance.生命上限;stamina=balance.体力上限;pack=new FieldPack(balance,Prologue,(InHarbour || InNexus)?2:0);
             if(Prologue) slot=2;
+            if(InStudio) PrepareStudioPlayer();
             lastGun=slot==2?-1:slot;
             SyncGuns();
             if(arena.mode==Arena.Mode.经典靶场){magazine[0]=30;magazine[1]=12;}sensitivity=PlayerPrefs.GetFloat("DarkWoods.Mouse",1);
@@ -365,7 +372,8 @@ namespace DarkWoods
             body = gameObject.AddComponent<HunterBody>();
             body.Bind(this);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-dev=gameObject.AddComponent<DevDebugController>();
+            dev=gameObject.AddComponent<DevDebugController>();
+            dev.Ammo=InStudio;
 #endif
 
         }
@@ -397,7 +405,7 @@ dev=gameObject.AddComponent<DevDebugController>();
         float outgoingTime;
         void WeaponSound(string key)=>arena.library.Sound(key,WeaponVoice(key));
         void LowerForKnife(){
-            if(!held || orchid || ThirdPersonPreview || equipEnd<=equipStart)return;
+            if(!held || orchid || HasStudioRifle || ThirdPersonPreview || equipEnd<=equipStart)return;
             outgoing=new GameObject("收起上一件装备").transform;
             outgoing.SetParent(eye.transform,false);
             outgoing.localPosition=outgoingStart=weaponMount.localPosition;
@@ -407,7 +415,7 @@ dev=gameObject.AddComponent<DevDebugController>();
         }
         internal bool InHarbour => arena.FreeExplore;
         internal bool InNexus => arena.NexusBattle;
-        internal bool UsesHarbourRig => InHarbour || InNexus;
+        internal bool UsesHarbourRig => InHarbour || InNexus || InStudio;
         Item? heldKind;
         void SetView(){
             Scope=0;
@@ -418,7 +426,7 @@ dev=gameObject.AddComponent<DevDebugController>();
             inspecting=0;
             patternIndex=0;rifleMuzzle=null;
             heldKind = EquippedKind(slot);
-            if(held)Destroy(held);
+            ReleaseHeldView();
             orchid = null;
             if(!Armed)return;
             if(arena.mode==Arena.Mode.基础||arena.mode==Arena.Mode.恐怖)return;
@@ -434,6 +442,7 @@ dev=gameObject.AddComponent<DevDebugController>();
                     return;
                 }
             }
+            if(heldKind==Item.蓝色步枪 && InStudio && TryEquipStudioRifle())return;
             if(IsCarbine(slot)){held=BuildCarbine(weaponMount,slot,out rifleMuzzle);return;}
             if(IsMarksman(slot)){held=BuildMarksman(weaponMount,slot,out rifleMuzzle);return;}
             if(arena.IsPolarity && UsesScorpion(slot))
@@ -483,6 +492,9 @@ if(outgoing){Destroy(outgoing.gameObject);outgoing=null;}
         }
         int Capacity=>CapacityFor(slot);
         public void CycleSample(){if(arena.mode==Arena.Mode.射击)PickupSample((sampleWeapon+1)%3);}
+        bool HasReloadReserve => arena.mode == Arena.Mode.经典靶场
+            ? classicSpare[slot] > 0
+            : UnlimitedReserve || pack.Count((Item)slot) > 0;
         public void Reload(){
             if(arena.mode==Arena.Mode.射击){sampleAmmo[sampleWeapon]=sampleWeapon==0?30:sampleWeapon==1?12:4;WeaponSound("S_Reload");return;}
             if(StoryLocked||reloadEnd>0||Time.time<equipEnd||Healing)return;
@@ -492,12 +504,7 @@ if(outgoing){Destroy(outgoing.gameObject);outgoing=null;}
                 return;
             }
             if(magazine[slot]>=Capacity){Feedback("当前弹匣已满",Color.white);return;}
-            int spare=arena.mode==Arena.Mode.经典靶场?classicSpare[slot]:
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-dev && dev.Ammo ? 60 :
-#endif
-pack.Count((Item)slot);
-            if(spare==0){
+            if(!HasReloadReserve){
                 if(arena.IsPolarity && pack.CountStorage((Item)slot)>0)
                     Notice($"装备区无{(slot==0?"红":"蓝")}备弹 — 按 B 从背包仓储拖入装备区");
                 else if(arena.IsPolarity)
@@ -617,12 +624,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
                 // 一次扣扳机只提示一次，持续按住时仍能接收新备弹并自动换弹。
                 bool notify=NotifyEmpty();
                 if(!Automatic)SetNextShotTime(slot,Time.time+.28f);
-                int spare=arena.mode==Arena.Mode.经典靶场?classicSpare[slot]:
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-dev && dev.Ammo ? 60 :
-#endif
-pack.Count((Item)slot);
-                if(spare>0) Reload();
+                if(HasReloadReserve) Reload();
                 else if(!notify) return;
                 else if(arena.IsPolarity && pack.CountStorage((Item)slot)>0)
                     Notice($"装备区{(slot==0?"红弹":"蓝弹")}已空 — 按 B 将背包仓储弹药拖入装备区");
@@ -892,10 +894,11 @@ pack.Count((Item)slot);
                 if(arena.mode==Arena.Mode.经典靶场){added=Mathf.Min(CapacityFor(pendingReload)-magazine[pendingReload],classicSpare[pendingReload]);classicSpare[pendingReload]-=added;magazine[pendingReload]+=added;}
                 else if(arena.IsPolarity && pack.Equipped(pendingReload)==null){reloadEnd=0;}
                 else
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                if(dev && dev.Ammo){added=Mathf.Max(0,CapacityFor(pendingReload)-magazine[pendingReload]);magazine[pendingReload]=CapacityFor(pendingReload);}else
-#endif
-                {added=pack.Spend((Item)pendingReload,CapacityFor(pendingReload)-magazine[pendingReload]);magazine[pendingReload]+=added;}
+                {
+                    int need=Mathf.Max(0,CapacityFor(pendingReload)-magazine[pendingReload]);
+                    added=UnlimitedReserve ? need : pack.Spend((Item)pendingReload,need);
+                    magazine[pendingReload]+=added;
+                }
                 if(reloadEnd>0 && added>0){SaveRounds(pendingReload);Reloaded=true;}
                 reloadEnd=0;
             }
@@ -962,7 +965,7 @@ pack.Count((Item)slot);
             if (!ThirdPersonPreview || Scope > 0)
             {
                 eye.transform.localPosition = Vector3.up * (motor.height - .14f);
-                eye.transform.localRotation = Quaternion.Euler(pitch - recoil * 24, 0, -3f * slideLean);
+                eye.transform.localRotation = Quaternion.Euler(pitch - recoil * 24, 0, HasStudioRifle ? 0 : -3f * slideLean);
                 return;
             }
 

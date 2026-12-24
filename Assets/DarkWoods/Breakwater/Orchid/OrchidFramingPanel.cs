@@ -14,8 +14,9 @@ namespace DarkWoods
         OrchidFramingPanel framingPanel;
         int framingClosedFrame = -2;
         bool waitForRelease;
+        internal bool SupportsOrchidFraming => InHarbour || InStudio;
         internal bool HasOrchidView => orchid && orchid.isActiveAndEnabled && orchid.CanFrame && !ThirdPersonPreview && !Driving;
-        HarbourKnifeHands KnifeHands => slot == 2 && InHarbour && held && !ThirdPersonPreview && !Driving &&
+        HarbourKnifeHands KnifeHands => slot == 2 && SupportsOrchidFraming && held && !ThirdPersonPreview && !Driving &&
             held.TryGetComponent<HarbourKnifeHands>(out var knife) && knife.isActiveAndEnabled ? knife : null;
         internal bool CanOpenFraming => HasOrchidView || KnifeHands;
 
@@ -72,7 +73,7 @@ namespace DarkWoods
             framingClosedFrame = Time.frameCount;
             waitForRelease = true;
             if (health > 0 && !bag && !tuning && !wheel && !map) Lock(true);
-            if (saved) Notice(slot == 2 ? "已保存战斗刀手模和动画方案" : "已保存第一人称取景");
+            if (saved) Notice(slot == 2 ? "已保存归零之刃手模和动画方案" : "已保存第一人称取景");
         }
 
 #if UNITY_EDITOR
@@ -83,7 +84,7 @@ namespace DarkWoods
                 Current.OpenFraming();
             else
                 UnityEditor.EditorUtility.DisplayDialog("第一人称取景",
-                    "请在灰潮港第一人称下装备置壹算子或归零之刃，按 U 调整手模或归零之刃动画。", "知道了");
+                    "请在灰潮港或零号摄影棚中切到第一人称，装备置壹算子或归零之刃后按 U。", "知道了");
         }
 #endif
     }
@@ -133,7 +134,7 @@ namespace DarkWoods
             layer.Add(panel);
             var top = Row(panel, "of-top");
             Text(top, "第一人称取景", "of-title");
-            Text(top, "灰潮港   /   01", "of-id");
+            Text(top, view.gameObject.scene.name + "   /   01", "of-id");
             AddCollapse(panel, top, "展开取景（U / Esc 退出）");
             Text(panel, "在画面上拖动  ·  右键旋转  ·  滚轮调远近", "of-secondary");
             Text(panel, "按住 Shift 精调，单键触控板可切换下方模式", "of-secondary");
@@ -235,8 +236,8 @@ namespace DarkWoods
         {
             panel.AddToClassList("of-knife");
             var header = Row(panel, "of-top");
-            Text(header, "战斗刀", "of-title");
-            Text(header, "灰潮港   /   03", "of-id");
+            Text(header, "归零之刃", "of-title");
+            Text(header, knife.gameObject.scene.name + "   /   03", "of-id");
             AddCollapse(panel, header, "展开面板（U / Esc 退出）");
             var selectHands = Choice(Row(panel, "of-choice"), "手模", "紫袖手", "04 双臂",
                 use04 => knife.Preview(!use04));
@@ -404,7 +405,8 @@ namespace DarkWoods
             void Choose(OrchidHandModel model)
             {
                 var pose = view.Pose;
-                pose.harbourHands = model;
+                if (view.InStudio) pose.studioHands = model;
+                else pose.harbourHands = model;
                 view.Pose = pose;
                 Refresh();
             }

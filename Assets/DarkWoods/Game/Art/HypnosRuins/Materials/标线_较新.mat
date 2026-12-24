@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: "\u6807\u7EBF_\u8F83\u65B0"
+  m_Shader: {fileID: 4800000, guid: ac52bb2164a8042299fe002b91bcb46e, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: a5282c7155fb541ef9de1ec21ecff408, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: acd9b7d834b69447fa72e67c75a92e4b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Control:
+        m_Texture: {fileID: 2800000, guid: 8f644b48089ea45d7aca8863796ff901, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MossBump:
+        m_Texture: {fileID: 2800000, guid: a973680bddbe94d8dac223d8d652f38c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MossMap:
+        m_Texture: {fileID: 2800000, guid: d65b67f37836c4397bbcd028ce00a043, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NoiseMap:
+        m_Texture: {fileID: 2800000, guid: f087ca23416d84bafa34bbe4fab0dca6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SecondBump:
+        m_Texture: {fileID: 2800000, guid: 9ca70202b66214b8aa012be6c3096960, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SecondMap:
+        m_Texture: {fileID: 2800000, guid: ad72f759ac3c04958af5c60c44b6266f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SoilMap:
+        m_Texture: {fileID: 2800000, guid: 4d25e3983d6244a7b8db88359095f4a2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BumpScale: 1.1
+    - _Contrast: 1
+    - _Desat: 0.62
+    - _Growth: 0
+    - _Smoothness: 0.16
+    - _Tile: 0.21
+    - _UseControl: 0
+    - _Water: 0
+    - _Wear: 0.38
+    m_Colors:
+    - _BaseColor: {r: 0.7, g: 0.705, b: 0.675, a: 1}
+    - _ControlRect: {r: -140, g: -105, b: 280, a: 435}
+    - _MossColor: {r: 0.62, g: 0.68, b: 0.44, a: 1}
+    - _SoilColor: {r: 0.62, g: 0.57, b: 0.45, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -267,7 +267,8 @@ if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);if(tab==4)return;
             }else{
                 if(h.arena.IsPolarity && !h.InHarbour && !h.InNexus){ActionButton("进入下一波",h.arena.NextWave);if(h.arena.mode==Arena.Mode.极性战斗){ActionButton("波次模式",()=>h.arena.SetMode(0));ActionButton("无限补怪",()=>h.arena.SetMode(1));ActionButton("静止木桩",()=>h.arena.SetMode(2));}}
                 foreach(var s in h.arena.library.关卡)ActionButton(ArenaNames.Display(s),()=>SceneManager.LoadScene(s));
-                foreach(var path in h.arena.library.自建关卡路径)ActionButton(System.IO.Path.GetFileNameWithoutExtension(path),()=>SceneManager.LoadScene(path.Substring(0,path.Length-6)));
+                foreach(var path in h.arena.library.自建关卡路径)
+                    ActionButton(System.IO.Path.GetFileNameWithoutExtension(path), () => SceneManager.LoadScene(path));
             }
         }
     }

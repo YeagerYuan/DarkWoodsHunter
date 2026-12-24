@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: TUBE
+  m_Shader: {fileID: 4800000, guid: 9ad7d3be83570461e9f17ab8b1ced033, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _TUBE
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Deck:
+        m_Texture: {fileID: 2800000, guid: b7e53f1c7134e4728bbe36a273aac405, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DeckNR:
+        m_Texture: {fileID: 2800000, guid: 02ca1e8fd9ed4462cb339b9ce30f2fdb, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Dust:
+        m_Texture: {fileID: 2800000, guid: 994441cc37d8441a2adfd585e0ec30a4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Field:
+        m_Texture: {fileID: 2800000, guid: 3f6d7efb34144f47b086dfee4f8dd384, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Room:
+        m_Texture: {fileID: 8900000, guid: 8cd0aa8c9ff6a46b69867fbaf5d32141, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Rust:
+        m_Texture: {fileID: 2800000, guid: 3c34bdb4c2d45c5b932074e8cd11b814, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Wall:
+        m_Texture: {fileID: 2800000, guid: 82d6e0b02be334f9da6946e5369e0582, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _WallNR:
+        m_Texture: {fileID: 2800000, guid: 0685fd65e9cba40e1893cb94866f5cbc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Exposure: 2.6
+    - _Lamps: 0.62
+    - _Sun: 1.55
+    m_Colors:
+    - _LeftFoot: {r: 0, g: 0, b: 0, a: 0}
+    - _RightFoot: {r: 0, g: 0, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

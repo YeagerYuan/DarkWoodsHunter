@@ -20,6 +20,8 @@
 - [灰潮港玩法和道路](Docs/Harbour.md) 涵盖主场景、街区、载具、导航、首领和特殊区域。道路以 `OpenWorld/Resources/HarbourRoadSettings.asset` 的 `applied` 为准，使用城市道路编辑器修改。
 - [灰潮港美术与烘焙](Docs/HarbourArt.md) 记录 BW3 通道、网格修订、反射、静态遮光和接地。移动静态环境后更新相关导航、遮挡与受影响的烘焙数据。
 - [Orchid 第一人称](Docs/Orchid.md) 涵盖灰潮港手枪、刀具、04 双臂与 U 键取景。F 优先交互，无交互目标时才检视刀具。保持其他场景、装备、第三人称及战斗数值不变。
+- [零号摄影棚与双臂制作](Docs/Studio.md) 记录独立手模、极简面板、动画测试、05 和 06 双臂及 Blender 试镜。保留摄影棚选关入口、渲染器和共享贴图。
+- 指定用 Tripo 生成游戏模型时，按 [Tripo 道具制作](Docs/Tripo.md) 用 Studio MCP 提交、跟踪并下载。普通静态道具经后台 Blender 转换，在 Unity 预览场景中制作独立预制体。复用任务编号，避免重复计费。
 
 ## 验收和记忆
 

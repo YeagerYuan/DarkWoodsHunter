@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: "\u4FB5\u8680\u8DEF\u57FA"
+  m_Shader: {fileID: 4800000, guid: 71e31921efd4e44c788570c125fca9bf, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Approach:
+        m_Texture: {fileID: 8900000, guid: 812b44e33248f412c82087a716e68898, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 313d603b71d5544059d8a87806443570, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Contact:
+        m_Texture: {fileID: 2800000, guid: cc4982d75be734e0fba05b2e8320d478, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Dirt:
+        m_Texture: {fileID: 2800000, guid: b2c1bfaa177d4e6293961b3e85c8f569, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Gate:
+        m_Texture: {fileID: 8900000, guid: c6dfb44484bc34c93b031ed2cabb2cb1, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Moss:
+        m_Texture: {fileID: 2800000, guid: 39fcd2e964b14d9cb251305497c923e5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mud:
+        m_Texture: {fileID: 2800000, guid: a5f38a4aa2c64afdb05d37380f2eda42, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PavingN:
+        m_Texture: {fileID: 2800000, guid: 239e0ae2cea8540a198d333bb520b2db, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Variation:
+        m_Texture: {fileID: 2800000, guid: c19db1ceec924bd7898c0d56ec122bac, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _WaterN:
+        m_Texture: {fileID: 2800000, guid: 995f1643a3f444ceb66ac4fd0d48e12e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Yard:
+        m_Texture: {fileID: 8900000, guid: 2a1b7654df6764dbeab504a769eb6b60, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _ForYard: 0
+    - _Height: 0.05
+    - _Planar: 1
+    - _Ripple: 0.319
+    m_Colors:
+    - _Silt: {r: 0.78999996, g: 0.8399999, b: 0.8, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

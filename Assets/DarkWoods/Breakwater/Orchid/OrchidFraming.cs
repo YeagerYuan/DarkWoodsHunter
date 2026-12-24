@@ -20,9 +20,13 @@ namespace DarkWoods
         // Keep the shared choice intact for other levels and for older v1/v2 saves.
         [InspectorName("原设置使用紫袖手")] public bool characterHands;
         [InspectorName("灰潮港手模")] public OrchidHandModel harbourHands;
+        [InspectorName("摄影棚手模（默认 04）")] public OrchidHandModel studioHands;
 
-        internal OrchidHandModel ResolveHands(bool harbour)
+        internal OrchidHandModel ResolveHands(bool harbour, bool studio)
         {
+            if (studio)
+                return studioHands is OrchidHandModel.Mechanical or OrchidHandModel.Sleeves
+                    ? studioHands : OrchidHandModel.Arms04;
             if (harbour && harbourHands >= OrchidHandModel.Mechanical && harbourHands <= OrchidHandModel.Arms04)
                 return harbourHands;
             return characterHands ? OrchidHandModel.Sleeves : OrchidHandModel.Mechanical;
@@ -61,6 +65,7 @@ namespace DarkWoods
         public bool previewRifle;
         public bool knifeSleeves;
         public bool knifeFpp;
+        public OrchidHandModel studioKnifeHands;
 
         public OrchidPose Current
         {
@@ -77,6 +82,7 @@ namespace DarkWoods
         [SerializeField, InspectorName("预览步枪模板")] bool previewRifle;
         [SerializeField, InspectorName("灰潮港战斗刀使用紫袖手")] bool knifeSleeves;
         [SerializeField, InspectorName("灰潮港战斗刀使用 FPP 49")] bool knifeFpp;
+        [SerializeField, InspectorName("摄影棚战斗刀手模（默认 04）")] OrchidHandModel studioKnifeHands;
 #if !UNITY_EDITOR
         const string OldKey = "DarkWoods.Orchid.Framing.v1";
         const string LocalKey = "DarkWoods.Orchid.Framing.v2";
@@ -84,7 +90,7 @@ namespace DarkWoods
         OrchidViews Settings
         {
             get => new OrchidViews { pistol = pose, rifle = riflePose, previewRifle = previewRifle,
-                knifeSleeves = knifeSleeves, knifeFpp = knifeFpp };
+                knifeSleeves = knifeSleeves, knifeFpp = knifeFpp, studioKnifeHands = studioKnifeHands };
             set
             {
                 pose = value.pistol;
@@ -92,6 +98,7 @@ namespace DarkWoods
                 previewRifle = value.previewRifle;
                 knifeSleeves = value.knifeSleeves;
                 knifeFpp = value.knifeFpp;
+                studioKnifeHands = value.studioKnifeHands;
             }
         }
 

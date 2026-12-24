@@ -53,6 +53,7 @@ namespace DarkWoods
             root.pickingMode=PickingMode.Ignore;document.rootVisualElement.pickingMode=PickingMode.Ignore;
             SetupPack(); SetupSettings(); SetupArchive();
             root.style.unityFontDefinition = FontDefinition.FromFont(UiFont);
+            if (h.InStudio) SetupStudioHUD();
         }
 
         internal static Font UiFont => Resources.Load<Font>("DarkWoodsUI/NotoSansCJKsc-Regular");
@@ -106,11 +107,16 @@ namespace DarkWoods
             Show(bag,h.bag);Show(settings,h.tuning);Show(wheel,h.wheel);
             bool visible=true;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-visible=!(h.dev && (h.dev.HideHud||h.dev.Popup));
+            visible=!(h.dev && (h.dev.HideHud||h.dev.Popup));
 #endif
-Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel&&!h.map);
+            if (studioHud != null) UpdateStudioHUD(visible);
+            else Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel&&!h.map);
             if(h.bag&&!wasBag){packNotice="";RefreshPack();}
-            if(h.tuning&&!wasTuning)BuildOptions();
+            if(h.tuning&&!wasTuning)
+            {
+                if (studioHud != null) OpenStudioTools();
+                else BuildOptions();
+            }
             if(!h.bag && wasBag){lastClicked=null;EndDrag();ClearFocus();}
             wasBag=h.bag;wasTuning=h.tuning;
             if(h.wheel){
@@ -121,7 +127,7 @@ Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel&&!h.map);
                 Write("wheelHint",quick.Count==0?emptyHint:h.selectedKit!=null?"松开 Tab 使用":"移动鼠标选择");
                 dial.MarkDirtyRepaint();return;
             }
-            if(h.bag||h.tuning||h.map)return;
+            if(h.bag||h.tuning||h.map||studioHud!=null)return;
             guardAmount=Mathf.MoveTowards(guardAmount,h.guard?1:0,Time.deltaTime*8);
             ink.MarkDirtyRepaint();
             var door = PassageDoor.Nearby(h);

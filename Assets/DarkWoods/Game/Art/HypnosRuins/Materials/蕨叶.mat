@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: "\u8568\u53F6"
+  m_Shader: {fileID: 4800000, guid: 85d322f0f8a7b459bb27aff07d16b3bc, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _ALPHATEST_ON
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: d0b588e152b174fc4b1c819cc8aae22d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: 490a17a3d10b647e8a71fae079370dce, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NoiseMap:
+        m_Texture: {fileID: 2800000, guid: f087ca23416d84bafa34bbe4fab0dca6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlphaTest: 1
+    - _Blade: 0
+    - _Contrast: 1
+    - _Cull: 0
+    - _Cutoff: 0.32
+    - _Desat: 0.24
+    - _Round: 0
+    - _Sway: 0.03
+    - _SwayFrom: 0
+    - _SwayRange: 0.8
+    - _Trans: 0.7
+    - _UpBias: 0.5
+    - _Vary: 0.35
+    m_Colors:
+    - _BaseColor: {r: 0.66, g: 0.78, b: 0.44, a: 1}
+    - _Center: {r: 0, g: 0, b: 0, a: 0}
+    - _RootColor: {r: 0.03, g: 0.04, b: 0.015, a: 1}
+    - _TransColor: {r: 0.6, g: 0.66, b: 0.25, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

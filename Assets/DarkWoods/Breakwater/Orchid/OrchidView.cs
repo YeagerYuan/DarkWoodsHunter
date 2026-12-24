@@ -26,19 +26,20 @@ namespace DarkWoods
         Renderer[] pistolRenderers;
         RiflePreview rifle;
         OrchidViews views;
-        // Share pistol framing across colours, but keep the optional rifle preview local to the harbour.
-        internal bool CanFrame => owner && owner.slot == 0 && owner.InHarbour;
+        // Only the red pistol exposes the framing controls and optional rifle preview.
+        internal bool CanFrame => owner && owner.slot == 0 && owner.SupportsOrchidFraming;
         internal bool HasMuzzleFlash => !views.previewRifle;
         internal bool HasRifle => CanFrame && rifleTemplate && rifleCharacterArms && characterSkin;
         internal bool HasCharacterHands => views.previewRifle ? HasRifle :
             handRenderer && mechanicalArms && characterArms && characterSkin;
         internal bool HasArms04 => skin04 && (views.previewRifle ? rifleArms04 : pistolArms04);
+        internal bool InStudio => owner && owner.InStudio;
         internal OrchidHandModel ActiveHands
         {
             get
             {
                 if (dockGlove) return OrchidHandModel.Mechanical;
-                var model = Pose.ResolveHands(owner && owner.UsesHarbourRig);
+                var model = Pose.ResolveHands(owner && owner.UsesHarbourRig, InStudio);
                 if (model == OrchidHandModel.Arms04 && HasArms04) return model;
                 return model != OrchidHandModel.Mechanical && HasCharacterHands
                     ? OrchidHandModel.Sleeves : OrchidHandModel.Mechanical;
@@ -65,7 +66,8 @@ namespace DarkWoods
             get => views.Current;
             set
             {
-                bool refresh = value.harbourHands != Pose.harbourHands || value.characterHands != Pose.characterHands ||
+                bool refresh = value.studioHands != Pose.studioHands || value.harbourHands != Pose.harbourHands ||
+                    value.characterHands != Pose.characterHands ||
                     value.originalMaterials != Pose.originalMaterials;
                 views.Current = value;
                 if (refresh) ApplyAppearance();
@@ -99,7 +101,7 @@ namespace DarkWoods
         Material dockGlove, dockRed, dockBlue;
         void Awake()
         {
-            if (gameObject.scene.name == "修普诺斯港" || HypnosTransit.FromPort(gameObject.scene))
+            if (gameObject.scene.name == "修普诺斯港" || gameObject.scene.name == "修普诺斯港_重构" || HypnosTransit.FromPort(gameObject.scene))
             {
                 dockGlove = Resources.Load<Material>("PortWorkGlove");
                 dockRed = Resources.Load<Material>("PortRed");
