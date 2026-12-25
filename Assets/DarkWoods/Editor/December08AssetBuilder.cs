@@ -351,7 +351,6 @@ namespace DarkWoods.EditorTools
             return data;
         }
 
-        [MenuItem("工具/渲染风格/生成1208新资产并应用三渲二", false, 52)]
         public static void BuildAll()
         {
             // 1. Create Toon Materials

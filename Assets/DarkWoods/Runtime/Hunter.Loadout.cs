@@ -43,9 +43,10 @@ namespace DarkWoods
                 if(Scope>0) sprintToggled=false;
             }
         }
-        public void CycleGun()
+        public void CycleGun() => CycleGun(1);
+        void CycleGun(int direction)
         {
-            if(!StoryLocked && Time.time>=stagger && arena.IsPolarity && slot<2 && !Healing && pack.Cycle(slot)) Draw();
+            if(!StoryLocked && Time.time>=stagger && arena.IsPolarity && slot<2 && !Healing && pack.Cycle(slot,direction)) Draw();
         }
         void CheckFall(bool grounded)
         {

@@ -14,6 +14,7 @@ Shader "DarkWoods/Studio/GuardField"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             struct Vertex { float4 vertex:POSITION; float3 normal:NORMAL; float2 texcoord:TEXCOORD0; };
             #include "GuardOptics.hlsl"
+            float _RedChannel;
 
 
             struct V {float4 p:SV_POSITION; float3 local:TEXCOORD0;};
@@ -114,15 +115,15 @@ Shader "DarkWoods/Studio/GuardField"
                 float bevel2=gain*(inner*marks+.42*glow(s.gap-.039,76.)*lit*tip);
 
                 // Every highlight belongs to a cell face, seam or junction.
-                const float3 cobalt=float3(.013,.097,1.);
-                const float3 azure=float3(.018,.337,1.);
-                const float3 ice=float3(.205,.705,1.);
+                float3 cobalt=lerp(float3(.013,.097,1.),float3(1.,.012,.026),_RedChannel);
+                float3 azure=lerp(float3(.018,.337,1.),float3(1.,.061,.024),_RedChannel);
+                float3 ice=lerp(float3(.205,.705,1.),float3(1.,.36,.21),_RedChannel);
                 float pane=gain*(.091*facet+.44*fill);
                 float3 col=cobalt*(.081*gain+.25*pane+.88*micro+.12*bevel2+.16*gain*fill);
                 col+=azure*(.14*pane+.17*gain*shadow*gleam+.48*lines);
                 col+=azure*(1.14*conduit+1.03*node+.79*bevel2+.79*grazing+.085*gain*veil);
                 col+=ice*(.71*lines*edgeLight+1.87*node+2.4*sq(conduit)+1.19*grazing+.51*micro+.42*bevel2);
-                col+=float3(.62,.88,1.)*(2.47*nodes*gain+2.17*node);
+                col+=lerp(float3(.62,.88,1.),float3(1.,.78,.63),_RedChannel)*(2.47*nodes*gain+2.17*node);
                 float alpha=gain*(.101+.16*facet+.27*shadow+.088*veil)+.41*pane;
                 alpha+=.66*grazing+.48*bevel2+.41*micro+.78*conduit+3.28*node+.6*lines;
                 return float4(col*(.88+.28*burst),saturate(alpha))*cover;

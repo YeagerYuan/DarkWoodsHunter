@@ -12,7 +12,6 @@ namespace DarkWoods.EditorTools
 {
     public static class BatchMetalReview
     {
-        [MenuItem("工具/新手关美术/06 核对 Metal 着色器与场景")]
         public static void Audit()
         {
             var scene = SceneManager.GetActiveScene();

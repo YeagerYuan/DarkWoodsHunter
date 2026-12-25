@@ -5,14 +5,14 @@ namespace DarkWoods
 {
     public partial class Hunter
     {
-        // Bound only in 零号摄影棚. No global item, input or player balance is modified.
-        StudioKV2 studioRifle;
+        // Both channels share one first-person rig. Only the studio grants a preview rifle.
+        StudioKV2 kv2;
         int studioRenderer=-1;
         internal bool StudioUpright { get; set; }=true;
         internal float StudioCrouch=>crouch;
         internal float StudioDraw=>Mathf.Clamp01((Time.time-equipStart)/Mathf.Max(.01f,equipEnd-equipStart));
-        internal bool HasStudioRifle=>studioRifle && held==studioRifle.gameObject;
-        internal string StudioAction=>HasStudioRifle && !ThirdPersonPreview ? studioRifle.ActionName : "";
+        internal bool HasKV2=>kv2 && held==kv2.gameObject;
+        internal string StudioAction=>HasKV2 && !ThirdPersonPreview ? kv2.ActionName : "";
 
         // Select a spare blue equipment cell. The original blue sidearm, rounds and Q cycle survive.
         bool ChooseStudioRifle()
@@ -40,7 +40,7 @@ namespace DarkWoods
 
         internal void SelectStudioRifle()
         {
-            if(!InStudio || HasStudioRifle || Healing || !ChooseStudioRifle())return;
+            if(!InStudio || (HasKV2 && slot==1) || Healing || !ChooseStudioRifle())return;
             if(slot==1)Draw();
             else Select(1);
         }
@@ -56,25 +56,25 @@ namespace DarkWoods
         internal void ApplyStudioRenderer(int index)
         {
             studioRenderer=index;
-            if(studioRifle)studioRifle.SetRenderer(index);
+            if(kv2)kv2.SetRenderer(index);
         }
 
-        bool TryEquipStudioRifle()
+        bool TryEquipKV2()
         {
-            if(!studioRifle)
+            if(!kv2)
             {
-                studioRifle=StudioKV2.Create(this,weaponMount);
-                if(studioRifle && studioRenderer>=0)studioRifle.SetRenderer(studioRenderer);
+                kv2=StudioKV2.Create(this,weaponMount);
+                if(kv2 && studioRenderer>=0)kv2.SetRenderer(studioRenderer);
             }
-            if(!studioRifle)return false;
-            held=studioRifle.gameObject;
-            studioRifle.Equip();
+            if(!kv2)return false;
+            held=kv2.gameObject;
+            kv2.Equip();
             return true;
         }
 
         void ReleaseHeldView()
         {
-            if(HasStudioRifle)held.SetActive(false);
+            if(HasKV2)held.SetActive(false);
             else if(held)Destroy(held);
             held=null;
         }

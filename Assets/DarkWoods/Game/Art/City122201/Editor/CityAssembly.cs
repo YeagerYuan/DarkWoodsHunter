@@ -21,7 +21,6 @@ namespace DarkWoods.City122201
         static Material Load(string path) => AssetDatabase.LoadAssetAtPath<Material>(path + ".mat")
             ?? throw new InvalidOperationException("缺少港区材质 " + path);
 
-        [MenuItem("工具/修普诺斯港/05 重装道路、四角与护岸")]
         public static void Apply()
         {
             var scene = SceneManager.GetActiveScene();

@@ -6,7 +6,6 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
-using UnityEngine.EventSystems;
 namespace DarkWoods
 {
     public partial class DevDebugController : MonoBehaviour
@@ -62,7 +61,7 @@ namespace DarkWoods
         internal string Label(int i)=>string.IsNullOrWhiteSpace(points[i].spawnLabel)?points[i].name:points[i].spawnLabel;
         internal void TogglePopup(){ui.SetOpen(!Popup);h.guard=false;h.Lock(!Popup && !h.tuning && !h.bag && !h.wheel && !h.map);}
         internal void Teleport(int i){
-            if(i<0 || i>=Count || !points[i])return;
+            if(i<0 || i>=Count || !points[i] || h.StoryLocked)return;
             selected=i;var p=points[i];SetFlight(false);h.DevPosition(p.transform.position,p.transform.eulerAngles.y,true);
             if(Read(Pref+"remember","0")=="1")Write(SceneKey,PointKey(p));
             HarbourMapUI.ForceClose();
@@ -94,20 +93,16 @@ namespace DarkWoods
             else{pausedTotal+=Time.time-frozenAt;FrozenAI=false;foreach(var entry in stopped)if(entry.Key && entry.Key.isOnNavMesh)entry.Key.isStopped=entry.Value;stopped.Clear();}
         }
         void PauseAgents(){foreach(var a in Here<NavMeshAgent>())if(a.isOnNavMesh && !stopped.ContainsKey(a)){stopped.Add(a,a.isStopped);a.isStopped=true;}}
-        void Scale(float s){Time.timeScale=s;Time.fixedDeltaTime=.02f*s;}
-        void Step(int delta){int i=Array.IndexOf(scales,Time.timeScale);Scale(scales[Mathf.Clamp((i<0?3:i)+delta,0,4)]);}
-        bool TextFocused(){
-            var target=EventSystem.current?EventSystem.current.currentSelectedGameObject:null;
-            if(target && (target.GetComponent<TMPro.TMP_InputField>() || target.GetComponent<UnityEngine.UI.InputField>()))return true;
-            var doc=GetComponentInChildren<UIDocument>();
-            var field=doc?doc.rootVisualElement.focusController?.focusedElement as VisualElement:null;
-            for(;field!=null;field=field.parent)if(field is TextField || field is FloatField || field is IntegerField)return true;
-            return false;
+        void Scale(float s){
+            if(h && h.tuning)h.SetResumeSpeed(s);
+            else Time.timeScale=s;
+            Time.fixedDeltaTime=.02f*s;
         }
+        void Step(int delta){int i=Array.IndexOf(scales,Time.timeScale);Scale(scales[Mathf.Clamp((i<0?3:i)+delta,0,4)]);}
         internal bool InputTick(){
             if(!h || !ui)return false;
+            if(h.tuning)return false;
             var k=Keyboard.current;if(k==null)return Popup;
-            if(h.tuning && TextFocused())return !(k.escapeKey.wasPressedThisFrame || k.iKey.wasPressedThisFrame);
             if(k.tKey.wasPressedThisFrame){if(!Popup && h.wheel){h.wheel=false;h.selectedKit=null;}TogglePopup();return true;}
             if(Popup){if(k.escapeKey.wasPressedThisFrame)TogglePopup();return true;}
             if(k.vKey.wasPressedThisFrame)SetFlight(!Flying);
@@ -120,8 +115,6 @@ namespace DarkWoods
             if(k.f9Key.wasPressedThisFrame)Scale(Mathf.Approximately(Time.timeScale,.25f)?1:.25f);
             if(k.minusKey.wasPressedThisFrame)Step(-1);if(k.equalsKey.wasPressedThisFrame)Step(1);
             if(k.f10Key.wasPressedThisFrame)HideHud=!HideHud;
-            if(h.tuning && (k.f6Key.wasPressedThisFrame || k.f8Key.wasPressedThisFrame || k.f10Key.wasPressedThisFrame || k.vKey.wasPressedThisFrame))
-                h.GetComponent<HunterHUD>().DevRefresh();
             return false;
         }
         internal bool InfiniteStamina=>endurance;
@@ -136,10 +129,12 @@ namespace DarkWoods
             void Button(string name,Action action)=>area.Add(new Button(()=>{action();refresh();}){text=name,focusable=false});
             void Check(string name,bool state,Action<bool> action){var t=new Toggle(name){value=state};t.RegisterValueChangedCallback(e=>action(e.newValue));area.Add(t);}
             void Slide(string name,float lo,float hi,float value,Action<float> action){var s=new Slider(name,lo,hi){value=value,showInputField=true};s.RegisterValueChangedCallback(e=>action(e.newValue));area.Add(s);}
-            if(page==1){
+            if(page==5)BuildEncounterPage(area);
+            else if(page==1){
                 area.Add(new Label("生存与动作"));Check("无敌 F6",God,v=>God=v);Check("无限体力",endurance,v=>endurance=v);Check("无限装备区备弹",Ammo,v=>Ammo=v);Check("立即切枪",FastDraw,v=>FastDraw=v);
                 Button("自扣 40 HP",()=>h.health=Mathf.Max(1,h.health-40));Button("回满生命和体力",()=>{h.health=h.balance.生命上限;h.stamina=h.balance.体力上限;});
                 Button("填满装备区",()=>{h.pack.Add(Item.急救包,1,true,true);h.pack.Add(Item.红弹,60,true,true);h.pack.Add(Item.蓝弹,60,true,true);for(int i=0;i<h.pack.StorageStart;i++)h.pack.Add((Item)(i%2),60,true,true);});
+                Button("领取无限弹药装置",()=>h.pack.Add(Item.无限弹药装置,1,true,true));
                 Button("领取跳跃型装置",()=>h.Notice(h.pack.Add(Item.跳跃型装置,1,true,true)>0?"跳跃型装置已放入装备区":"装备区空间不足"));
                 Button("仓储区刷急救包",()=>h.Notice(h.pack.Add(Item.急救包,1,false,true)>0?"已放入仓储区":"仓储区空间不足"));
             }else if(page==3){
@@ -150,8 +145,9 @@ namespace DarkWoods
             }else if(page==4){
                 var modes=new List<string>{"正常轮转","强制全红","强制全蓝","强制中间态（免疫）"};var list=new DropdownField("怪物极性",modes,ColorLock+1);list.RegisterValueChangedCallback(e=>ColorLock=modes.IndexOf(e.newValue)-1);area.Add(list);
                 var boss=Here<Monster>().FirstOrDefault(m=>m.data && m.data.种类==Family.叹息之柱);
-                if(boss){for(int i=0;i<3;i++){int p=i;Button("阶段 "+(p+1),()=>boss.DevPillar(p,-1));}
-                    string[] skills={"机械鼠","升空追踪弹","蓄力红波场","蓄力蓝波场","瘫痪四核心"};for(int i=0;i<skills.Length;i++){int s=i;Button(skills[i],()=>boss.DevPillar(-1,s));}}
+                if(boss){for(int i=0;i<boss.data.阶段.Length;i++){int p=i;Button("阶段 "+(p+1),()=>boss.DevPillar(p,-1));}
+                    if(boss.P15)Button("阶段 "+(boss.data.阶段.Length+1)+" · 炉顶核心",()=>boss.DevPillar(boss.data.阶段.Length,-1));
+                    string[] skills={"机械鼠","升空追踪弹","红色逻辑强力场","蓝色逻辑强力场","暴露亮眼"};for(int i=0;i<skills.Length;i++){int s=i;Button(skills[i],()=>boss.DevPillar(-1,s));}}
                 else area.Add(new Label("当前场上没有叹息之柱"));
                 Button("清场 F7",ClearRoom);Check("冻结 AI F8",FrozenAI,v=>{if(v!=FrozenAI)Freeze();});foreach(float s in scales)Button("时间 ×"+s,()=>Scale(s));
                 Check("性能监控",performance,v=>performance=v);Check("隐藏战斗 HUD F10",HideHud,v=>HideHud=v);

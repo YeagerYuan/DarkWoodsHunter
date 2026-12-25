@@ -5,21 +5,21 @@ namespace DarkWoods.EditorTools
 {
     public static class LevelKitEditor
     {
-        [MenuItem("GameObject/极性关卡/普通双扇门", false, 10)] public static void Door() => CreateDoor(false);
-        [MenuItem("GameObject/极性关卡/怪物门", false, 11)] public static void MonsterDoor() => CreateDoor(true);
-        [MenuItem("GameObject/极性关卡/位置触发点", false, 12)] public static void Region()
+        [MenuItem("GameObject/关卡/普通双扇门", false, 10)] public static void Door() => CreateDoor(false);
+        [MenuItem("GameObject/关卡/怪物门", false, 11)] public static void MonsterDoor() => CreateDoor(true);
+        [MenuItem("GameObject/关卡/位置触发点", false, 12)] public static void Region()
         {
             var root = new GameObject("位置触发点");
             root.AddComponent<PlayerRegion>();
             PlaceAtSceneCenter(root);
         }
-        [MenuItem("GameObject/极性关卡/岩浆地块", false, 13)] public static void LavaTile() => PlacePrefab("Assets/DarkWoods/Game/Prefabs/陷阱机关/岩浆地块.prefab");
-        [MenuItem("GameObject/极性关卡/地刺地块", false, 14)] public static void SpikeTile() => PlacePrefab("Assets/DarkWoods/Game/Prefabs/陷阱机关/地刺地块.prefab");
-        [MenuItem("GameObject/极性关卡/移动锤", false, 15)] public static void Hammer() => PlacePrefab("Assets/DarkWoods/Game/Prefabs/陷阱机关/移动锤.prefab");
-        [MenuItem("GameObject/极性关卡/停机坪大厦", false, 16)] public static void HelipadBuilding() => PlacePrefab("Assets/DarkWoods/prefab/停机坪大厦.prefab");
-        [MenuItem("GameObject/极性关卡/直升机", false, 17)] public static void Helicopter() => PlacePrefab("Assets/DarkWoods/prefab/直升机.prefab");
-        [MenuItem("GameObject/极性关卡/升降梯", false, 18)] public static void Elevator() => PlacePrefab("Assets/DarkWoods/prefab/升降梯.prefab");
-        [MenuItem("GameObject/极性关卡/将选中物体设为滑铲表面", false, 20)] public static void Surface()
+        [MenuItem("GameObject/关卡/岩浆地块", false, 13)] public static void LavaTile() => PlacePrefab("Assets/DarkWoods/Game/Prefabs/陷阱机关/岩浆地块.prefab");
+        [MenuItem("GameObject/关卡/地刺地块", false, 14)] public static void SpikeTile() => PlacePrefab("Assets/DarkWoods/Game/Prefabs/陷阱机关/地刺地块.prefab");
+        [MenuItem("GameObject/关卡/移动锤", false, 15)] public static void Hammer() => PlacePrefab("Assets/DarkWoods/Game/Prefabs/陷阱机关/移动锤.prefab");
+        [MenuItem("GameObject/关卡/停机坪大厦", false, 16)] public static void HelipadBuilding() => PlacePrefab("Assets/DarkWoods/prefab/停机坪大厦.prefab");
+        [MenuItem("GameObject/关卡/直升机", false, 17)] public static void Helicopter() => PlacePrefab("Assets/DarkWoods/prefab/直升机.prefab");
+        [MenuItem("GameObject/关卡/升降梯", false, 18)] public static void Elevator() => PlacePrefab("Assets/DarkWoods/prefab/升降梯.prefab");
+        [MenuItem("GameObject/关卡/将选中物体设为滑铲表面", false, 20)] public static void Surface()
         {
             foreach (var obj in Selection.gameObjects)
             {
@@ -27,10 +27,10 @@ namespace DarkWoods.EditorTools
                 if (!obj.TryGetComponent<SlideSurface>(out _)) Undo.AddComponent<SlideSurface>(obj);
             }
         }
-        [MenuItem("GameObject/极性关卡/将选中物体设为滑铲表面", true)]
+        [MenuItem("GameObject/关卡/将选中物体设为滑铲表面", true)]
         static bool CanSurface() => Selection.activeGameObject && !EditorUtility.IsPersistent(Selection.activeGameObject);
 
-        [MenuItem("GameObject/极性关卡/将选中物体移至视野中心", false, 21)]
+        [MenuItem("GameObject/关卡/将选中物体移至视野中心", false, 21)]
         public static void MoveSelectionToCenter()
         {
             foreach (var obj in Selection.gameObjects)
@@ -40,7 +40,7 @@ namespace DarkWoods.EditorTools
                 SnapToSceneCenter(obj);
             }
         }
-        [MenuItem("GameObject/极性关卡/将选中物体移至视野中心", true)]
+        [MenuItem("GameObject/关卡/将选中物体移至视野中心", true)]
         static bool CanMoveSelection() => Selection.activeGameObject && !EditorUtility.IsPersistent(Selection.activeGameObject);
 
         public static GameObject PlacePrefab(string assetPath)

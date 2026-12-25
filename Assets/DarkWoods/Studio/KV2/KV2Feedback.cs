@@ -48,10 +48,11 @@ namespace DarkWoods.Studio
             parts=rig.transform.parent.GetComponentsInChildren<Renderer>(true);
         }
 
-        public void Reset()
+        public void Reset(int channel)
         {
             flash.gameObject.SetActive(false);
             lit=false;
+            props.SetFloat(KV2Guard.RedChannel,channel==0 ? 1f : 0f);
             props.SetVector(Fire,Vector4.zero);
             guard.Clear();
         }

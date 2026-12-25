@@ -124,7 +124,6 @@ namespace DarkWoods.EditorTools
             finally { PrefabUtility.UnloadPrefabContents(outer); }
         }
 
-        [MenuItem("黑暗森林/美术/重新装配 H01 接驳机与 R01 巡逻机器人")]
         public static void Air()
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode)throw new InvalidOperationException("请退出播放再装配");

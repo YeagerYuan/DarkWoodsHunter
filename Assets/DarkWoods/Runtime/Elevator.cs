@@ -112,6 +112,7 @@ namespace DarkWoods
 
         void Update()
         {
+            if(Time.timeScale<=0)return;
             var player = Hunter.Current;
             if (player && player.gameObject.scene != gameObject.scene) player = null;
             var motor = player ? player.GetComponent<CharacterController>() : null;

@@ -101,7 +101,7 @@ namespace DarkWoods
         Material dockGlove, dockRed, dockBlue;
         void Awake()
         {
-            if (gameObject.scene.name == "修普诺斯港" || gameObject.scene.name == "修普诺斯港_重构" || HypnosTransit.FromPort(gameObject.scene))
+            if (gameObject.scene.name == "修普诺斯港" || gameObject.scene.name == "修普诺斯港（原版）" || HypnosTransit.FromPort(gameObject.scene))
             {
                 dockGlove = Resources.Load<Material>("PortWorkGlove");
                 dockRed = Resources.Load<Material>("PortRed");

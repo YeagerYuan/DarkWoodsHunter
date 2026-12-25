@@ -69,11 +69,8 @@ namespace DarkWoods.EditorTools
             reward.宝箱预制体 = AssetDatabase.LoadAssetAtPath<LootContainer>("Assets/DarkWoods/Game/Prefabs/关卡物资/宝箱.prefab");
             var point = Node("两波木桩", root, new(0,1,-6)).gameObject.AddComponent<EncounterSpawnPoint>();
             var dummy = AssetDatabase.LoadAssetAtPath<MonsterData>("Assets/DarkWoods/Game/Data/DA_Drone_Dummy.asset");
-            point.怪物清单[0].怪物类型 = dummy;
-            point.怪物清单.Add(new EncounterMonster { 怪物类型 = dummy, 所属波次 = 2, 局部偏移 = Vector3.right * 2 });
-            gate.绑定的出生点.Add(point);
-            gate.波次.Add(new GateWave { 名称 = "首波" });
-            gate.波次.Add(new GateWave { 名称 = "增援" });
+            gate.波次.Add(new GateWave { 名称="首波",怪物清单={new GateGroup{怪物=dummy,出生位置=point.transform}} });
+            gate.波次.Add(new GateWave { 名称="增援",怪物清单={new GateGroup{怪物=dummy,出生位置=point.transform,局部偏移=Vector3.right*2}} });
             PrefabUtility.SaveAsPrefabAsset(root.gameObject, Example);
             Object.DestroyImmediate(root.gameObject);
         }
@@ -90,12 +87,12 @@ namespace DarkWoods.EditorTools
             var sides = gates.Where(g => !g.IsPrimary).ToArray();
             Check(sides.Length == 2 && sides.All(g => g.Primary == main) && main.TotalWaves == 2 &&
                 main.Reward && main.Reward.宝箱预制体, "prefab reload and references");
-            var p = main.绑定的出生点.Single();
-            DarkWoodsWorkshop.ResizeGroup(p, 1, p.怪物清单[0].怪物类型, 2);
-            Undo.FlushUndoRecordObjects();
-            Check(p.怪物清单.Count == 3, "resize");
-            Undo.PerformUndo();
-            Check(p.怪物清单.Count == 2, "undo");
+            var p=main.波次[0].怪物清单.Single().出生位置.GetComponent<EncounterSpawnPoint>();
+            p.怪物清单.Add(new EncounterMonster{怪物类型=main.波次[0].怪物清单[0].怪物,所属波次=8});
+            main.绑定的出生点.Add(p);
+            Check(!main.ImportLegacyRoster() && main.TotalWaves==2,"authored waves take priority");
+            main.波次.Clear();
+            Check(main.TotalWaves==0,"empty list stays empty");
             sides[0].主门 = null;
             Check(sides[0].BindingError() != null, "null primary");
             sides[0].主门 = sides[0];
@@ -104,7 +101,7 @@ namespace DarkWoods.EditorTools
             Check(sides[0].BindingError().Contains("循环") && !sides[0].Unlocked, "cycle");
             sides[1].角色 = GateRole.主门;
             sides[1].绑定的出生点.Add(p);
-            Check(main.BindingError() != null, "duplicate ownership");
+            Check(main.BindingError() == null, "position may be reused");
             Object.DestroyImmediate(instance);
             SessionState.SetBool(Key, true);
             EditorApplication.EnterPlaymode();
@@ -169,6 +166,9 @@ namespace DarkWoods.EditorTools
             var gate = gates.Single(g => g.IsPrimary);
             var doors = group.GetComponentsInChildren<PassageDoor>();
             gate.遭遇启动条件.条件 = EncounterSignal.外部调用;
+            var marker=gate.波次[0].怪物清单.Single().出生位置.GetComponent<EncounterSpawnPoint>();
+            marker.怪物清单.Add(new EncounterMonster{怪物类型=gate.波次[0].怪物清单[0].怪物,所属波次=1});
+            gate.绑定的出生点.Add(marker);
             int opened = 0, completed = 0;
             foreach (var door in doors) door.Opened += () => opened++;
             gate.Completed += _ => completed++;

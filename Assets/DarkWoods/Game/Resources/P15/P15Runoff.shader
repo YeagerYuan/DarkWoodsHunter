@@ -3,6 +3,7 @@ Shader "DarkWoods/P15 Runoff"
     Properties
     {
         [HideInInspector] _PitShape("Wall, cover, roof radius squared, port",Vector)=(13.59,9.56,196,0)
+        [HideInInspector] _Layout("Cover count, wall height",Vector)=(0,6,0,0)
         [NoScaleOffset] _Banks("Clouds",2D)="gray"{}
     }
     SubShader
@@ -21,6 +22,8 @@ Shader "DarkWoods/P15 Runoff"
             TEXTURE2D(_Banks); SAMPLER(sampler_Banks);
             CBUFFER_START(UnityPerMaterial)
                 float4 _PitShape;
+                float4 _Layout;
+                float4 _CoverPose[16], _CoverSize[16];
             CBUFFER_END
             struct Interpolator { float4 pos:SV_POSITION; float3 w:TEXCOORD0; half haze:TEXCOORD1; float2 pit:TEXCOORD2; };
             Interpolator vert(float4 v:POSITION)
@@ -56,10 +59,28 @@ Shader "DarkWoods/P15 Runoff"
                 if (_PitShape.w > .5)
                 {
                     clip(wall+.02);
-                    if (abs(p.y)<3.1) clip(14.3-p.x);
+                    if (abs(p.y)<3.1) clip((_PitShape.w>1.5 ? _PitShape.x : 14.3)-p.x);
                 }
-                float2 cover=abs(float2((q.x-q.y)*.707107,(q.x+q.y)*.707107-_PitShape.y))-float2(1.275,.70);
-                float dist=max(0,min(min(r-6,wall),length(max(cover,0))));
+                float dist=min(r-6,wall);
+                if(_PitShape.w>.5 && _PitShape.w<1.5)
+                {
+                    float2 cover=abs(float2((q.x-q.y)*.707107,(q.x+q.y)*.707107-_PitShape.y))-float2(1.275,.70);
+                    dist=min(dist,length(max(cover,0)));
+                }
+                else
+                {
+                    float nearestCover=1e6;
+                    [loop] for(int k=0;k<(int)_Layout.x;k++)
+                    {
+                        float4 pose=_CoverPose[k];
+                        float2 delta=p-pose.xy;
+                        float2 local=float2(dot(delta,pose.zw),dot(delta,float2(-pose.w,pose.z)));
+                        float2 gap=max(abs(local)-_CoverSize[k].xy,0);
+                        nearestCover=min(nearestCover,dot(gap,gap));
+                    }
+                    dist=min(dist,sqrt(nearestCover));
+                }
+                dist=max(0,dist);
                 half ao=.49*exp2(-dist*9)+.29*exp2(-dist*2.4);
                 float2 g=p*float2(.68,1.23);
                 float rough=noise2(g*22);
@@ -78,7 +99,7 @@ Shader "DarkWoods/P15 Runoff"
                 float nearest=r*r-u*u;
                 float slope=bounce.y*rsqrt(max(dot(bounce.xz,bounce.xz),.00001));
                 float height=(sqrt(max(_PitShape.z-nearest,0.))-u)*slope;
-                half lit=smoothstep(5.6,7.4,height+rough*.7);
+                half lit=smoothstep(_Layout.y-.4,_Layout.y+1.4,height+rough*.7);
                 float skyCone=lerp(10.,1.9,smoothstep(8.,12.4,-u*slope));
                 if(u<0)lit*=lerp(smoothstep(skyCone-1,skyCone+.8,nearest),1.,smoothstep(12.15,13.,-u*slope));
                 half fresnel=.06+.8*pow(1.-saturate(view.y),4.);

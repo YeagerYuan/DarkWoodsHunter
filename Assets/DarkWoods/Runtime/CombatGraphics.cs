@@ -75,9 +75,21 @@ namespace DarkWoods
             else { float gap = 7f + h.RecoilSpread; for(int i=0;i<4;i++){Vector2 d=WheelPoint(i*Mathf.PI*.5f,1);Stroke(p,c+d*gap,c+d*(gap+8f),Color.white,1.6f);} }
             Polygon(p,c,1.4f,4,Color.white,1,true);
             if(!h.arena.IsPolarity)return;
+            var furnace=h.arena.Boss;
+            if(furnace && furnace.P15 && furnace.Pulsing)
+            {
+                // Even a lens obscured by the drum has an unambiguous charge position.
+                var v=h.eye.WorldToViewportPoint(furnace.FurnaceOrigin);
+                if(v.z>0)
+                {
+                    var mark=new Vector2(v.x*rect.width,(1-v.y)*rect.height);
+                    Polygon(p,mark,15,4,Alpha(Color.black,.8f),4);
+                    Polygon(p,mark,15,4,Effects.Polar(furnace.warningColor),2.5f);
+                }
+            }
             if(h.showHitboxes)foreach(var m in h.arena.Monsters)if(m&&m.isActiveAndEnabled)
                 foreach(var shape in m.GetComponentsInChildren<Collider>())if(shape.enabled)BoundsLines(p,shape.bounds,rect.size);
-            if(guardAmount>.01f){
+            if(h.ThirdPersonPreview && guardAmount>.01f){
                 Color field=Effects.Polar(h.slot);
                 float pulse=h.absorbed?Mathf.Clamp01(1-(Time.time-h.defenseTime)*2.7f):0;
                 float radius=rect.height*(.45f-.095f*guardAmount+.03f*pulse);

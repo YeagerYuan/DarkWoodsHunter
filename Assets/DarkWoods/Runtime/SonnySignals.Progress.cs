@@ -1,0 +1,190 @@
+using System.Linq;
+using UnityEngine;
+namespace DarkWoods
+{
+    internal sealed partial class SonnySignals
+    {
+        string waiting;
+        SonnyRegions regions;
+        ArenaObject[] guns;
+        BreakableBarrier threshold, upper;
+        bool destroyedColor, searched, readyForGuards;
+        readonly RaycastHit[] sight=new RaycastHit[16];
+        internal bool ReadyToBoard;
+        internal bool Done(string name)=>seen.Contains(name);
+        string Guidance=>waiting==null?"先听完 Sonny 的提示":Tip(waiting);
+        static SonnySignals For(Hunter p)=>active!=null && active.h && active.h==p && p.Prologue?active:null;
+        void PrepareTutorial()
+        {
+            regions=h.arena.GetComponent<SonnyRegions>();
+            var scene=h.gameObject.scene;
+            guns=Object.FindObjectsByType<ArenaObject>(FindObjectsSortMode.None)
+                .Where(a=>a.gameObject.scene==scene && a.类型==Role.散落物资 && a.LooseKind is Item.红枪 or Item.蓝枪).ToArray();
+            var black=Object.FindObjectsByType<BreakableBarrier>(FindObjectsSortMode.None)
+                .Where(b=>b.gameObject.scene==scene && b.颜色==BarrierColor.黑色)
+                .OrderBy(b=>b.transform.position.z).ToArray();
+            threshold=black.FirstOrDefault();
+            upper=black.LastOrDefault();
+            if(first)MolecularPrinter.Place(first);
+        }
+        bool InZone(string name)
+        {
+            // 直接检查当前位置，避免先进入、后轮到这一步时错过 Entered。
+            var point=regions ? regions.Find(name) : null;
+            if(point) return point.isActiveAndEnabled && point.ContainsPlayer(h.transform.position);
+            foreach(var z in data.触发区)
+                if(z.事件==name && z.范围.Contains(h.transform.position))return true;
+            // 旧关卡的额外位置判定仅在未绑定场景点时生效。
+            return name switch {
+                "风道"=>h.transform.position.z>39,
+                "密室"=>upper && (upper.transform.position-h.eye.transform.position).sqrMagnitude<8,
+                _=>false
+            };
+        }
+        bool GunsVisible()
+        {
+            if(!h.Grounded || !InZone("双枪"))return false;
+            foreach(var gun in guns)
+            {
+                if(!gun || !gun.isActiveAndEnabled)continue;
+                var point=gun.transform.position+Vector3.up*.07f;
+                var v=h.eye.WorldToViewportPoint(point);
+                if(v.z<=0 || v.x<0 || v.x>1 || v.y<0 || v.y>1)continue;
+                var delta=point-h.eye.transform.position;
+                int count=Physics.RaycastNonAlloc(h.eye.transform.position,delta.normalized,sight,delta.magnitude,-1,QueryTriggerInteraction.Ignore);
+                bool clear=count<sight.Length;
+                for(int i=0;i<count;i++)
+                {
+                    var t=sight[i].transform;
+                    if(t.IsChildOf(h.transform) || t.IsChildOf(gun.transform))continue;
+                    clear=false;break;
+                }
+                if(clear)return true;
+            }
+            return false;
+        }
+
+        // Only the current script wait can advance the lesson.
+        internal bool Complete(string id)
+        {
+            if(waiting!=id)
+            {
+                waiting=id;
+                if(id=="换弹")h.Reloaded=false;
+                if(id=="治疗")h.PracticedKit=false;
+                if(id=="守卫")readyForGuards=true;
+            }
+            bool ok=id switch {
+                "终端一"=>first && first.Uploaded,
+                "风道"=>!threshold && InZone(id),
+                "双枪"=>GunsVisible(),
+                "取枪"=>h.pack.Equipped(0)!=null && h.pack.Equipped(1)!=null,
+                "首门"=>door && door.HasOpened,
+                "尾门"=>last && last.HasOpened,
+                "拆障"=>destroyedColor,
+                "备弹"=>searched && h.pack.Count(Item.红弹)+h.pack.Count(Item.蓝弹)>0,
+                "换弹"=>h.Reloaded,
+                "守卫"=>gate && gate.Unlocked && gate.WavesStarted>0,
+                "终端二"=>second && second.Uploaded,
+                "红盾"=>h.guard && h.slot<2,
+                "急救包"=>h.pack.Count(Item.急救包)>0,
+                "治疗"=>h.PracticedKit,
+                _=>InZone(id)
+            };
+            if(!ok)return false;
+            seen.Add(id);waiting=null;
+            return true;
+        }
+        bool Permit(bool condition)
+        {
+            if(!condition)h.Notice(Guidance);
+            return condition;
+        }
+        internal static bool AllowTerminal(Hunter p,MemoryTerminal terminal)
+        {
+            var s=For(p);
+            return s==null || terminal.Uploaded || s.Permit(s.waiting==(terminal==s.first?"终端一":"终端二"));
+        }
+        internal static bool AllowLoot(Hunter p,ArenaObject loot)
+        {
+            var s=For(p);
+            if(s==null)return true;
+            if(loot.类型==Role.弹药桌){
+                if(!s.Permit(s.waiting=="备弹" || s.Done("备弹")))return false;
+                s.searched=true;
+            }
+            if(loot.类型==Role.急救包)return s.Permit(s.waiting=="急救包" || s.Done("急救包"));
+            if(loot.类型==Role.散落物资 && loot.LooseKind is Item.红枪 or Item.蓝枪)
+                return s.Permit(s.waiting=="取枪");
+            return true;
+        }
+        internal static bool AllowSwitch(Hunter p,ColorSwitch button)
+        {
+            var s=For(p);
+            if(s==null)return true;
+            if(button.绑定门!=null && System.Array.IndexOf(button.绑定门,s.door)>=0)
+                return s.Permit(s.waiting=="首门" || s.Done("首门"));
+            return s.Permit(s.Done("首门") && (s.waiting=="尾门" || s.Done("尾门")));
+        }
+        internal static bool AllowBarrier(BreakableBarrier b)
+        {
+            var s=For(Hunter.Current);
+            if(s==null || b.gameObject.scene!=s.h.gameObject.scene)return true;
+            if(b.颜色!=BarrierColor.黑色)return s.Permit(s.waiting=="拆障" || s.Done("拆障"));
+            if(b==s.upper)return s.Permit(s.waiting=="双枪" || s.Done("双枪"));
+            return s.Permit(s.Done("终端一"));
+        }
+        internal static void Broken(BreakableBarrier b)
+        {
+            var s=For(Hunter.Current);
+            if(s!=null && b.gameObject.scene==s.h.gameObject.scene && b.颜色!=BarrierColor.黑色)s.destroyedColor=true;
+        }
+        internal static bool AllowPassage(Hunter p,PassageDoor door)
+        {
+            var s=For(p);
+            if(s==null)return true;
+            return s.Permit(s.Done(door.GetComponent<MonsterGate>()==s.gate?"守卫":"治疗"));
+        }
+        internal static bool Allow(Hunter p,string step)
+        {
+            var s=For(p);
+            return s==null || s.Permit(s.waiting==step || s.Done(step));
+        }
+        internal static Vector3 LimitStep(Hunter p,Vector3 step)
+        {
+            var s=For(p);
+            if(s==null)return step;
+            var at=p.transform.position;var to=at+step;
+            if(s.second && !s.Done("终端二") && at.y>=16 && to.y<16 && at.x>89 && at.x<110 && at.z>110 && at.z<134)
+            {
+                p.ReturnToStreet(s.second.复活位置?s.second.复活位置:s.second.transform);
+                p.Notice("先在上层电脑按 F 上传记忆体");return Vector3.zero;
+            }
+            if(!s.readyForGuards && at.x<=43 && to.x>43 && at.z>106 && at.z<150)
+            {
+                step.x=43-at.x;p.Notice(s.Guidance);
+            }
+            return step;
+        }
+        internal string Tip(string name)=>name switch
+        {
+            "终端一" or "终端二"=>"靠近电脑，按 F 上传记忆体",
+            "风道"=>"左键挥刀劈开黑色障碍，按住 Ctrl 穿过风道",
+            "密室"=>"穿过断桥，靠近前方第二道黑色障碍",
+            "双枪"=>"劈开障碍，落到一楼，查看桌上的红蓝双枪",
+            "取枪"=>"对准两把枪，分别按 F 拾取并装备",
+            "首门" or "尾门"=>"用同色枪射击按钮开门",
+            "拆障"=>"用同色枪击破红蓝障碍",
+            "弹药"=>"前往补给台",
+            "备弹"=>"按 F 搜索补给台，将子弹放到装备区",
+            "换弹"=>"切换到有备弹的枪，弹匣未满时按 R 换弹",
+            "守卫"=>"清除门前守卫",
+            "红盾"=>"按 1 或 2 切枪，按住鼠标右键展开护盾",
+            "通过"=>"通过弹幕走廊，前往尽头的补给处",
+            "急救包"=>"拾取急救包，按 B 将它放入装备区",
+            "治疗"=>"按住 Tab 选择急救包，松开使用（满血可演练）",
+            "直升机"=>"前往楼顶停机坪，靠近直升机按 F 登机",
+            _=>"先完成当前教学"
+        };
+    }
+}

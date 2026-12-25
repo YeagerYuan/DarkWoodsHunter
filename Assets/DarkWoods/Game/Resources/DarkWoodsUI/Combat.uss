@@ -1,7 +1,7 @@
 .screen, .stretch, .modal { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .screen { font-size: 15px; color: rgb(231,240,239); }
 Label { margin: 0; padding: 0; color: rgb(231,240,239); }
-.panel, .dialog, .hints, .spent { background-color: rgba(7,18,22,0.92); }
+.panel, .dialog, .spent { background-color: rgba(7,18,22,0.92); }
 .panel { padding: 7px 12px; }
 .heading { font-size: 18px; -unity-font-style: bold; }
 .center { -unity-text-align: middle-center; }
@@ -23,10 +23,6 @@ Label { margin: 0; padding: 0; color: rgb(231,240,239); }
 .loadout { position: absolute; right: 24px; bottom: 25px; width: 205px; }
 .spent { margin-bottom: 3px; padding: 3px 12px; font-size: 14px; }
 .rounds { font-size: 25px; -unity-font-style: bold; }
-.hints { position: absolute; bottom: 8px; left: 26%; right: 26%; padding: 4px; }
-.feedback { position: absolute; top: 50%; margin-top: 29px; align-items: center; left: 21%; right: 21%; }
-.feedback Label, .hints Label { -unity-text-outline-width: 0; -unity-text-outline-color: rgba(6,11,15,0.85); }
-.heal { width: 140px; }
 .modal { display: none; align-items: center; justify-content: center; background-color: rgba(3,9,11,0.60); }
 .wheel { background-color: rgba(3,9,11,0.47); }
 .dial { width: 424px; height: 424px; align-items: center; justify-content: center; }
@@ -69,3 +65,23 @@ Slider { min-height: 33px; } Slider Label { min-width: 235px; color: rgb(226,239
 .card-art { width:36%; background-color:rgb(14,18,21); -unity-background-scale-mode:scale-to-fit; }
 .card-column { width:64%; padding:18px 0 0 35px; }
 .archive-copy { white-space:normal; font-size:19px; color:rgb(209,216,221); padding-right:16px; }
+
+/* Player-facing title and pause pages */
+.pause-shade { justify-content: center; align-items: center; background-color: rgba(4,12,16,.78); }
+.pause-sheet { width: 544px; padding: 28px 36px; background-color: rgba(12,26,31,.98); border-top-width: 3px; border-top-color: rgb(244,190,100); }
+.pause-tag { font-size: 14px; color: rgb(246,196,112); letter-spacing: 2px; }
+.pause-title { font-size: 36px; -unity-font-style: bold; margin-top: 6px; margin-bottom: 20px; }
+.pause-sheet .pause-button { margin: 4px 0; height: 44px; font-size: 17px; -unity-text-align: middle-left; padding-left: 18px; border-radius: 0; border-width: 0; background-color: rgb(36,55,61); background-image: none; }
+.pause-sheet .pause-button:hover { background-color: rgb(57,84,89); }
+.pause-sheet .pause-primary { color: rgb(16,28,33); background-color: rgb(246,193,102); -unity-font-style: bold; }
+.pause-sheet .pause-primary:hover { background-color: rgb(255,216,146); }
+.pause-row { flex-direction: row; align-items: center; height: 48px; }
+.pause-label { width: 144px; font-size: 16px; }
+.pause-slider { flex-grow: 1; }
+.pause-value { width: 60px; -unity-text-align: middle-right; color: rgb(247,205,137); }
+.pause-row .pause-button { flex-grow: 1; height: 36px; margin: 0 4px; padding: 0; -unity-text-align: middle-center; }
+.pause-resolution { width: 184px; -unity-text-align: middle-center; font-size: 16px; }
+.pause-note { color: rgb(163,186,189); font-size: 14px; margin-top: 10px; margin-bottom: 18px; white-space: normal; }
+.front-page { position: absolute; left: 9%; width: 480px; background-color: rgba(0,0,0,0); border-top-width: 0; padding: 0; }
+.front-page .pause-title { font-size: 60px; letter-spacing: 4px; margin-bottom: 56px; }
+.front-page .pause-button { width: 308px; height: 52px; margin-top: 5px; font-size: 18px; }

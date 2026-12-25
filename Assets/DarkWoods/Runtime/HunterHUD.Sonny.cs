@@ -23,7 +23,7 @@ namespace DarkWoods
         AudioSource voice;
         AudioClip phrase;
         string lastText;
-        float untilSpeech,restoreScale,acceptAt,opened,deferAirSince=-1f;
+        float untilSpeech,restoreScale,acceptAt,opened,deferAirSince=-1f,baseVoiceVolume;
         bool modal,closing,prologueCompleted;
         readonly Queue<SonnyChapter.Card> grant=new();
         Action[] modalChoices;
@@ -131,13 +131,15 @@ namespace DarkWoods
         }
         void OnDestroy()
         {
+            if(h && h.tuning)h.tuning=false;
+            if(MenuOpen)ClosePlayerMenu();
             signals?.Dispose();
             if(trauma)Destroy(trauma);
             ReleaseStory();sonny?.Dispose();if(phrase)Destroy(phrase);
         }
         void HandleModalKeys()
         {
-            if (closing || Time.unscaledTime < acceptAt) return;
+            if (h.JustClosedDebug || closing || Time.unscaledTime < acceptAt) return;
             if(sonny!=null && sonny.Choosing && Touchscreen.current is { } touch &&
                 touch.primaryTouch.press.wasPressedThisFrame)
             {
@@ -162,47 +164,15 @@ namespace DarkWoods
                 modalCancel.Invoke();
             }
         }
-        void RecordSkippedArchive(int from, int to)
-        {
-            if (archive == null || script == null) return;
-            int end = Mathf.Min(to, script.Length);
-            for (int i = Mathf.Max(0, from); i < end; i++)
-            {
-                var s = script[i].Trim();
-                if (!s.StartsWith("+")) continue;
-                foreach (var id in s.Substring(1).Split(','))
-                {
-                    var card = Array.Find(archive.档案, c => c.编号 == id);
-                    if (card != null && State(card) == 0) Remember(card, 1);
-                }
-            }
-        }
         void FinishPrologueScript()
         {
             if (prologueCompleted || signals == null || script == null) return;
             prologueCompleted = true;
-            if (line < script.Length) RecordSkippedArchive(line, script.Length);
             line = script.Length;
             untilSpeech = 0f;
             deferAirSince = -1f;
             sonny?.Stop();
             if (voice) voice.Stop();
-        }
-        bool TryCatchUpMilestone()
-        {
-            int target = -1;
-            for (int i = line + 1; i < script.Length; i++)
-            {
-                var s = script[i].Trim();
-                if (s.StartsWith("@") && signals.Done(s.Substring(1)))
-                    target = i;
-            }
-            if (target < 0) return false;
-            // Silently record any skipped archive fragments so nothing is lost in collection.
-            RecordSkippedArchive(line, target);
-            line = target + 1;
-            deferAirSince = -1f;
-            return true;
         }
         bool ShouldDeferModal()
         {
@@ -218,7 +188,7 @@ namespace DarkWoods
         {
             if(!archive)return false;
             if(modal && closing && Time.unscaledTime>=acceptAt)ReleaseStory();
-            if(!modal)signals?.Poll();
+
             if(modal)
             {
                 if(!closing)
@@ -250,6 +220,7 @@ namespace DarkWoods
             {
                 if (!signals.Done("已登机"))
                 {
+                    signals.ReadyToBoard=true;
                     words.text = signals.Tip("直升机");
                     Show(captions,true);
                     return false;
@@ -257,12 +228,11 @@ namespace DarkWoods
                 Show(captions,false);
                 return false;
             }
-            if(TryCatchUpMilestone())return false;
             var entry=script[line].Trim();
             if(entry.StartsWith("@"))
             {
                 var id=entry.Substring(1);
-                if(signals.Done(id)){line++;return false;}
+                if(signals.Complete(id)){line++;Show(captions,false);return false;}
                 string hint=signals.Tip(id);
                 if(hint.Length==0)Show(captions,false);
                 else{words.text=hint;Show(captions,true);}
@@ -275,14 +245,19 @@ namespace DarkWoods
                 foreach(var id in entry.Substring(1).Split(','))
                 {
                     var card=Array.Find(archive.档案,c=>c.编号==id);
-                    if(card==null || State(card)==2)continue;
-                    Remember(card,1);grant.Enqueue(card);
+                    if(card==null)continue;
+                    if(State(card)==0)Remember(card,1);
+                    grant.Enqueue(card);
                 }
                 if(grant.Count==0)return false;
                 Present(grant.Dequeue(),true);return true;
             }
             if(SonnyLine.IsAnswer(entry))
             {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if(debugQuestionReady)debugQuestionReady=false;
+                else
+#endif
                 if(ShouldDeferModal())return false;
                 if(line+2>=script.Length || !SonnyLine.IsAnswer(script[line+1].Trim()) ||
                     !SonnyLine.IsAnswer(script[line+2].Trim()))
@@ -314,6 +289,7 @@ namespace DarkWoods
             sonny=new SonnyProjection(h);
             voice=gameObject.AddComponent<AudioSource>();
             voice.playOnAwake=false;voice.spatialBlend=0;
+            voice.ignoreListenerVolume=true;
         }
         /// <summary>Play a spatial Sonny line in a later chapter without a tutorial script.</summary>
         public void SpeakSonny(string text)
@@ -334,13 +310,14 @@ namespace DarkWoods
             voice.Stop();
             if(phrase)Destroy(phrase);
             phrase=null;
-            voice.pitch=arrival?take?.音高??1f:take?.教学电子音高??1f;
-            voice.volume=arrival?take?.音量??.37f:take?.教学音量??.37f;
+            voice.pitch=take?.音高??1f;
+            baseVoiceVolume=(take?.音量??.37f)*.65f;
+            voice.volume=baseVoiceVolume*speechLevel;
             if(cueClip) voice.clip=cueClip;
             else if(arrival && take!=null && take.塔的介绍)
                 voice.clip=take.塔的介绍;
             else
-                voice.clip=phrase=SonnySpeech.Make(spokenText,message.Duration-.28f);
+                voice.clip=phrase=take?.Render(message)??SonnySpeech.Make(spokenText,message.Duration-.28f);
             if(arrival)message.VoiceDuration=voice.clip.length/voice.pitch+.25f;
             sonny.Say(message);
             untilSpeech=Time.time+message.Duration;
@@ -353,7 +330,7 @@ namespace DarkWoods
             var sheet = Node(overlay, new VisualElement(), "choices");
             Node(sheet, new Label("◆   序章完成   /   逃离斯瓦尔巴"), "source-id");
             Node(sheet, new Label("旋翼已经启动。下一站，修普诺斯港。"), "voice-line");
-            Action goPort = () => { if (!closing && Time.unscaledTime >= acceptAt) { ReleaseStory(); PortDistrict.FromTutorial=true; SceneManager.LoadScene("Assets/DarkWoods/Game/Scenes/修普诺斯港.unity"); } };
+            Action goPort = () => { if (!closing && Time.unscaledTime >= acceptAt) { ReleaseStory(); PlayerPrefs.SetInt(PortUnlocked,1); PlayerPrefs.Save(); PortDistrict.FromTutorial=true; SceneManager.LoadScene("Assets/DarkWoods/Game/Scenes/修普诺斯港.unity"); } };
             Action replay = () => { if (!closing && Time.unscaledTime >= acceptAt) { ReleaseStory(); h.ReloadCurrentScene(); } };
             Action stay = () => { if (!closing && Time.unscaledTime >= acceptAt) Resume(); };
             modalChoices = new[] { goPort, replay, stay };

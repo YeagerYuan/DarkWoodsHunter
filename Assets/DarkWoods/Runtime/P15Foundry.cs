@@ -33,26 +33,45 @@ namespace DarkWoods
         }
 
         bool embedded;
+        P15Layout layout;
+        P15RoomTemplate shared;
+        bool LegacyInterior=>embedded && !shared;
         internal void Interior(GameObject[] parts)
         {
             embedded=true;
+            shared=GetComponent<P15RoomTemplate>();
             SetUp(parts);
         }
         internal static void DressSupplies(Transform parent, IEnumerable<ArenaObject> tables)
         {
+            P15Foundry batch=null;
+            foreach(var table in tables)
+            {
+                if(!table || table.类型!=Role.弹药桌 || !table.gameObject.activeInHierarchy ||
+                    table.GetComponentInParent<PortFoundry>() || !table.transform.Find("Worktop") ||
+                    table.transform.Find(SupplyMesh))continue;
+                if(!batch)batch=CreateSupplyBatch(parent);
+                if(!batch)return;
+                batch.Supply(table.gameObject);
+            }
+            if(batch)batch.Flush("P15 物资箱与支撑件",true);
+        }
+
+        const string SupplyMesh="P15 铸造场补给台";
+        static P15Foundry CreateSupplyBatch(Transform parent)
+        {
+            var steel=Resources.Load<Material>("P15/Steel");
+            var trim=Resources.Load<Material>("P15/Trim");
+            var concrete=Resources.Load<Material>("P15/Concrete");
+            if(!steel||!trim||!concrete)return null;
             var batch=new GameObject("补给台 · 铸造场精修套件").AddComponent<P15Foundry>();
             batch.transform.SetParent(parent,false);
-            batch.iron=Resources.Load<Material>("P15/Steel");
-            batch.black=Resources.Load<Material>("P15/Trim");
-            if(!batch.iron||!batch.black)return;
+            batch.iron=steel;
+            batch.black=trim;
             batch.warm=batch.Own(new Material(CombatVfx.Beam){name="补给台工作灯"});
             batch.warm.SetColor("_Tint",new Color(4,2.07f,.75f,1));
-            batch.ochre=batch.Tint(Resources.Load<Material>("P15/Concrete"),"警戒黄",new Color(1.24f,.86f,.30f));
-            foreach(var table in tables)
-                if(table && table.类型==Role.弹药桌 && table.gameObject.activeInHierarchy &&
-                    !table.GetComponentInParent<PortFoundry>() && table.transform.Find("Worktop"))
-                    batch.Supply(table.gameObject);
-            batch.Flush("P15 物资箱与支撑件",true);
+            batch.ochre=batch.Tint(concrete,"警戒黄",new Color(1.24f,.86f,.30f));
+            return batch;
         }
 
         void SetUp(GameObject[] roots)
@@ -72,8 +91,12 @@ namespace DarkWoods
                 pool=Own(new Material(water){name="炉底积水"});
                 if(cloud && cloud.HasProperty("_Banks"))pool.SetTexture("_Banks",cloud.GetTexture("_Banks"));
             }
+            var walls=LegacyInterior ? null : new List<Transform>();
+            var covers=LegacyInterior ? null : new List<Transform>();
             foreach(var o in roots)
             {
+                if(!LegacyInterior && !o.activeInHierarchy)continue;
+                if(!embedded && o.TryGetComponent<P15Layout>(out var settings))layout=settings;
                 string id=o.name;
                 if(id is "入口补给站" or "对侧补给站"){ Supply(o);continue; }
                 if(id=="天井主光" && o.TryGetComponent<Light>(out var sun))
@@ -102,8 +125,9 @@ namespace DarkWoods
                     continue;
                 }
                 Material replacement=null;
-                if(id=="铸造井底板")replacement=ash;
-                if(id.StartsWith("井壁 ")||id.StartsWith("导弹截击掩体"))replacement=concrete;
+                if(id is "铸造井底板" or "港区入口 · 井壁侧段")replacement=ash;
+                if(id.StartsWith("井壁 ")){replacement=concrete;walls?.Add(o.transform);}
+                if(id.StartsWith("导弹截击掩体")){replacement=concrete;covers?.Add(o.transform);}
                 if(id is "上沿钢梁" or "掩体端帽")replacement=black;
                 if(id=="铸钢立筋")replacement=iron;
                 if(replacement)
@@ -123,7 +147,7 @@ namespace DarkWoods
                         }
                     }
             }
-            if(embedded)
+            if(LegacyInterior)
             {
                 // Derive the trim from the actual port prefab, keeping the separate boss arena unchanged.
                 var wall=transform.Find("井壁 00");
@@ -134,6 +158,23 @@ namespace DarkWoods
                 Flush("炉区",true);
                 return;
             }
+            if(!embedded)ConfigureSky();
+            CastingPit(walls:walls,covers:covers);
+            Flush("炉区",true);
+            if(embedded)return;
+            // Keep the distant trusses and silos outside the playable pit on larger maps.
+            if(layout && layout.dimensions.Radius>21)
+            {
+                float k=layout.dimensions.Radius/21;
+                section=Matrix4x4.Scale(new Vector3(k,1,k));
+            }
+            Port();
+            section=null;
+            Flush("港岸",false);
+        }
+
+        void ConfigureSky()
+        {
             if(cloud)RenderSettings.skybox=cloud;
             RenderSettings.ambientMode=AmbientMode.Trilight;
             RenderSettings.ambientSkyColor=new Color(.64f,.71f,.82f);
@@ -150,10 +191,6 @@ namespace DarkWoods
                 data.antialiasing=AntialiasingMode.SubpixelMorphologicalAntiAliasing;
                 data.antialiasingQuality=AntialiasingQuality.High;
             }
-            CastingPit();
-            Flush("炉区",true);
-            Port();
-            Flush("港岸",false);
         }
 
         T Own<T>(T obj) where T:Object {owned.Add(obj);return obj;}
@@ -168,13 +205,21 @@ namespace DarkWoods
             foreach(var o in owned)if(o)Destroy(o);
         }
 
-        // Consolidate by surface within the pit and skyline. No primitive GameObjects or physics bodies.
+        // Standalone trim is drawn in the local frame of each editable whitebox section.
+        // Bake that placement into the existing material batches, without extra physics bodies.
+        Matrix4x4? section;
         sealed class Batch
         {
+            public Matrix4x4? placement;
             readonly List<Vector3> p=new(), n=new();
             readonly List<int> t=new();
             public void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d)
             {
+                if(placement is Matrix4x4 m)
+                {
+                    a=m.MultiplyPoint3x4(a);b=m.MultiplyPoint3x4(b);
+                    c=m.MultiplyPoint3x4(c);d=m.MultiplyPoint3x4(d);
+                }
                 int start=p.Count;
                 p.Add(a);p.Add(b);p.Add(c);p.Add(d);
                 var normal=Vector3.Cross(b-a,c-a).normalized;
@@ -193,6 +238,7 @@ namespace DarkWoods
         Batch Surface(Material m)
         {
             if(!batches.TryGetValue(m,out var b))batches[m]=b=new Batch();
+            b.placement=section;
             return b;
         }
         void Flush(string title,bool cast)
@@ -257,31 +303,63 @@ namespace DarkWoods
             var off=Y*y;Surface(mat).Quad(off+s*r,off+s*(r+width),off+e*(r+width),off+e*r);
         }
 
-        void CastingPit(float wallOffset=0, float coverRadius=9.56f)
+        void CastingPit(float wallOffset=0, float coverRadius=9.56f,
+            List<Transform> walls=null,List<Transform> covers=null)
         {
             // Eleven regular wall bays and a fixed east entrance in the port variant.
             float halfExtra=wallOffset*Mathf.Tan(15*Mathf.Deg2Rad);
             float coverOffset=coverRadius-9.56f;
+            float radius=shared ? shared.dimensions.Radius : layout ? layout.dimensions.Radius : P15Layout.OriginalRadius+wallOffset;
+            float outer=shared ? shared.dimensions.ringRadius : layout ? layout.dimensions.ringRadius : 11.82f+wallOffset;
             if(pool)
             {
                 const float h=.0015f;
-                float edge=14+wallOffset;
-                pool.SetVector("_PitShape",new Vector4(13.59f+wallOffset,coverRadius,edge*edge,embedded?1:0));
+                float edge=radius+.41f;
+                pool.SetVector("_PitShape",new Vector4(radius,coverRadius,edge*edge,shared?2:embedded?1:0));
+                if(!LegacyInterior)
+                {
+                    // Actual footprints include hand-edited offsets and rotations, including zero covers.
+                    int count=Mathf.Min(covers.Count,P15Layout.MaxCovers);
+                    var pose=new Vector4[P15Layout.MaxCovers];
+                    var size=new Vector4[P15Layout.MaxCovers];
+                    for(int i=0;i<count;i++)
+                    {
+                        var t=covers[i];
+                        var pos=transform.InverseTransformPoint(t.position);
+                        var right=transform.InverseTransformDirection(t.right);
+                        pose[i]=new Vector4(pos.x,pos.z,right.x,right.z);
+                        size[i]=new Vector4(Mathf.Abs(t.lossyScale.x)*.5f,Mathf.Abs(t.lossyScale.z)*.5f,0,0);
+                    }
+                    pool.SetVector("_Layout",new Vector4(count,shared ? shared.dimensions.height : layout ? layout.dimensions.height : 6,0,0));
+                    pool.SetVectorArray("_CoverPose",pose);
+                    pool.SetVectorArray("_CoverSize",size);
+                }
                 Surface(pool).Quad(new(-edge,h,-edge),new(-edge,h,edge),new(edge,h,edge),new(edge,h,-edge));
             }
             for(int i=0;i<144;i++)
             {
                 var angle=i*2.5f;
-                Inlay(black,angle,2.49f,11.68f+wallOffset,.28f,.005f);
+                Inlay(black,angle,2.49f,outer-.14f,.28f,.005f);
                 Inlay(black,angle,2.49f,6.24f,.1f,.005f);
                 Inlay(ochre,angle,2.27f,6.44f,.05f,.005f);
-                for(int j=0;j<4;j++)Inlay(iron,angle+(j-1.5f)*.625f,.35f,11.69f+wallOffset,.26f,.009f);
+                for(int j=0;j<4;j++)Inlay(iron,angle+(j-1.5f)*.625f,.35f,outer-.13f,.26f,.009f);
                 if(i%4==0)Inlay(ochre,angle,.35f,6.55f,i%12==0?.29f:.12f,.005f);
             }
-            for(int i=0;i<12;i++)
+            // The original drawings below use metres, with one wall and one cover facing +Z.
+            var wallFrame=Matrix4x4.TRS(new Vector3(0,3,13.85f),Quaternion.identity,new Vector3(7.61f,6,.52f)).inverse;
+            for(int i=0;i<(walls?.Count??12);i++)
             {
-                if(embedded && i==3)continue; // 同步让出东侧厂门
-                var q=Spin(30*i);
+                if(LegacyInterior && i==3)continue; // 同步让出东侧厂门
+                var q=LegacyInterior ? Spin(30*i) : Quaternion.identity;
+                bool doorway=i%3==0;
+                if(walls!=null)
+                {
+                    var wall=walls[i];
+                    section=transform.worldToLocalMatrix*wall.localToWorldMatrix*wallFrame;
+                    // Keep the authored doorway variant stable if the wall moves or is duplicated.
+                    var label=wall.name.Substring("井壁 ".Length).Split(' ')[0];
+                    doorway=int.TryParse(label,out var number) && number%3==0;
+                }
                 Vector3 P(float x,float y,float z)=>q*new Vector3(x,y,z+wallOffset);
                 void Block(Material m,float x,float y,float z,float w,float h,float d)=>Box(m,P(x,y,z),w,h,d,q);
                 Block(black,0,.21f,13.50f,7.21f+2*halfExtra,.31f,.165f);
@@ -302,7 +380,7 @@ namespace DarkWoods
                     Block(black,d*2f,4.64f,13.34f,1.06f,.24f,.44f);
                     Block(warm,d*2f,4.57f,13.101f,.8f,.055f,.05f);
                 }
-                if(i%3==0)
+                if(doorway)
                 {
                     Block(black,0,2.13f,13.47f,4.7f,4.26f,.19f);
                     for(int k=0;k<2;k++)
@@ -337,9 +415,11 @@ namespace DarkWoods
                 }
             }
             // Protect the four flanking silhouettes. Only thin corner plates sit on top of the old covers.
-            for(int i=0;i<4;i++)
+            var coverFrame=Matrix4x4.TRS(new Vector3(0,1.58f,9.56f),Quaternion.identity,new Vector3(2.55f,3.16f,1.4f)).inverse;
+            for(int i=0;i<(covers?.Count??4);i++)
             {
-                var q=Spin(45+i*90);
+                if(covers!=null)section=transform.worldToLocalMatrix*covers[i].localToWorldMatrix*coverFrame;
+                var q=LegacyInterior ? Spin(45+i*90) : Quaternion.identity;
                 for(int k=-1;k<=1;k+=2)
                 {
                     foreach(float z in new[]{8.82f+coverOffset,10.3f+coverOffset})
@@ -352,10 +432,13 @@ namespace DarkWoods
                         Box(ochre,q*new Vector3(j*.182f,2.73f,9.565f+coverOffset+k*.745f),.11f,.207f,.041f,q*Quaternion.Euler(0,0,25));
                 }
             }
+            section=null;
         }
 
         void Supply(GameObject original)
         {
+            // 新预制体已包含铸造场网格。港区少数实例另有 AmmoTable 覆盖，保留各自的材质。
+            if(original.transform.Find(SupplyMesh))return;
             // Keep the authored loot component and precise worktop/feet colliders in place.
             var t=original.transform;
             Vector3 P(float x,float y,float z)=>transform.InverseTransformPoint(t.TransformPoint(x,y,z));

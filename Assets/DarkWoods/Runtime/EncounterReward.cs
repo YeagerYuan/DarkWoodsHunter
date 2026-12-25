@@ -119,6 +119,7 @@ namespace DarkWoods
 
         void Update()
         {
+            if(Time.timeScale<=0)return;
             if (pending != null && 宝箱预制体 && Time.time >= retryAt) Place();
         }
 
@@ -150,8 +151,10 @@ namespace DarkWoods
             if (gate.战区中心) return gate.战区中心.position;
             int count = 0;
             Vector3 sum = Vector3.zero;
-            foreach (var p in gate.绑定的出生点)
-                if (p) { sum += p.transform.position; count++; }
+            var anchors = new System.Collections.Generic.HashSet<Transform>();
+            foreach(var wave in gate.波次)
+                foreach(var group in wave.怪物清单)
+                    if (group.出生位置 && anchors.Add(group.出生位置)) { sum += group.出生位置.position; count++; }
             return count > 0 ? sum / count : transform.position;
         }
 

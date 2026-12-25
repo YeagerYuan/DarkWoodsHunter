@@ -12,15 +12,17 @@ namespace DarkWoods.EditorTools
         GameLibrary db; Vector2 scroll; int tab; MonsterData chosen; UnityEditor.Editor inspector;Object inspected; ArenaObject a,b;
         [SerializeField] bool editingNexus;
         TrafficNexusSettings nexus;
-        [MenuItem("工具/极性关卡编辑器")]public static void Open()=>ShowTab(0);
-        [MenuItem("工具/极性玩家编辑器")]static void Player()=>ShowTab(2);
-        [MenuItem("工具/极性怪物编辑器")]static void Monster()=>ShowTab(1);
+        bool editingWhale;
+        [MenuItem("工具/关卡编辑器")]public static void Open()=>ShowTab(0);
+        [MenuItem("工具/玩家编辑器")]static void Player()=>ShowTab(2);
+        [MenuItem("工具/怪物编辑器")]static void Monster()=>ShowTab(1);
         internal static void OpenNexus()=>ShowTab(1,true);
         static void ShowTab(int index,bool boss=false)
         {
-            var w=GetWindow<DarkWoodsWorkshop>("极性关卡编辑器");
+            var w=GetWindow<DarkWoodsWorkshop>("关卡编辑器");
             w.tab=index;
             w.editingNexus=boss;
+            w.editingWhale=false;
             w.scroll=Vector2.zero;
             w.Repaint();
         }
@@ -34,7 +36,7 @@ namespace DarkWoods.EditorTools
         {
             EditorGUILayout.LabelField("港区关卡",EditorStyles.boldLabel);
             SceneButton("灰潮港  ·  自由探索",Arena.HarbourScene);
-            SceneButton("交通中枢  ·  首领战",Arena.NexusScene);
+            if(!Application.isPlaying)GateDebugLaunch.NexusButton();
             using(new EditorGUILayout.HorizontalScope()){
                 if(GUILayout.Button("灰潮港街区"))HarbourRegionWindow.Open();
                 if(GUILayout.Button("城市道路"))HarbourAvenueWindow.Open();
@@ -43,16 +45,27 @@ namespace DarkWoods.EditorTools
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("其他关卡",EditorStyles.boldLabel);
             if(GUILayout.Button("新建空白战斗关卡")){NewLevel();GUIUtility.ExitGUI();}
+            EditorGUILayout.HelpBox("普通自建关卡可在名称旁重命名或删除。内置、剧情及系统依赖场景受保护。",MessageType.None);
             foreach(var map in db.关卡)
             {
                 var path=Root+"/Scenes/"+map+".unity";
-                if(path!=Arena.HarbourScene && path!=Arena.NexusScene)SceneButton(ArenaNames.Display(map),path);
+                if(map=="Boss_PillarOfLament")
+                {
+                    if(GUILayout.Button("叹息之柱 · 查尔斯·巴贝奇（白模编辑）") &&
+                       EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    {
+                        EditorSceneManager.OpenScene(path);
+                        SceneView.lastActiveSceneView?.LookAt(new Vector3(0,5,0),Quaternion.Euler(24,37,0),10,false);
+                        GUIUtility.ExitGUI();
+                    }
+                }
+                else if(path!=Arena.HarbourScene && path!=Arena.NexusScene)SceneButton(ArenaNames.Display(map),path);
             }
             foreach(var path in db.自建关卡路径)
             {
                 if(path==Arena.HarbourScene || path==Arena.NexusScene)continue;
                 var name=Path.GetFileNameWithoutExtension(path);
-                SceneButton(name=="交通中心"?"交通中心  ·  旧关卡":name,path);
+                CustomLevelRow(name=="交通中心"?"交通中心  ·  旧关卡":name,path);
             }
         }
         void MonsterWorkshop()
@@ -61,12 +74,21 @@ namespace DarkWoods.EditorTools
             {
                 if(GUILayout.Button("返回怪物列表")){editingNexus=false;scroll=Vector2.zero;GUIUtility.ExitGUI();}
                 EditorGUILayout.LabelField("交通中枢怪",EditorStyles.boldLabel);
-                SceneButton("打开交通中枢战斗关",Arena.NexusScene);
+                if(!Application.isPlaying)GateDebugLaunch.NexusButton();
                 if(!nexus)nexus=AssetDatabase.LoadAssetAtPath<TrafficNexusSettings>(NexusEditor.Config);
                 if(nexus)EditorOf(nexus);
                 else EditorGUILayout.HelpBox("未找到配置文件 "+NexusEditor.Config,MessageType.Error);
                 return;
             }
+            if(editingWhale)
+            {
+                if(GUILayout.Button("返回怪物列表")){editingWhale=false;scroll=Vector2.zero;GUIUtility.ExitGUI();}
+                SceneButton("打开利维坦白盒",Root+"/Scenes/利维坦.unity");
+                var asset=AssetDatabase.LoadAssetAtPath<LeviathanSettings>(Root+"/Data/利维坦.asset");
+                if(asset)EditorOf(asset);
+                return;
+            }
+            if(GUILayout.Button("利维坦  ·  水柱、浮标与激光反射")){editingWhale=true;scroll=Vector2.zero;GUIUtility.ExitGUI();}
             if(GUILayout.Button("交通中枢怪  ·  车流、阶段与护罩")){OpenNexus();GUIUtility.ExitGUI();}
             chosen=(MonsterData)EditorGUILayout.ObjectField("怪物原型",chosen,typeof(MonsterData),false);
             foreach(var m in db.怪物)if(GUILayout.Button(m.名称))chosen=m;
@@ -75,24 +97,41 @@ namespace DarkWoods.EditorTools
         }
         int gunChoice;
         static readonly string[] gunNames={"赤焰手枪","蓝弧手枪","壹之反转","零之顺转","沙漠之蝎（红）","沙漠之蝎（蓝）","远望（红）","远望（蓝）","红色步枪","蓝色步枪"};
-        void OnEnable(){db=AssetDatabase.LoadAssetAtPath<GameLibrary>(Root+"/游戏资源.asset");}
-        void OnDisable(){if(inspector)DestroyImmediate(inspector);}
+        void OnEnable(){
+            titleContent=new GUIContent("关卡编辑器");
+            db=AssetDatabase.LoadAssetAtPath<GameLibrary>(Root+"/游戏资源.asset");
+            SceneView.duringSceneGui+=DrawTutorialZones;
+            Undo.undoRedoPerformed+=RefreshZones;
+        }
+        void OnDisable(){
+            SceneView.duringSceneGui-=DrawTutorialZones;
+            Undo.undoRedoPerformed-=RefreshZones;
+            SceneView.RepaintAll();
+            if(inspector)DestroyImmediate(inspector);
+        }
         void OnGUI(){
-            if(!db){OnEnable();EditorGUILayout.HelpBox("等待移植资源导入完成。",MessageType.Info);return;}
-            if(Application.isPlaying)EditorGUILayout.HelpBox("停止播放后可永久编辑关卡和原型。",MessageType.Info);
+            if(!db){db=AssetDatabase.LoadAssetAtPath<GameLibrary>(Root+"/游戏资源.asset");EditorGUILayout.HelpBox("等待移植资源导入完成。",MessageType.Info);return;}
+            if(Application.isPlaying){
+                if(tab==0 || (tab==1 && editingNexus))GateDebugLaunch.NexusButton();
+                EditorGUILayout.HelpBox("停止播放后可永久编辑关卡和原型。",MessageType.Info);
+            }
             using(new EditorGUI.DisabledScope(Application.isPlaying)){
-            int nextTab=GUILayout.Toolbar(tab,new[]{"关卡与波次","怪物工坊","玩家与补给"});
-            if(tab!=nextTab){tab=nextTab;scroll=Vector2.zero;editingNexus=false;}
+            int nextTab=GUILayout.Toolbar(tab,new[]{"关卡与主门","怪物工坊","玩家与补给","新手引导"});
+            if(tab!=nextTab){tab=nextTab;scroll=Vector2.zero;editingNexus=false;SceneView.RepaintAll();}
+            if((tab!=1 || !chosen || editingNexus) && inspector is BabbageEditor babbage)babbage.StopEditing();
             scroll=EditorGUILayout.BeginScrollView(scroll);var arena=FindFirstObjectByType<Arena>();
             if(tab==0){
-                var port=FindFirstObjectByType<HypnosPort>();
-                if(port)PortPanel(port);
+                if(arena && arena.gameObject.scene.path==P15Layout.ScenePath && arena.gameObject.scene==SceneManager.GetActiveScene())
+                    FoundrySettings(arena);
+                if(SceneManager.GetActiveScene().name==TutorialName && GUILayout.Button("新手引导  /  定位与绑定触发区"))
+                    ShowTab(TutorialTab);
+                GateLocations();
                 Levels();
                 if(arena){EditorGUILayout.Space();EditorGUILayout.LabelField("摆放物体",EditorStyles.boldLabel);
                     EditorGUILayout.BeginHorizontal();if(GUILayout.Button("弹射浮台"))Place(db.浮台);if(GUILayout.Button("弹药桌"))Place(db.补给台);if(GUILayout.Button("急救包"))Place(db.回血包);EditorGUILayout.EndHorizontal();
                     EditorGUILayout.BeginHorizontal();
                     if (GUILayout.Button("放置存档电脑")) Place(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Prefabs/关卡物资/记忆体电脑.prefab"));
-                    if (GUILayout.Button("放置散落物资")) PlaceLoot(false);
+                    if (GUILayout.Button("放置散落物资")) LevelKitEditor.PlacePrefab(Root+"/Prefabs/关卡物资/散落物资.prefab");
                     if (GUILayout.Button("放置宝箱")) Place(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Prefabs/关卡物资/宝箱.prefab"));
                     EditorGUILayout.EndHorizontal();
                     EditorGUILayout.BeginHorizontal();
@@ -127,29 +166,8 @@ namespace DarkWoods.EditorTools
                         if(GUILayout.Button("将选中物体设为滑铲表面"))LevelKitEditor.Surface();
                     var selection = Selection.activeGameObject;
                     var selectedGate = selection ? selection.GetComponentInParent<MonsterGate>() : null;
-                    if (selectedGate && GUILayout.Button("为选中的怪物门添加波次"))
-                    {
-                        Undo.RecordObject(selectedGate, "添加怪物门波次");
-                        selectedGate.波次.Add(new GateWave { 名称 = "第 " + (selectedGate.波次.Count + 1) + " 波" });
-                        EditorUtility.SetDirty(selectedGate);
-                    }
-                    if (!FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(g => g.gameObject.scene == arena.gameObject.scene))
-                    {
-                    if(GUILayout.Button("添加波次刷怪位置"))Point(Role.工蜂出生点,null);if(GUILayout.Button("添加波次")){Undo.RecordObject(arena,"添加波次");arena.手工波次=true;arena.波次.Add(new Wave{名称="第 "+(arena.波次.Count+1)+" 波"});EditorUtility.SetDirty(arena);}
-                    }
-                    EditorGUILayout.LabelField("放置普通怪物与首领",EditorStyles.boldLabel);chosen=(MonsterData)EditorGUILayout.ObjectField("怪物原型",chosen,typeof(MonsterData),false);
-                    if (GUILayout.Button("添加可配置怪物出生点"))
-                    {
-                        var obj = new GameObject("怪物出生点");
-                        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(obj, arena.gameObject.scene);
-                        var point = obj.AddComponent<EncounterSpawnPoint>();
-                        point.怪物清单[0].怪物类型 = chosen ? chosen : db.Get("DA_Drone_Standard");
-                        LevelKitEditor.PlaceAtSceneCenter(obj);
-                    }
-                    foreach(var mob in db.怪物)if(GUILayout.Button("放置 "+mob.名称)){chosen=mob;Point(Role.怪物布设,mob);}
-                    if(chosen&&GUILayout.Button("放置所选原型"))Point(Role.怪物布设,chosen);
                     var selected=Selection.activeGameObject?Selection.activeGameObject.GetComponentInParent<ArenaObject>():null;
-                    if (selectedGate) EditorOf(selectedGate);
+                    if (selectedGate) EditorGUILayout.HelpBox("在检查器的怪物门脚本中编辑波次和怪物。",MessageType.Info);
                     else if (selection && selection.TryGetComponent<Elevator>(out var elevator)) EditorOf(elevator);
                     else if (selection && selection.TryGetComponent<MovingHammer>(out var hammer)) EditorOf(hammer);
                     else if (selection && selection.TryGetComponent<HazardTile>(out var hazard)) EditorOf(hazard);
@@ -158,33 +176,57 @@ namespace DarkWoods.EditorTools
                     else if (selection && selection.TryGetComponent<SlideSurface>(out var slide)) EditorOf(slide);
                     else if(selected){EditorGUILayout.LabelField("选中物体 · "+selected.name,EditorStyles.boldLabel);EditorOf(selected);}
                     else if (Selection.activeGameObject && Selection.activeGameObject.TryGetComponent<EncounterSpawnPoint>(out var selectedPoint)) EditorOf(selectedPoint);
-                    else EditorOf(arena);
+                    else
+                    {
+                        var rules=new SerializedObject(arena);
+                        if(arena.gameObject.scene.path==P15Layout.ScenePath)
+                        {
+                            MonsterGateEditor.Fields(rules,"mode","library","balance","射击示例本地玩家数");
+                            EditorGUILayout.HelpBox("铸造场只使用场景中摆放的弹药桌。删除后，开局不会自动添加。",MessageType.None);
+                        }
+                        else MonsterGateEditor.Fields(rules,"mode","library","balance","训练场补给","射击示例本地玩家数");
+                    }
                 }}
+            else if(tab==TutorialTab)TutorialPanel();
             else if(tab==1)MonsterWorkshop();
             else{
-                if(arena && GUILayout.Button("创建本关独立玩家数值")){string path=EditorUtility.SaveFilePanelInProject("本关数值",arena.gameObject.scene.name+"玩家","asset","选择保存位置",Root+"/Data");if(path.Length>0){var c=Instantiate(arena.balance?arena.balance:db.玩家);AssetDatabase.CreateAsset(c,path);Undo.RecordObject(arena,"本关玩家参数");arena.balance=c;EditorUtility.SetDirty(arena);}}
-                EditorOf(arena&&arena.balance?arena.balance:db.玩家);}
+                var current=arena&&arena.balance?arena.balance:db.玩家;
+                EditorGUILayout.LabelField(current==db.玩家?"当前编辑全局玩家数值":"当前关卡使用　"+current.name,EditorStyles.boldLabel);
+                EditorGUILayout.HelpBox("初始装备在重新进入战斗关卡时生效。巨构序章保留取枪教学，零号摄影棚使用预览装备。只想改本关时，请先创建独立玩家数值。",MessageType.Info);
+                if(arena && GUILayout.Button("创建本关独立玩家数值"))
+                {
+                    string path=EditorUtility.SaveFilePanelInProject("本关数值",arena.gameObject.scene.name+"玩家","asset","选择保存位置",Root+"/Data");
+                    if(path.Length>0)
+                    {
+                        var copy=Instantiate(current);
+                        AssetDatabase.CreateAsset(copy,AssetDatabase.GenerateUniqueAssetPath(path));
+                        Undo.RecordObject(arena,"本关玩家参数");
+                        arena.balance=copy;
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(arena);
+                        EditorSceneManager.MarkSceneDirty(arena.gameObject.scene);
+                        current=copy;
+                    }
+                }
+                EditorOf(current);}
             EditorGUILayout.EndScrollView();if(GUILayout.Button("保存当前关卡与数值")){EditorSceneManager.SaveOpenScenes();AssetDatabase.SaveAssets();}}
         }
         void EditorOf(Object obj){if(obj!=inspected||!inspector){UnityEditor.Editor.CreateCachedEditor(obj,null,ref inspector);inspected=obj;}if(inspector)inspector.OnInspectorGUI();}
         Vector3 Position()=>LevelKitEditor.SceneCenterPosition(out _);
-        void PlaceLoot(bool box)
-        {
-            var obj=GameObject.CreatePrimitive(PrimitiveType.Cube);
-            obj.name=box?"物资箱":"散落物资";
-            obj.transform.localScale=box?new Vector3(1.1f,.68f,.72f):new Vector3(.36f,.14f,.24f);
-            obj.AddComponent<ArenaObject>().类型=box?Role.搜索容器:Role.散落物资;
-            if(box)obj.AddComponent<LootContainer>();
-            LevelKitEditor.PlaceAtSceneCenter(obj);
-        }
         void Place(GameObject prefab){if(!prefab)return;var obj=(GameObject)PrefabUtility.InstantiatePrefab(prefab);LevelKitEditor.PlaceAtSceneCenter(obj);}
-        void Point(Role role,MonsterData m){var obj=new GameObject(m?m.名称+" 出生点":"通用怪物出生点");var p=obj.AddComponent<ArenaObject>();p.类型=role;p.怪物=m;LevelKitEditor.PlaceAtSceneCenter(obj);}
         void NewLevel(){
-            string path=EditorUtility.SaveFilePanelInProject("新建关卡","新战斗关","unity","选择位置",Root+"/Scenes");if(string.IsNullOrEmpty(path)||File.Exists(path)||!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+            string path=EditorUtility.SaveFilePanelInProject("新建关卡","新战斗关","unity","选择位置",Root+"/Scenes");
+            if(string.IsNullOrEmpty(path)||File.Exists(path))return;
+            if(Reserved(db,Path.GetFileNameWithoutExtension(path)) || path.StartsWith(Root+"/Scenes/灰潮港/",System.StringComparison.OrdinalIgnoreCase))
+            {
+                EditorUtility.DisplayDialog("新建关卡","该场景名或目录受系统保护，请换一个名称或保存位置。","知道了");
+                return;
+            }
+            if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);var arena=new GameObject("关卡规则").AddComponent<Arena>();arena.library=db;arena.balance=db.玩家;arena.手工波次=true;
             var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.name="地面";floor.transform.position=Vector3.down*.25f;floor.transform.localScale=new Vector3(32,.5f,32);
             var light=new GameObject("主光").AddComponent<Light>();light.type=LightType.Directional;light.transform.rotation=Quaternion.Euler(53,-28,0);
             var spawn=new GameObject("玩家入口").AddComponent<ArenaObject>();spawn.类型=Role.出生点;spawn.transform.position=new Vector3(0,.04f,-8);
-            EditorSceneManager.SaveScene(scene,path);db.自建关卡路径=db.自建关卡路径.Concat(new[]{path}).Distinct().ToArray();EditorUtility.SetDirty(db);AssetDatabase.SaveAssets();EditorBuildSettings.scenes=EditorBuildSettings.scenes.Concat(new[]{new EditorBuildSettingsScene(path,true)}).ToArray();Selection.activeGameObject=arena.gameObject;}
+            if(!EditorSceneManager.SaveScene(scene,path))return;
+            db.自建关卡路径=db.自建关卡路径.Concat(new[]{path}).Distinct().ToArray();EditorUtility.SetDirty(db);AssetDatabase.SaveAssetIfDirty(db);EditorBuildSettings.scenes=EditorBuildSettings.scenes.Concat(new[]{new EditorBuildSettingsScene(path,true)}).ToArray();Selection.activeGameObject=arena.gameObject;}
     }
 }

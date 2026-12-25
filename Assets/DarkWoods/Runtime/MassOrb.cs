@@ -59,6 +59,7 @@ namespace DarkWoods
 
         void Update()
         {
+            if(Time.timeScale<=0)return;
             if (!owner || !arena) { Destroy(gameObject); return; }
             if (bursting)
             {

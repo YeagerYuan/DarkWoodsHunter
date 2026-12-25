@@ -7,50 +7,15 @@ namespace DarkWoods.EditorTools
     [CustomEditor(typeof(EncounterSpawnPoint))]
     public class EncounterSpawnPointEditor : Editor
     {
-        MonsterGate FindOwnerGate(EncounterSpawnPoint point)
-        {
-            if (!point) return null;
-            return Object.FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-                .FirstOrDefault(g => g && g.IsPrimary && g.gameObject.scene == point.gameObject.scene && g.绑定的出生点 != null && g.绑定的出生点.Contains(point));
-        }
-
         public override void OnInspectorGUI()
         {
-            serializedObject.Update();
-            var point = (EncounterSpawnPoint)target;
-            var owner = FindOwnerGate(point);
-            if (owner)
+            var point=(EncounterSpawnPoint)target;
+            EditorGUILayout.HelpBox("此物体只标记位置和朝向。请在主门的怪物清单中指定出生位置。",MessageType.Info);
+            foreach(var gate in Object.FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                EditorGUILayout.HelpBox($"已绑定至怪物门「{owner.name}」。由该门控制各波触发条件，本出生点按每项的「所属波次」刷怪。", MessageType.Info);
-                if (GUILayout.Button("选中所属怪物门")) Selection.activeGameObject = owner.gameObject;
-            }
-            else
-            {
-                var trigger = serializedObject.FindProperty("生成时机");
-                EditorGUILayout.PropertyField(trigger);
-                if (trigger.enumValueIndex != 0)
-                {
-                    string name = trigger.enumValueIndex == (int)EncounterSpawnPoint.Trigger.颜色门全开 ? "颜色门" : "区域验证门";
-                    var gate = serializedObject.FindProperty(name);
-                    EditorGUILayout.PropertyField(gate);
-                    if (!gate.objectReferenceValue) EditorGUILayout.HelpBox("请从当前关卡拖入要监听的门。", MessageType.Warning);
-                }
-            }
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("怪物清单"), true);
-            EditorGUILayout.HelpBox("每项生成一只怪物，可单独配置所属波次、颜色、局部偏移、倍率与出生僵直。", MessageType.None);
-            serializedObject.ApplyModifiedProperties();
-        }
-
-        void OnSceneGUI()
-        {
-            var point = (EncounterSpawnPoint)target;
-            if (!point || point.怪物清单 == null) return;
-            foreach (var entry in point.怪物清单)
-            {
-                if (entry == null) continue;
-                Vector3 p = point.transform.position + point.transform.rotation * entry.局部偏移 + Vector3.up * 0.5f;
-                string mobName = entry.怪物类型 ? entry.怪物类型.名称 : "未指定";
-                Handles.Label(p, $"第{Mathf.Max(1, entry.所属波次)}波 · {mobName}");
+                if(!gate.IsPrimary || gate.gameObject.scene!=point.gameObject.scene)continue;
+                if(!gate.绑定的出生点.Contains(point) && !gate.波次.Any(w=>w.怪物清单.Any(g=>g.出生位置==point.transform)))continue;
+                if(GUILayout.Button("选中主门 · "+gate.name))Selection.activeGameObject=gate.gameObject;
             }
         }
     }
@@ -66,9 +31,11 @@ namespace DarkWoods.EditorTools
             so.ApplyModifiedProperties();
         }
 
-        internal static void DrawMain(MonsterGate gate)
+        void DrawMain(MonsterGate gate)
         {
-            var so = new SerializedObject(gate);
+            // 嵌套的波次和怪物清单需要跨事件复用同一份序列化对象，避免重绘时重复生成输入控件。
+            var so = serializedObject;
+            so.Update();
             var condition = so.FindProperty("遭遇启动条件");
             var kind = condition.FindPropertyRelative("条件");
             EditorGUILayout.PropertyField(kind, new GUIContent("遭遇启动条件"));
@@ -83,7 +50,7 @@ namespace DarkWoods.EditorTools
                     EditorGUILayout.PropertyField(condition.FindPropertyRelative("颜色门")); break;
             }
             so.ApplyModifiedProperties();
-            Fields(so, "通关自动开门", "等待外部达成", "战区中心", "绑定的出生点", "波次", "骷髅标志");
+            Fields(so, "通关自动开门", "等待外部达成", "战区中心", "波次", "骷髅标志");
 
             if (gate.等待外部达成)
                 EditorGUILayout.HelpBox("末波清空后还需等待训练达成。空波也会等待。", MessageType.Info);
@@ -115,7 +82,9 @@ namespace DarkWoods.EditorTools
         public override void OnInspectorGUI()
         {
             var gate = (MonsterGate)target;
+            GateDebugLaunch.Draw(gate);
             Fields(serializedObject, "角色");
+            if(gate.IsPrimary)Fields(serializedObject,"调试落点");
             if (!gate.IsPrimary) Fields(serializedObject, "主门");
             string error = gate.BindingError();
             if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
@@ -124,46 +93,39 @@ namespace DarkWoods.EditorTools
             if (!gate.IsPrimary)
             {
                 if (gate.绑定的出生点.Count > 0 || gate.波次.Count > 0 || gate.GetComponent<EncounterReward>())
-                    EditorGUILayout.HelpBox("次门忽略原有战斗和奖励数据。切换角色前请将出生点交给主门。", MessageType.Warning);
+                    EditorGUILayout.HelpBox("次门不控制战斗和奖励。请在主门配置怪物清单。", MessageType.Warning);
                 if (gate.Primary && GUILayout.Button("选中主门")) Selection.activeGameObject = gate.Primary.gameObject;
                 return;
             }
             DrawMain(gate);
-            int maxBound = gate.绑定的出生点.Where(p => p).Select(p => p.MaxWave).DefaultIfEmpty().Max();
-            if (GUILayout.Button("添加并绑定新怪物出生点"))
+            if(gate.HasLegacyRoster && !gate.波次.Any(w=>w.怪物清单.Count>0))
             {
-                var obj = new GameObject("怪物出生点");
-                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(obj, gate.gameObject.scene);
-                var sp = obj.AddComponent<EncounterSpawnPoint>();
-                var db = AssetDatabase.LoadAssetAtPath<GameLibrary>("Assets/DarkWoods/Game/游戏资源.asset");
-                if (db) sp.怪物清单[0].怪物类型 = db.Get("DA_Drone_Standard");
-                sp.怪物清单[0].所属波次 = Mathf.Max(1, gate.TotalWaves);
-                LevelKitEditor.PlaceAtSceneCenter(obj);
-                Undo.RecordObject(gate, "绑定怪物出生点");
-                gate.绑定的出生点.Add(sp);
-                PrefabUtility.RecordPrefabInstancePropertyModifications(gate);
-            }
-            if (maxBound > gate.波次.Count && GUILayout.Button($"同步波次至 {maxBound} 波"))
-            {
-                Undo.RecordObject(gate, "同步波次数量");
-                while (gate.波次.Count < maxBound)
-                    gate.波次.Add(new GateWave { 名称 = $"第 {gate.波次.Count + 1} 波" });
-                PrefabUtility.RecordPrefabInstancePropertyModifications(gate);
-            }
-            EditorGUILayout.LabelField($"共 {gate.TotalWaves} 波 · 按出生点配置", EditorStyles.boldLabel);
-            foreach (var point in gate.绑定的出生点.Where(p => p).Distinct())
-            {
-                EditorGUILayout.LabelField(point.name, EditorStyles.boldLabel);
-                foreach (var group in point.怪物清单.Where(e => e.怪物类型).GroupBy(e => (e.所属波次,e.怪物类型)))
+                EditorGUILayout.HelpBox("检测到旧出生点清单。导入后在本门统一配置，导入操作可撤销。",MessageType.Warning);
+                if(GUILayout.Button("将旧清单迁入主门"))
                 {
-                    int count = group.Count();
-                    int wanted = Mathf.Clamp(EditorGUILayout.DelayedIntField(
-                        $"第 {group.Key.所属波次} 波 · {group.Key.怪物类型.名称} 数量", count), 0, Mathf.Max(64, count));
-                    if (wanted == count) continue;
-                    DarkWoodsWorkshop.ResizeGroup(point,group.Key.所属波次,group.Key.怪物类型,wanted);
+                    Undo.RecordObject(gate,"迁入主门波次");
+                    gate.ImportLegacyRoster();
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(gate);
                     GUIUtility.ExitGUI();
                 }
-                Fields(new SerializedObject(point), "怪物清单");
+            }
+            if(GUILayout.Button("放置出生位置标记"))
+            {
+                var obj=new GameObject("出生位置");
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(obj,gate.gameObject.scene);
+                obj.AddComponent<EncounterSpawnPoint>();
+                LevelKitEditor.PlaceAtSceneCenter(obj);
+                Selection.activeGameObject=gate.gameObject;
+                EditorGUIUtility.PingObject(obj);
+            }
+            EditorGUILayout.LabelField($"共 {gate.TotalWaves} 波",EditorStyles.boldLabel);
+            for(int i=0;i<gate.TotalWaves;i++)
+            {
+                var wave=gate.波次[i];
+                int count=wave.怪物清单.Where(g=>g.怪物).Sum(g=>g.数量);
+                EditorGUILayout.LabelField($"第 {i+1} 波 · {wave.名称}    {count} 只");
+                if(wave.怪物清单.Any(g=>!g.怪物))
+                    EditorGUILayout.HelpBox("未指定原型的项目不会生成怪物。",MessageType.Warning);
             }
         }
     }

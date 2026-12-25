@@ -1,6 +1,6 @@
 #if UNITY_EDITOR
 using System;
-using System.Collections.Generic;
+
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -41,9 +41,9 @@ namespace DarkWoods.EditorTools
                 Require(Application.isPlaying && hero && hero==Hunter.Current && hero.gameObject.scene==scene,"no local live player");
                 Require(hero.eye && hero.health>0 && !hero.Frozen && Time.timeScale>0,"guide must not freeze the player");
                 bool port=encounter=="start" || encounter=="port" || encounter=="end";
-                Require(port || encounter=="P1" || encounter=="P3","unknown QA checkpoint");
+                Require(port || encounter=="P1" || encounter=="P1Field" || encounter=="P3","unknown QA checkpoint");
                 if(port)Require(scene.name=="修普诺斯港" && Object.FindFirstObjectByType<HypnosPort>(),"wrong port scene");
-                if(encounter=="P1")Require(hero.arena.Boss && hero.arena.Boss.P15,"expected the live P15 hoist/furnace version");
+                if(encounter=="P1" || encounter=="P1Field")Require(hero.arena.Boss && hero.arena.Boss.P15,"expected the live P15 hoist/furnace version");
                 if(encounter=="P3")Require(TrafficNexus.Instance && TrafficNexus.Instance.gameObject.scene==scene,"missing nexus");
 
                 var hud=hero.GetComponent<HunterHUD>();
@@ -88,16 +88,15 @@ namespace DarkWoods.EditorTools
                 var arrival=script==SonnyVoiceBank.Load().入港台词.Replace("**","");
                 var approved=(string[])typeof(HunterHUD).GetField("PortWords",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
                 Require(arrival || (encounter!="start" && System.Array.IndexOf(approved,script)>=0),"unexpected route advice: "+script);
+                if(encounter=="P1Field")
+                    Require(hero.arena.Boss.Pulsing && speaking && script==SonnyVoiceBank.FieldWarning,"missing first field warning");
                 if(encounter=="start")
                     Require(speaking && paper.gameObject.activeInHierarchy && speech.isActiveAndEnabled,"no arrival line: "+script);
                 if(encounter=="end")Require(!speaking,"unexpected advice at vault");
                 if(speaking)Require(!string.IsNullOrWhiteSpace(speech.text) && script.Contains(speech.text),"page differs from active utterance");
-                var labels=Read<Dictionary<string,Label>>(hud,"labels");
-                foreach(var name in new[]{"notice","nearby","shieldHint","bindings","shortcuts"})
-                    Require(string.IsNullOrEmpty(labels[name].text),"duplicate HUD line "+name+"="+labels[name].text);
-                string cue=labels["bossCue"].text??"";
-                Require(!cue.Contains("用红枪") && !cue.Contains("同色盾") && !cue.Contains("举蓝盾") &&
-                    !cue.Contains("斑马线") && !cue.Contains("升降台"),"duplicate tactical instructions: "+cue);
+                var battle=Read<VisualElement>(hud,"battle");
+                foreach(var name in new[]{"feedback","healTrack","notice","nearby","shieldHint","hints","bindings","shortcuts","bossCue"})
+                    Require(battle.Q(name)==null,"obsolete HUD element "+name);
                 File.AppendAllText(LogFile,$"PASS {tag} model={rig.name} visibleParts={shown}/{renderers.Length} view={at} "+
                     $"speaking={speaking} source={voice.clip.name} samples={clip.samples} page={speech.text} line={script}\n");
             }

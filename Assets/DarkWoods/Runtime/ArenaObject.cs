@@ -51,6 +51,7 @@ namespace DarkWoods
         void PaintStock(){if(类型!=Role.弹射浮台)return;foreach(string name in new[]{"SupplyCase","MarkA","MarkB"}){var t=transform.Find(name);if(!t)continue;t.gameObject.SetActive(stock>=0&&(name=="SupplyCase"||stock==2));if(name=="SupplyCase"&&stock<2&&stock>=0)Effects.Tint(t.GetComponent<Renderer>(),Effects.Polar(stock));}}
         public void Use(Hunter p)
         {
+            if(!SonnySignals.AllowLoot(p,this))return;
             if(IsBox)
             {
                 var box=GetComponent<LootContainer>();
@@ -85,6 +86,7 @@ namespace DarkWoods
             }
         }
         void Update(){
+            if(Time.timeScale<=0)return;
             if(类型!=Role.弹射浮台&&类型!=Role.跳板)return;
             if(alarm){float beat=3+5*Mathf.PingPong(Time.time*3,1);foreach(Transform t in transform)if(t.name.StartsWith("AlarmRail"))CombatVfx.Emission(t.GetComponent<Renderer>(),Effects.Polar(oldColor),beat);}
             if(类型==Role.弹射浮台){SetArrow(0,同层落点);SetArrow(1,换层落点);}

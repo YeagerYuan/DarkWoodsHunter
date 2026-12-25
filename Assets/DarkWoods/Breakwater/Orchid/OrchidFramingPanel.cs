@@ -77,7 +77,6 @@ namespace DarkWoods
         }
 
 #if UNITY_EDITOR
-        [UnityEditor.MenuItem("工具/灰潮港/第一人称取景（播放中）")]
         static void EditOrchidView()
         {
             if (UnityEditor.EditorApplication.isPlaying && Current && Current.CanOpenFraming)

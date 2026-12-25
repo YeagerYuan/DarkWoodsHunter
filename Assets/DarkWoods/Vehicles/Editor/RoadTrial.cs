@@ -38,9 +38,7 @@ namespace DarkWoods.EditorTools
             g.AddComponent<BoxCollider>().size=new V(.31f,2,6);
             Physics.SyncTransforms();return g;
         }
-        [MenuItem("工具/灰潮港/载具通行复测（播放中）",true)]
         static bool Ready()=>Application.isPlaying && Hunter.Current && Hunter.Current.gameObject.scene.name=="灰潮港" && routine==null;
-        [MenuItem("工具/灰潮港/载具通行复测（播放中）")]
         static void Invoke()=>Run();
         public static string Run(){
             if(!Ready())return "not ready";

@@ -194,11 +194,9 @@ namespace DarkWoods.EditorTools
                 EditorApplication.delayCall += CancelInterrupted;
         }
 
-        [MenuItem("黑暗森林/验证/录制九类战斗声音",true)]
         static bool Ready() => !Requested && !EditorApplication.isPlayingOrWillChangePlaymode &&
             !EditorApplication.isCompiling && !Application.isBatchMode;
 
-        [MenuItem("黑暗森林/验证/录制九类战斗声音")]
         public static void Run()
         {
             if (!Ready()) { Debug.LogWarning("暂时无法启动录音，请在编辑器空闲时执行。"); return; }

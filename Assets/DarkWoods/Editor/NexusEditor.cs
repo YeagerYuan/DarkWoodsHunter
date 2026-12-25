@@ -12,7 +12,6 @@ namespace DarkWoods.EditorTools
         internal const string Config="Assets/DarkWoods/Game/Data/交通中枢怪.asset";
         const string Model="Assets/DarkWoods/Game/Prefabs/交通中枢怪.prefab";
         const string Materials="Assets/DarkWoods/Game/Prefabs/交通中枢材质";
-        [MenuItem("工具/灰潮港/交通中枢怪参数",false,2)]
         public static void SelectConfig()
         {
             DarkWoodsWorkshop.OpenNexus();

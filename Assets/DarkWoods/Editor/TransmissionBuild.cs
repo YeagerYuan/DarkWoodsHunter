@@ -14,7 +14,6 @@ namespace DarkWoods.EditorTools
         const string Root="Assets/DarkWoods/Game/";
         const string Loose=Root+"Prefabs/关卡物资/";
         const string Bundle=Root+"Resources/";
-        [MenuItem("DarkWoods/教学/补建缺失的档案和远望预制体")]
         public static void Install()
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode)throw new InvalidOperationException();

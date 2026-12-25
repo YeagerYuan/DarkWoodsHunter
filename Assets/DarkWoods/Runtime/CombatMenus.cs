@@ -118,6 +118,11 @@ namespace DarkWoods
                     }
                     row.Add(cell);
                     if(hidden){cell.style.opacity=.5f;continue;}
+                    if(stack?.kind==Item.无限弹药装置)
+                    {
+                        cell.tooltip="装备区生效 · 无限备弹，仍需换弹";
+                        if(!chest && h.pack.Tactical(stack))cell.style.color=mint;
+                    }
                     if(stack!=null && stack.kind==Item.跳跃型装置)
                     {
                         cell.tooltip=$"放在装备区，跳高 ×{FieldGear.Current.跳高倍率:0.##}，无需消耗";
@@ -168,9 +173,10 @@ namespace DarkWoods
             string[] pages={"极性与护盾","玩家与枪感","巡逻机器人与弹幕","关卡与刷怪"};
             
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-pages=pages.Concat(new[]{"极性与 Boss 调试"}).ToArray();
+            pages=pages.Concat(new[]{"极性与 Boss 调试","关卡调试器"}).ToArray();
+            tab=5;
 #endif
-            for(int i=0;i<pages.Length;i++){int page=i;root.Q("tabs").Add(new Button(()=>{tab=page;BuildOptions();}){text=pages[i],focusable=false});}
+            for(int i=0;i<pages.Length;i++){int page=i;root.Q("tabs").Add(new Button(()=>{tab=page;BuildOptions();root.Q<ScrollView>("options").scrollOffset=Vector2.zero;}){text=pages[i],focusable=false});}
         }
         void CloseSettingsPopups()
         {
@@ -203,7 +209,7 @@ pages=pages.Concat(new[]{"极性与 Boss 调试"}).ToArray();
                 area.Add(new Label("基础偏好设置"));
                 Number("视角灵敏度", .1f, 4, h.sensitivity, v => { h.sensitivity = v; PlayerPrefs.SetFloat("DarkWoods.Mouse", v); PlayerPrefs.Save(); });
                 ActionButton("视角模式（快捷键 C）：" + (h.ThirdPersonPreview ? "第三人称预览" : "第一人称"), () => { h.SetThirdPersonPreview(!h.ThirdPersonPreview); BuildOptions(); });
-                var tip = new Label("序章模式下已隐藏开发调试项，避免误改配装或跳出教程。如需打开完整调试沙盒，请按 Shift + I。");
+                var tip = new Label("序章期间仅显示基础偏好设置。");
                 tip.AddToClassList("muted");
                 tip.style.whiteSpace = WhiteSpace.Normal;
                 tip.style.marginTop = 14;
@@ -216,7 +222,8 @@ pages=pages.Concat(new[]{"极性与 Boss 调试"}).ToArray();
                 ActionButton(h.HasOrchidView ? "第一人称取景　·　调整手模与角度　  U" : "战斗刀　·　手模与动画方案　  U", h.OpenFraming);
             
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);if(tab==4)return;
+            if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);
+            if(tab>=4)return;
 #endif
             var b=h.balance;
             if(tab==0){
@@ -265,7 +272,14 @@ if(h.dev)h.dev.BuildPage(tab,area,BuildOptions);if(tab==4)return;
                 Number("开火预警（秒）",.2f,2,m.预警,v=>m.预警=v);Number("变色间隔（秒）",1,10,m.换色间隔,v=>m.换色间隔=v);
                 Number("攻击间隔（秒）",.2f,10,m.开火间隔,v=>m.开火间隔=v);Number("连发数量",1,5,m.连发,v=>m.连发=Mathf.RoundToInt(v));Number("连发间隔（秒）",.1f,.5f,m.连发间隔,v=>m.连发间隔=v);
             }else{
-                if(h.arena.IsPolarity && !h.InHarbour && !h.InNexus){ActionButton("进入下一波",h.arena.NextWave);if(h.arena.mode==Arena.Mode.极性战斗){ActionButton("波次模式",()=>h.arena.SetMode(0));ActionButton("无限补怪",()=>h.arena.SetMode(1));ActionButton("静止木桩",()=>h.arena.SetMode(2));}}
+                if(h.arena.IsPolarity && !h.arena.UsesMonsterGates && !h.InHarbour && !h.InNexus){ActionButton("进入下一波",h.arena.NextWave);if(h.arena.mode==Arena.Mode.极性战斗){ActionButton("波次模式",()=>h.arena.SetMode(0));ActionButton("无限补怪",()=>h.arena.SetMode(1));ActionButton("静止木桩",()=>h.arena.SetMode(2));}}
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+                if(h.Prologue && PlayerPrefs.GetInt(PortUnlocked)==0)return;
+#endif
+                Number("背景音乐",0,1,BattleScore.Volume,v=>BattleScore.Volume=v);
+                var credits=new Label(BattleScore.Credit);
+                credits.style.whiteSpace=WhiteSpace.Normal;
+                area.Add(credits);
                 foreach(var s in h.arena.library.关卡)ActionButton(ArenaNames.Display(s),()=>SceneManager.LoadScene(s));
                 foreach(var path in h.arena.library.自建关卡路径)
                     ActionButton(System.IO.Path.GetFileNameWithoutExtension(path), () => SceneManager.LoadScene(path));

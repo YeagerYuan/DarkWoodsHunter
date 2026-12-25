@@ -15,11 +15,12 @@ namespace DarkWoods.Studio
         readonly float[] tip={.024f,.023f,.024f,.022f,.018f};
         readonly Mesh shell;
         readonly GameObject surface;
+        internal static readonly int RedChannel=Shader.PropertyToID("_RedChannel");
         static readonly int Source=Shader.PropertyToID("_GuardSource"),Local=Shader.PropertyToID("_GLocal"),
             Joints=Shader.PropertyToID("_JointsL"),
             Phase=Shader.PropertyToID("_GuardPhase");
 
-        static GameObject Place(Transform parent,Mesh mesh,Material material)
+        internal static GameObject Place(Transform parent,Mesh mesh,Material material)
         {
             var go=new GameObject(mesh.name,typeof(MeshFilter),typeof(MeshRenderer));
             go.layer=KV2Rig.ViewLayer;
@@ -56,7 +57,7 @@ namespace DarkWoods.Studio
 
         // A patch of a sphere inside the near camera, beyond the KV2 muzzle.
         // Use angular limits rather than a quad sized for a single monitor.
-        static Mesh BuildCanopy()
+        internal static Mesh BuildCanopy()
         {
             const int columns=72,rows=36,stride=columns+1;
             var pos=new Vector3[stride*(rows+1)];
@@ -118,6 +119,14 @@ namespace DarkWoods.Studio
             }
         }
 
+        internal static void SetField(MaterialPropertyBlock props,Vector3 emitter,float energy,float open,float seconds)
+        {
+            const float cellDensity=5.67f;
+            props.SetVector(Phase,energy>.075f ? new Vector4(seconds,open,cellDensity,
+                Mathf.Tan(.5f*KV2Rig.VerticalFov*Mathf.Deg2Rad)):Vector4.zero);
+            props.SetVector(Source,new Vector4(emitter.x,emitter.y,emitter.z,energy));
+        }
+
         public void Follow(MaterialPropertyBlock props,float energy,float frame,float seconds)
         {
             Vector3 along=(wrist.position-elbow.position).normalized;
@@ -126,14 +135,10 @@ namespace DarkWoods.Studio
             Vector3 outward=Quaternion.AngleAxis(-4,along)*Vector3.Cross(palm,radial).normalized;
             cuff.SetPositionAndRotation(wrist.position,Quaternion.LookRotation(along,outward));
             Vector3 emitter=eye.InverseTransformPoint(cuff.TransformPoint(data.emitter));
-            var source=new Vector4(emitter.x,emitter.y,emitter.z,energy);
             if(surface.activeSelf!=(energy>.075f))surface.SetActive(energy>.075f);
             // Each cell switches on as a unit, in order from the sleeve.
             float open=Mathf.SmoothStep(0,1,Mathf.Min((frame-13.6f)/10.2f,(113-frame)/9.4f));
-            const float cellDensity=5.67f;
-            props.SetVector(Phase,energy>.075f ? new Vector4(seconds,open,cellDensity,
-                Mathf.Tan(.5f*KV2Rig.VerticalFov*Mathf.Deg2Rad)):Vector4.zero);
-            props.SetVector(Source,source);
+            SetField(props,emitter,energy,open,seconds);
             props.SetMatrix(Local,cuff.worldToLocalMatrix*eye.localToWorldMatrix);
             // Extra contact occlusion between curled fingers.
             for(int k=0;k<5;k++)

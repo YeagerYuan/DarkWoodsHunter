@@ -9978,6 +9978,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1454680659}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &122710403
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 122710404}
+  m_Layer: 0
+  m_Name: "\u5B9D\u7BB1\u5956\u52B1\u70B9"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &122710404
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 122710403}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 130.02348, y: -11.18211, z: 105.89}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &127047543
 GameObject:
   m_ObjectHideFlags: 0
@@ -14767,13 +14798,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39edcc342fe84ef4ae6d7107007e286a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.EncounterSpawnPoint
-  "\u751F\u6210\u65F6\u673A": 0
-  "\u989C\u8272\u95E8": {fileID: 0}
-  "\u533A\u57DF\u9A8C\u8BC1\u95E8": {fileID: 0}
   "\u602A\u7269\u6E05\u5355":
-  - "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
-    "\u6240\u5C5E\u6CE2\u6B21": 1
-    "\u521D\u59CB\u989C\u8272": 0
+  - "\u521D\u59CB\u989C\u8272": 0
     "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
     "\u5141\u8BB8\u79FB\u52A8": 0
     "\u5141\u8BB8\u653B\u51FB": 0
@@ -14782,6 +14808,8 @@ MonoBehaviour:
     "\u4F24\u5BB3\u500D\u7387": 1
     "\u5F39\u901F\u500D\u7387": 1
     "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+    "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+    "\u6240\u5C5E\u6CE2\u6B21": 1
 --- !u!4 &156773679
 Transform:
   m_ObjectHideFlags: 0
@@ -37051,6 +37079,40 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!1 &433442226 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1833651771293498409, guid: 3a02812896aaee44a84f67a34836f9ab, type: 3}
+  m_PrefabInstance: {fileID: 1876663753}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &433442229
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 433442226}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &433692549
 GameObject:
   m_ObjectHideFlags: 0
@@ -37464,7 +37526,7 @@ GameObject:
   - component: {fileID: 444491457}
   - component: {fileID: 444491456}
   m_Layer: 0
-  m_Name: "\u602A\u7269\u51FA\u751F\u70B9"
+  m_Name: "\u602A\u7269\u51FA\u751F\u70B91"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -37482,13 +37544,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39edcc342fe84ef4ae6d7107007e286a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.EncounterSpawnPoint
-  "\u751F\u6210\u65F6\u673A": 0
-  "\u989C\u8272\u95E8": {fileID: 0}
-  "\u533A\u57DF\u9A8C\u8BC1\u95E8": {fileID: 0}
   "\u602A\u7269\u6E05\u5355":
-  - "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
-    "\u6240\u5C5E\u6CE2\u6B21": 1
-    "\u521D\u59CB\u989C\u8272": 0
+  - "\u521D\u59CB\u989C\u8272": 0
     "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
     "\u5141\u8BB8\u79FB\u52A8": 1
     "\u5141\u8BB8\u653B\u51FB": 1
@@ -37497,6 +37554,8 @@ MonoBehaviour:
     "\u4F24\u5BB3\u500D\u7387": 1
     "\u5F39\u901F\u500D\u7387": 1
     "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+    "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+    "\u6240\u5C5E\u6CE2\u6B21": 1
 --- !u!4 &444491457
 Transform:
   m_ObjectHideFlags: 0
@@ -40559,6 +40618,7 @@ GameObject:
   - component: {fileID: 493048425}
   - component: {fileID: 493048424}
   - component: {fileID: 493048423}
+  - component: {fileID: 493048426}
   m_Layer: 0
   m_Name: "\u602A\u7269\u95E8"
   m_TagString: Untagged
@@ -40578,6 +40638,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cd401fdb4dbf516a96203326901fb719, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.MonsterGate
+  "\u89D2\u8272": 0
+  "\u4E3B\u95E8": {fileID: 0}
+  "\u901A\u5173\u81EA\u52A8\u5F00\u95E8": 0
+  "\u7B49\u5F85\u5916\u90E8\u8FBE\u6210": 0
+  "\u6218\u533A\u4E2D\u5FC3": {fileID: 0}
+  "\u8C03\u8BD5\u843D\u70B9": {fileID: 0}
   "\u906D\u9047\u542F\u52A8\u6761\u4EF6":
     "\u6761\u4EF6": 0
     "\u53CC\u6247\u95E8": {fileID: 0}
@@ -40590,7 +40656,79 @@ MonoBehaviour:
   - {fileID: 1602477774}
   - {fileID: 1991053432}
   - {fileID: 1078136917}
-  "\u6CE2\u6B21": []
+  "\u6CE2\u6B21":
+  - "\u540D\u79F0": 
+    "\u5F00\u59CB\u6761\u4EF6":
+      "\u6761\u4EF6": 0
+      "\u53CC\u6247\u95E8": {fileID: 0}
+      "\u4F4D\u7F6E\u89E6\u53D1\u70B9": {fileID: 0}
+      "\u989C\u8272\u95E8": {fileID: 0}
+    "\u602A\u7269\u6E05\u5355":
+    - "\u521D\u59CB\u989C\u8272": 0
+      "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
+      "\u5141\u8BB8\u79FB\u52A8": 0
+      "\u5141\u8BB8\u653B\u51FB": 1
+      "\u751F\u547D\u500D\u7387": 1
+      "\u79FB\u901F\u500D\u7387": 1
+      "\u4F24\u5BB3\u500D\u7387": 1
+      "\u5F39\u901F\u500D\u7387": 1
+      "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+      "\u602A\u7269": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+      "\u6570\u91CF": 1
+      "\u51FA\u751F\u4F4D\u7F6E": {fileID: 444491457}
+      "\u6BCF\u53EA\u95F4\u8DDD": {x: 0, y: 0, z: 0}
+    - "\u521D\u59CB\u989C\u8272": 0
+      "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
+      "\u5141\u8BB8\u79FB\u52A8": 0
+      "\u5141\u8BB8\u653B\u51FB": 1
+      "\u751F\u547D\u500D\u7387": 1
+      "\u79FB\u901F\u500D\u7387": 1
+      "\u4F24\u5BB3\u500D\u7387": 1
+      "\u5F39\u901F\u500D\u7387": 1
+      "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+      "\u602A\u7269": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+      "\u6570\u91CF": 1
+      "\u51FA\u751F\u4F4D\u7F6E": {fileID: 1602477775}
+      "\u6BCF\u53EA\u95F4\u8DDD": {x: 0, y: 0, z: 0}
+    - "\u521D\u59CB\u989C\u8272": 0
+      "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
+      "\u5141\u8BB8\u79FB\u52A8": 0
+      "\u5141\u8BB8\u653B\u51FB": 1
+      "\u751F\u547D\u500D\u7387": 1
+      "\u79FB\u901F\u500D\u7387": 1
+      "\u4F24\u5BB3\u500D\u7387": 1
+      "\u5F39\u901F\u500D\u7387": 1
+      "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+      "\u602A\u7269": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+      "\u6570\u91CF": 1
+      "\u51FA\u751F\u4F4D\u7F6E": {fileID: 1602477775}
+      "\u6BCF\u53EA\u95F4\u8DDD": {x: 0, y: 0, z: 0}
+    - "\u521D\u59CB\u989C\u8272": 0
+      "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
+      "\u5141\u8BB8\u79FB\u52A8": 0
+      "\u5141\u8BB8\u653B\u51FB": 1
+      "\u751F\u547D\u500D\u7387": 1
+      "\u79FB\u901F\u500D\u7387": 1
+      "\u4F24\u5BB3\u500D\u7387": 1
+      "\u5F39\u901F\u500D\u7387": 1
+      "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+      "\u602A\u7269": {fileID: 11400000, guid: 33120c5707927a34385bcc5133f17a6c, type: 2}
+      "\u6570\u91CF": 0
+      "\u51FA\u751F\u4F4D\u7F6E": {fileID: 1557629577}
+      "\u6BCF\u53EA\u95F4\u8DDD": {x: 0, y: 0, z: 0}
+    - "\u521D\u59CB\u989C\u8272": 0
+      "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
+      "\u5141\u8BB8\u79FB\u52A8": 0
+      "\u5141\u8BB8\u653B\u51FB": 1
+      "\u751F\u547D\u500D\u7387": 1
+      "\u79FB\u901F\u500D\u7387": 1
+      "\u4F24\u5BB3\u500D\u7387": 1
+      "\u5F39\u901F\u500D\u7387": 1
+      "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+      "\u602A\u7269": {fileID: 11400000, guid: 33120c5707927a34385bcc5133f17a6c, type: 2}
+      "\u6570\u91CF": 1
+      "\u51FA\u751F\u4F4D\u7F6E": {fileID: 1114047510}
+      "\u6BCF\u53EA\u95F4\u8DDD": {x: 0, y: 0, z: 0}
   "\u9AB7\u9AC5\u6807\u5FD7": {fileID: 1950450923}
 --- !u!114 &493048424
 MonoBehaviour:
@@ -40615,6 +40753,10 @@ MonoBehaviour:
   "\u95E8\u5DF2\u5173\u95ED":
     m_PersistentCalls:
       m_Calls: []
+  "\u5F00\u542F\u540E\u5E38\u5F00": 0
+  "\u4E0A\u6ED1\u95F8": 0
+  "\u4E0B\u6C89\u95F8": 0
+  "\u4EA4\u4E92\u6587\u5B57": 
 --- !u!4 &493048425
 Transform:
   m_ObjectHideFlags: 0
@@ -40636,6 +40778,28 @@ Transform:
   - {fileID: 1950450924}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: -90, z: 0}
+--- !u!114 &493048426
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 493048422}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2fc46a7051944c8ba685c06646f27611, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.EncounterReward
+  "\u5B9D\u7BB1\u9884\u5236\u4F53": {fileID: 4717218611389958095, guid: 6d6ed73eab3ff024c93aec6dd4e1a59c, type: 3}
+  "\u5956\u52B1\u70B9": {fileID: 122710404}
+  "\u6218\u533A\u4E2D\u5FC3": {fileID: 0}
+  "\u6389\u843D\u7269":
+  - "\u7269\u54C1": 0
+    "\u6570\u91CF": 60
+  - "\u7269\u54C1": 1
+    "\u6570\u91CF": 60
+  - "\u7269\u54C1": 2
+    "\u6570\u91CF": 2
 --- !u!1 &497170149
 GameObject:
   m_ObjectHideFlags: 0
@@ -47612,13 +47776,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39edcc342fe84ef4ae6d7107007e286a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.EncounterSpawnPoint
-  "\u751F\u6210\u65F6\u673A": 0
-  "\u989C\u8272\u95E8": {fileID: 0}
-  "\u533A\u57DF\u9A8C\u8BC1\u95E8": {fileID: 0}
   "\u602A\u7269\u6E05\u5355":
-  - "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
-    "\u6240\u5C5E\u6CE2\u6B21": 1
-    "\u521D\u59CB\u989C\u8272": 0
+  - "\u521D\u59CB\u989C\u8272": 0
     "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
     "\u5141\u8BB8\u79FB\u52A8": 0
     "\u5141\u8BB8\u653B\u51FB": 0
@@ -47627,6 +47786,8 @@ MonoBehaviour:
     "\u4F24\u5BB3\u500D\u7387": 1
     "\u5F39\u901F\u500D\u7387": 1
     "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+    "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+    "\u6240\u5C5E\u6CE2\u6B21": 1
 --- !u!4 &648271205
 Transform:
   m_ObjectHideFlags: 0
@@ -76353,7 +76514,7 @@ GameObject:
   - component: {fileID: 1078136918}
   - component: {fileID: 1078136917}
   m_Layer: 0
-  m_Name: "\u602A\u7269\u51FA\u751F\u70B9"
+  m_Name: "\u602A\u7269\u51FA\u751F\u70B96"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -76371,13 +76532,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39edcc342fe84ef4ae6d7107007e286a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.EncounterSpawnPoint
-  "\u751F\u6210\u65F6\u673A": 0
-  "\u989C\u8272\u95E8": {fileID: 0}
-  "\u533A\u57DF\u9A8C\u8BC1\u95E8": {fileID: 0}
   "\u602A\u7269\u6E05\u5355":
-  - "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
-    "\u6240\u5C5E\u6CE2\u6B21": 1
-    "\u521D\u59CB\u989C\u8272": 0
+  - "\u521D\u59CB\u989C\u8272": 0
     "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
     "\u5141\u8BB8\u79FB\u52A8": 1
     "\u5141\u8BB8\u653B\u51FB": 1
@@ -76386,6 +76542,8 @@ MonoBehaviour:
     "\u4F24\u5BB3\u500D\u7387": 1
     "\u5F39\u901F\u500D\u7387": 1
     "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+    "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+    "\u6240\u5C5E\u6CE2\u6B21": 1
 --- !u!4 &1078136918
 Transform:
   m_ObjectHideFlags: 0
@@ -77981,7 +78139,7 @@ GameObject:
   - component: {fileID: 1114047510}
   - component: {fileID: 1114047509}
   m_Layer: 0
-  m_Name: "\u602A\u7269\u51FA\u751F\u70B9"
+  m_Name: "\u602A\u7269\u51FA\u751F\u70B94"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -77999,13 +78157,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39edcc342fe84ef4ae6d7107007e286a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.EncounterSpawnPoint
-  "\u751F\u6210\u65F6\u673A": 0
-  "\u989C\u8272\u95E8": {fileID: 0}
-  "\u533A\u57DF\u9A8C\u8BC1\u95E8": {fileID: 0}
   "\u602A\u7269\u6E05\u5355":
-  - "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
-    "\u6240\u5C5E\u6CE2\u6B21": 1
-    "\u521D\u59CB\u989C\u8272": 0
+  - "\u521D\u59CB\u989C\u8272": 0
     "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
     "\u5141\u8BB8\u79FB\u52A8": 1
     "\u5141\u8BB8\u653B\u51FB": 1
@@ -78014,6 +78167,8 @@ MonoBehaviour:
     "\u4F24\u5BB3\u500D\u7387": 1
     "\u5F39\u901F\u500D\u7387": 1
     "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+    "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+    "\u6240\u5C5E\u6CE2\u6B21": 1
 --- !u!4 &1114047510
 Transform:
   m_ObjectHideFlags: 0
@@ -107242,7 +107397,7 @@ GameObject:
   - component: {fileID: 1557629577}
   - component: {fileID: 1557629576}
   m_Layer: 0
-  m_Name: "\u602A\u7269\u51FA\u751F\u70B9"
+  m_Name: "\u602A\u7269\u51FA\u751F\u70B93"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -107260,13 +107415,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39edcc342fe84ef4ae6d7107007e286a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.EncounterSpawnPoint
-  "\u751F\u6210\u65F6\u673A": 0
-  "\u989C\u8272\u95E8": {fileID: 0}
-  "\u533A\u57DF\u9A8C\u8BC1\u95E8": {fileID: 0}
   "\u602A\u7269\u6E05\u5355":
-  - "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
-    "\u6240\u5C5E\u6CE2\u6B21": 1
-    "\u521D\u59CB\u989C\u8272": 0
+  - "\u521D\u59CB\u989C\u8272": 0
     "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
     "\u5141\u8BB8\u79FB\u52A8": 1
     "\u5141\u8BB8\u653B\u51FB": 1
@@ -107275,6 +107425,8 @@ MonoBehaviour:
     "\u4F24\u5BB3\u500D\u7387": 1
     "\u5F39\u901F\u500D\u7387": 1
     "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+    "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+    "\u6240\u5C5E\u6CE2\u6B21": 1
 --- !u!4 &1557629577
 Transform:
   m_ObjectHideFlags: 0
@@ -108658,13 +108810,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39edcc342fe84ef4ae6d7107007e286a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.EncounterSpawnPoint
-  "\u751F\u6210\u65F6\u673A": 0
-  "\u989C\u8272\u95E8": {fileID: 0}
-  "\u533A\u57DF\u9A8C\u8BC1\u95E8": {fileID: 0}
   "\u602A\u7269\u6E05\u5355":
-  - "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
-    "\u6240\u5C5E\u6CE2\u6B21": 1
-    "\u521D\u59CB\u989C\u8272": 0
+  - "\u521D\u59CB\u989C\u8272": 0
     "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
     "\u5141\u8BB8\u79FB\u52A8": 0
     "\u5141\u8BB8\u653B\u51FB": 0
@@ -108673,6 +108820,8 @@ MonoBehaviour:
     "\u4F24\u5BB3\u500D\u7387": 1
     "\u5F39\u901F\u500D\u7387": 1
     "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+    "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+    "\u6240\u5C5E\u6CE2\u6B21": 1
 --- !u!4 &1585713112
 Transform:
   m_ObjectHideFlags: 0
@@ -118158,7 +118307,7 @@ GameObject:
   - component: {fileID: 1602477775}
   - component: {fileID: 1602477774}
   m_Layer: 0
-  m_Name: "\u602A\u7269\u51FA\u751F\u70B9"
+  m_Name: "\u602A\u7269\u51FA\u751F\u70B92"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -118176,13 +118325,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39edcc342fe84ef4ae6d7107007e286a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.EncounterSpawnPoint
-  "\u751F\u6210\u65F6\u673A": 0
-  "\u989C\u8272\u95E8": {fileID: 0}
-  "\u533A\u57DF\u9A8C\u8BC1\u95E8": {fileID: 0}
   "\u602A\u7269\u6E05\u5355":
-  - "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
-    "\u6240\u5C5E\u6CE2\u6B21": 1
-    "\u521D\u59CB\u989C\u8272": 0
+  - "\u521D\u59CB\u989C\u8272": 0
     "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
     "\u5141\u8BB8\u79FB\u52A8": 1
     "\u5141\u8BB8\u653B\u51FB": 1
@@ -118191,6 +118335,8 @@ MonoBehaviour:
     "\u4F24\u5BB3\u500D\u7387": 1
     "\u5F39\u901F\u500D\u7387": 1
     "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+    "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+    "\u6240\u5C5E\u6CE2\u6B21": 1
 --- !u!4 &1602477775
 Transform:
   m_ObjectHideFlags: 0
@@ -126858,6 +127004,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cd401fdb4dbf516a96203326901fb719, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.MonsterGate
+  "\u89D2\u8272": 0
+  "\u4E3B\u95E8": {fileID: 0}
+  "\u901A\u5173\u81EA\u52A8\u5F00\u95E8": 0
+  "\u7B49\u5F85\u5916\u90E8\u8FBE\u6210": 0
+  "\u6218\u533A\u4E2D\u5FC3": {fileID: 0}
+  "\u8C03\u8BD5\u843D\u70B9": {fileID: 0}
   "\u906D\u9047\u542F\u52A8\u6761\u4EF6":
     "\u6761\u4EF6": 0
     "\u53CC\u6247\u95E8": {fileID: 0}
@@ -126899,6 +127051,10 @@ MonoBehaviour:
   "\u95E8\u5DF2\u5173\u95ED":
     m_PersistentCalls:
       m_Calls: []
+  "\u5F00\u542F\u540E\u5E38\u5F00": 0
+  "\u4E0A\u6ED1\u95F8": 0
+  "\u4E0B\u6C89\u95F8": 0
+  "\u4EA4\u4E92\u6587\u5B57": 
 --- !u!4 &1723332681
 Transform:
   m_ObjectHideFlags: 0
@@ -132540,6 +132696,10 @@ MonoBehaviour:
   "\u95E8\u5DF2\u5173\u95ED":
     m_PersistentCalls:
       m_Calls: []
+  "\u5F00\u542F\u540E\u5E38\u5F00": 0
+  "\u4E0A\u6ED1\u95F8": 0
+  "\u4E0B\u6C89\u95F8": 0
+  "\u4EA4\u4E92\u6587\u5B57": 
 --- !u!4 &1773027374
 Transform:
   m_ObjectHideFlags: 0
@@ -139322,7 +139482,13 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1833651771293498409, guid: 3a02812896aaee44a84f67a34836f9ab, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 433442229}
+    - targetCorrespondingSourceObject: {fileID: 3581098364476239912, guid: 3a02812896aaee44a84f67a34836f9ab, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1975993978}
   m_SourcePrefab: {fileID: 100100000, guid: 3a02812896aaee44a84f67a34836f9ab, type: 3}
 --- !u!1 &1879220516
 GameObject:
@@ -145599,6 +145765,40 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1972567673}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1975993975 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3581098364476239912, guid: 3a02812896aaee44a84f67a34836f9ab, type: 3}
+  m_PrefabInstance: {fileID: 1876663753}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1975993978
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1975993975}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &1978341749
 GameObject:
   m_ObjectHideFlags: 0
@@ -146777,7 +146977,7 @@ GameObject:
   - component: {fileID: 1991053433}
   - component: {fileID: 1991053432}
   m_Layer: 0
-  m_Name: "\u602A\u7269\u51FA\u751F\u70B9"
+  m_Name: "\u602A\u7269\u51FA\u751F\u70B95"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -146795,13 +146995,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39edcc342fe84ef4ae6d7107007e286a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.EncounterSpawnPoint
-  "\u751F\u6210\u65F6\u673A": 0
-  "\u989C\u8272\u95E8": {fileID: 0}
-  "\u533A\u57DF\u9A8C\u8BC1\u95E8": {fileID: 0}
   "\u602A\u7269\u6E05\u5355":
-  - "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
-    "\u6240\u5C5E\u6CE2\u6B21": 1
-    "\u521D\u59CB\u989C\u8272": 0
+  - "\u521D\u59CB\u989C\u8272": 0
     "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
     "\u5141\u8BB8\u79FB\u52A8": 1
     "\u5141\u8BB8\u653B\u51FB": 1
@@ -146810,6 +147005,8 @@ MonoBehaviour:
     "\u4F24\u5BB3\u500D\u7387": 1
     "\u5F39\u901F\u500D\u7387": 1
     "\u51FA\u751F\u50F5\u76F4\u8986\u5199": -1
+    "\u602A\u7269\u7C7B\u578B": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
+    "\u6240\u5C5E\u6CE2\u6B21": 1
 --- !u!4 &1991053433
 Transform:
   m_ObjectHideFlags: 0
@@ -163556,3 +163753,4 @@ SceneRoots:
   - {fileID: 1876663753}
   - {fileID: 457633242}
   - {fileID: 292688838}
+  - {fileID: 122710404}

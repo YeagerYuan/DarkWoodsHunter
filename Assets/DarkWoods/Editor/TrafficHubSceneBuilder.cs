@@ -89,7 +89,6 @@ namespace DarkWoods.EditorTools
             EditorPrefs.SetInt(BuildVersionKey, CurrentBuildVersion);
         }
 
-        [MenuItem("工具/场景资产/导入并装配「交通中心」路口场景")]
         public static void BuildAndAssembleScene()
         {
             if (!File.Exists(FbxPath))

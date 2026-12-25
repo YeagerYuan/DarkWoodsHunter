@@ -77,7 +77,6 @@ namespace DarkWoods.EditorTools
             { failures++; Log("ERROR "+stage+" "+msg+" "+trace); }
         }
 
-        [MenuItem("黑暗森林/验证/模拟灰潮港整城加载与换区")]
         public static void Run()
         {
             Directory.CreateDirectory(Folder);

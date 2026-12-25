@@ -51,7 +51,7 @@ namespace DarkWoods.EditorTools
                 }
                 EditorGUILayout.Space(12);
                 EditorGUILayout.LabelField("放置在 Scene 视野中心",EditorStyles.boldLabel);
-                foreach(var item in new[]{Item.跳跃型装置,Item.急救包,Item.红色步枪,Item.蓝色步枪})
+                foreach(var item in new[]{Item.无限弹药装置,Item.跳跃型装置,Item.急救包,Item.红色步枪,Item.蓝色步枪})
                     if(GUILayout.Button(item.Label()))Place(item);
             }
         }

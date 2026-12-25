@@ -71,7 +71,7 @@ namespace DarkWoods
             var prefab = Resources.Load<GameObject>(BodyResourcePath);
             if (!prefab)
             {
-                Debug.LogWarning($"[HunterBody] 未找到预制体 Resources/{BodyResourcePath}，请在 Unity 菜单执行“工具 → 角色资产 → 构建「兰」角色与预制动画”。");
+                Debug.LogWarning($"[HunterBody] 未找到预制体 Resources/{BodyResourcePath}，请检查「兰」角色预制体的资源路径。");
                 return;
             }
 

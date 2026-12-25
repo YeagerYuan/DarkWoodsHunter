@@ -37,6 +37,7 @@ namespace DarkWoods
             if(p.team!=team&&p.health>0){p.health-=amount;if(p.health<=0){scores[team]++;p.revive=Time.time+3;}}return true;
         }
         void Update(){
+            if(Time.timeScale<=0)return;
             foreach(var p in guests){
                 if(p.health<=0){if(Time.time>=p.revive){p.motor.enabled=false;p.root.transform.position=p.start;p.motor.enabled=true;p.health=100;p.rounds=12;}continue;}
                 var pad=p.device<Gamepad.all.Count?Gamepad.all[p.device]:null;Vector2 axis=pad!=null?pad.leftStick.ReadValue():Vector2.zero;

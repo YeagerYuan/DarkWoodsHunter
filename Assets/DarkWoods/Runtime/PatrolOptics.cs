@@ -20,6 +20,7 @@ namespace DarkWoods
         public void Bind(Monster bot)
         {
             owner=bot;
+            ApplyFinish(bot.data.近战追踪?(bot.polarity==0?PatrolSkin.赤红:PatrolSkin.海蓝):bot.data.巡逻涂装);
             offset=(GetInstanceID()&255)*.02454f;
             nozzle=推进台.Find("AttackBeacon");
             // LamentVisuals owns the signal colour and duration. Bounce it off the optics.
@@ -45,13 +46,50 @@ namespace DarkWoods
             return true;
         }
 
+        void ApplyFinish(PatrolSkin skin)
+        {
+            if(skin==PatrolSkin.原装)return;
+            var (shell,trim,edge,smooth)=skin switch
+            {
+                PatrolSkin.玄铁黄铜 => (0x28313B,0xBA8341,0x59616B,.63f),
+                PatrolSkin.极地陶瓷 => (0xE6E9E1,0x35444E,0x99ADB6,.76f),
+                PatrolSkin.赤红 => (0xBE2630,0xFF7960,0x342B32,.52f),
+                PatrolSkin.海蓝 => (0x175EBD,0x64D7FF,0x182F4C,.52f),
+                PatrolSkin.救援橙 => (0xE47824,0xF1DEAA,0x332E2B,.44f),
+                _ => (0x65704B,0xC5B58B,0x353C2B,.26f)
+            };
+            foreach(var r in GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if(r==镜组 || r.name=="AttackBeacon")continue;
+                var mats=r.sharedMaterials;
+                for(int i=0;i<mats.Length;i++)
+                {
+                    int rgb=mats[i] ? mats[i].name switch
+                    {
+                        "Air_Ivory" or "Air_Honey" or "Air_Fade" => shell,
+                        "Air_Brass" or "Air_Seam" => trim,
+                        "Air_Rim" or "Air_Iron" or "Air_Nickel" => edge,
+                        _ => -1
+                    } : -1;
+                    if(rgb<0)continue;
+                    Color c=new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
+                    var props=new MaterialPropertyBlock();
+                    r.GetPropertyBlock(props,i);
+                    props.SetColor(Tint,c);
+                    props.SetFloat("_Smoothness",smooth);
+                    props.SetFloat("_Metallic",rgb==shell && skin!=PatrolSkin.玄铁黄铜?.12f:.72f);
+                    r.SetPropertyBlock(props,i);
+                }
+            }
+        }
+
         public void Fire() { flash=.096f; }
 
         void UpdateLight()
         {
             int state=owner.Changing?2:owner.polarity;
             if(state==last)return;
-            var color=Effects.Polar(state);
+            var color=owner.PolarLight;
             镜组.GetPropertyBlock(block);
             block.SetColor(Tint,color);
             block.SetColor(Emission,color*4.3f);

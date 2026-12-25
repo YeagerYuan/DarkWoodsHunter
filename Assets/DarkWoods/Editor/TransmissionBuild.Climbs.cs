@@ -14,7 +14,6 @@ namespace DarkWoods.EditorTools
     {
         static bool narrow;
         static string RoutePath=>Bundle+(narrow?"HarbourClimbsAnnex":"HarbourClimbs")+".prefab";
-        [MenuItem("DarkWoods/修普诺斯港/编辑狭巷路线")]
         static void EditAnnex()
         {
             var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(Bundle+"HarbourClimbsAnnex.prefab");
@@ -32,7 +31,6 @@ namespace DarkWoods.EditorTools
         static Scene work;
         static GameObject routes;
         static HarbourRegionCatalog catalog;
-        [MenuItem("DarkWoods/修普诺斯港/编辑高空路线")]
         static void EditClimbs()
         {
             if(routes)return;

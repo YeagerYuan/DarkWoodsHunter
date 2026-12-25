@@ -184,7 +184,6 @@ namespace DarkWoods.EditorTools
             }
         }
 
-        [MenuItem("工具/新手关美术/03 烘焙 APV 与反射")]
         public static void Bake()
         {
             var scene = RequireScene();
@@ -308,7 +307,6 @@ namespace DarkWoods.EditorTools
                 throw new InvalidOperationException("LightingData 或场景的默认反射未指向 overcast_soil。");
         }
 
-        [MenuItem("工具/新手关美术/单独修复六处烘焙反射绑定")]
         public static void RepairBakedReflections()
         {
             var scene = RequireScene();

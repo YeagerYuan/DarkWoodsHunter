@@ -14,14 +14,19 @@ namespace DarkWoods
 
         void Update()
         {
+            if(Time.timeScale<=0)return;
             var h = Hunter.Current;
             if (!h || !HarbourWorld.SameWorld(h.gameObject, gameObject)) return;
-            var p = transform.InverseTransformPoint(h.transform.position + Vector3.up * .45f);
-            var half = 区域大小 * .5f;
-            bool now = Mathf.Abs(p.x) <= half.x && Mathf.Abs(p.y) <= half.y && Mathf.Abs(p.z) <= half.z;
+            bool now = ContainsPlayer(h.transform.position);
             bool entered = now && !inside;
             inside = now;
             if (entered) { Entered?.Invoke(); 玩家进入.Invoke(); }
+        }
+
+        public bool ContainsPlayer(Vector3 feet)
+        {
+            var p = transform.InverseTransformPoint(feet + Vector3.up * .45f);
+            return new Bounds(Vector3.zero, 区域大小).Contains(p);
         }
 
         public void ResetInside() => inside = false;

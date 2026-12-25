@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DarkWoods
 {
     // Chapter-local observations survive the player's checkpoint respawn.
-    internal sealed class SonnySignals
+    internal sealed partial class SonnySignals
     {
         static SonnySignals active;
         readonly HashSet<string> seen=new();
@@ -44,6 +44,7 @@ namespace DarkWoods
                     foreach (var t in rootObj.GetComponentsInChildren<Transform>(true))
                         if (t.name.Contains("直升机")) { helicopter = t; break; }
             }
+            PrepareTutorial();
             var point=data.急救包位置;
             if(Physics.Raycast(point+Vector3.up*1.8f,Vector3.down,out var ground,4,-1,QueryTriggerInteraction.Ignore))
                 point=ground.point;
@@ -65,44 +66,22 @@ namespace DarkWoods
             Vector3 d = player.transform.position - helicopter.position;
             return new Vector2(d.x, d.z).sqrMagnitude <= 7.5f * 7.5f && Mathf.Abs(d.y) <= 4.5f;
         }
+        internal static Transform BoardingPoint => active?.helicopter;
         internal static string HelicopterPrompt(Hunter player)
         {
             if (active == null || !active.NearHelicopter(player)) return "";
+            if(!active.ReadyToBoard)return active.Guidance;
             return "[F] 登上直升机 · 前往修普诺斯港";
         }
         internal static bool TryBoardHelicopter(Hunter player)
         {
             if (active == null || !active.NearHelicopter(player)) return false;
-            active.seen.Add("直升机");
+            if(!active.ReadyToBoard){player.Notice(active.Guidance);return true;}
             active.seen.Add("已登机");
             if (active.rotor) active.rotor.启动();
             player.Sound("S_ShieldResonance");
             if (player.TryGetComponent<HunterHUD>(out var hud)) hud.OpenTutorialFinale();
             return true;
         }
-        internal void Poll()
-        {
-            foreach(var z in data.触发区)if(z.范围.Contains(h.transform.position))seen.Add(z.事件);
-            if(first && first.Uploaded)seen.Add("终端一");
-            if(second && second.Uploaded)seen.Add("终端二");
-            if(door && door.HasOpened)seen.Add("首门");
-            if(last && last.HasOpened)seen.Add("尾门");
-            if(gate && gate.Unlocked && gate.WavesStarted>0)seen.Add("守卫");
-            if(h.Reloaded)seen.Add("换弹");
-            if(h.PracticedKit)seen.Add("治疗");
-            if(h.guard && h.slot<2 && (seen.Contains("终端二") || (seen.Contains("守卫") && h.transform.position.y < 0f)))seen.Add("红盾");
-        }
-        internal bool Done(string name)=>seen.Contains(name);
-        internal string Tip(string name)=>name switch
-        {
-            "终端一" or "终端二"=>"F   /   上传记忆体",
-            "首门" or "尾门"=>"用同色枪射击按钮",
-            "红盾"=>"按 1 或 2 切枪       按住鼠标右键展开护盾",
-            "换弹"=>"按 B 将弹药拖进装备区，弹匣未满时按 R 换弹",
-            "治疗"=>"按 B 将急救包拖进装备区，按住 Tab 松开使用（满血可演练）",
-            "守卫"=>"清除门前守卫",
-            "直升机"=>"前往楼顶停机坪，靠近直升机按 F 登机",
-            _=>""
-        };
     }
 }

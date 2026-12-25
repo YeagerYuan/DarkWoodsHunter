@@ -23,7 +23,6 @@ namespace DarkWoods
         }
 
         // Build in a preview scene. Never open, save or replace any port scene.
-        [MenuItem("工具/修普诺斯港/道路训练/生成三段训练预制体")]
         public static void Build() => Build(false);
 
         static void Build(bool missingOnly)

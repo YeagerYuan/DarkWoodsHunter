@@ -274,6 +274,7 @@ namespace DarkWoods
 
         void Update()
         {
+            if(Application.isPlaying && Time.timeScale<=0)return;
             if (!Application.isPlaying)
             {
                 SyncGeometry();

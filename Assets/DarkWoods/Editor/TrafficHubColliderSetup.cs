@@ -28,14 +28,12 @@ namespace DarkWoods.EditorTools
             };
         }
 
-        [MenuItem("工具/关卡工具/为交通中心场景添加碰撞体")]
         public static void ApplyToTrafficHubSceneMenu()
         {
             if (ApplyToTrafficHubScene())
                 EditorPrefs.SetInt(SetupVersionKey, CurrentSetupVersion);
         }
 
-        [MenuItem("工具/关卡工具/为选中物体批量添加碰撞体（跳过贴花）")]
         public static void ApplyToSelectionMenu()
         {
             var selected = Selection.gameObjects;

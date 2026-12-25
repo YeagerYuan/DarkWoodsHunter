@@ -17,6 +17,7 @@ namespace DarkWoods.EditorTools
         const string Key="Hypnos.PlayQA",LogFile="Library/HypnosRouteCheck.txt",PathPort="Assets/DarkWoods/Game/Scenes/修普诺斯港.unity";
         static int frame,failed,passed;static double deadline;static IEnumerator script;
         static HypnosPort port;
+        static readonly System.Collections.Generic.List<MonsterGate> walkedGates=new();
         static Hunter hero=>Hunter.Current;
         static string scene=>SceneManager.GetActiveScene().path;
         static void Log(string t)=>File.AppendAllText(LogFile,t+"\n");
@@ -29,7 +30,6 @@ namespace DarkWoods.EditorTools
             if(!ok)throw new Exception(t);
             Log("PASS "+t);passed++;
         }
-        [MenuItem("黑暗森林/验证/模拟修普诺斯港战斗与通行")]
         public static void Run()
         {
             if(Application.isBatchMode)
@@ -146,6 +146,7 @@ namespace DarkWoods.EditorTools
         {
             var room=port.遭遇.Single(e=>e.编号==key);
             var g=room.波次;
+            walkedGates.Add(g);
             Place(pos);
             Check(room.触发区.Contains(hero.transform.position),key+" inside");
             for(int w=1;w<=g.TotalWaves;w++)
@@ -153,17 +154,12 @@ namespace DarkWoods.EditorTools
                 for(int i=0;i<100&&g.WavesStarted<w;i++)yield return null;
                 for(int i=0;i<6;i++)yield return null;
                 var alive=Object.FindObjectsByType<Monster>(FindObjectsSortMode.None).Where(m=>m.health>0).ToArray();
-                var count=g.绑定的出生点.Sum(p=>p.怪物清单.Count(m=>m.所属波次==w));
+                var count=g.波次[w-1].怪物清单.Where(m=>m.怪物).Sum(m=>m.数量);
                 Check(g.WavesStarted==w&&alive.Length==count,key+" wave "+w+" alive "+alive.Length+" expected "+count);
                 if(w==1 && key.StartsWith("FAC",StringComparison.Ordinal))CaptureFrame(key,pos+new Vector3(-10,2,1));
-                if(key=="P2W"&&w==3)
-                {
-                    CaptureFrame("P2",new Vector3(112,4,-24));
-                    CaptureFrame("Shore",new Vector3(58,4,31));
-                }
                 if(key=="E1"&&w==1)CaptureFrame("E1",new Vector3(-65,1.4f,57));
                 if(key=="E2"&&w==1)CaptureFrame("E2",new Vector3(-5,7.2f,42));
-                if(key=="P2W")Check(port.甲板炮.Count(p=>p.enabled)==Math.Min(w,2),"ship emitters "+w);
+
                 foreach(var e in alive){e.health=0;e.gameObject.SetActive(false);Object.Destroy(e.gameObject);}
                 yield return null;
             }
@@ -191,27 +187,75 @@ namespace DarkWoods.EditorTools
                 Check(PassageDoor.Nearby(hero)==door && door.TryOpen(hero),"factory interaction");
                 for(int i=0;i<240&&!door.FullyOpen;i++)yield return null;
                 var room=Object.FindFirstObjectByType<PortFoundry>();
-                Check(room && door.FullyOpen && room.待机外壳.activeSelf && !room.炉体.gameObject.activeSelf && !hero.arena.Boss,"P1 dormant");
-                CaptureFrame("Factory",district.炉心位置.position+Vector3.up*3);
+                Check(room && door.FullyOpen && !room.待机外壳.activeSelf && !room.炉体.gameObject.activeSelf && !hero.arena.Boss,"P1 dormant");
+                var shared=room.Shared;
+                Check(shared && !shared.platforms.gameObject.activeInHierarchy,"P1 shared scene and hidden route");
+                var walls=shared.transform.Cast<Transform>().Where(t=>t.name.StartsWith("井壁 ") && t.gameObject.activeSelf).ToArray();
+                var covers=shared.transform.Cast<Transform>().Where(t=>t.name.StartsWith("导弹截击掩体") && t.gameObject.activeSelf).ToArray();
+                Check(walls.Length==11 && covers.Length==shared.dimensions.count,"P1 shared walls, open entrance and covers");
+                Check(!room.transform.Find("炉门门套").gameObject.activeInHierarchy,"P1 old upper wall removed");
+                Physics.SyncTransforms();
+                foreach(var dir in new[]{Vector3.left,Vector3.forward,Vector3.back})
+                {
+                    var hits=Physics.RaycastAll(shared.transform.position+Vector3.up*1.35f,dir,shared.dimensions.Radius+2,-1,QueryTriggerInteraction.Ignore)
+                        .Where(hit=>!hit.transform.IsChildOf(hero.transform)).OrderBy(hit=>hit.distance).ToArray();
+                    Log("Pit collisions "+dir+" "+string.Join(", ",hits.Select(hit=>hit.collider.name+" "+hit.distance)));
+                    Check(hits.Length>0 && Mathf.Abs(hits[0].distance-shared.dimensions.Radius)<.05f,"P1 radius "+dir);
+                }
+                CaptureFrame("Factory",shared.transform.position+Vector3.up*3);
                 PathTest("P1",V(-79,0),V(-99,0));
+                Place(district.炉心位置.TransformPoint(13.1f,.09f,0));
+                for(int i=0;i<4;i++)yield return null;
+                Check(!room.待机外壳.activeInHierarchy && !room.炉体.gameObject.activeInHierarchy && !hero.arena.Boss,"P1 empty floor at threshold");
+                CaptureFrame("P1Empty",shared.transform.position+Vector3.up*3);
                 Place(district.炉心位置.TransformPoint(10,.09f,0));
+                for(int i=0;i<10;i++)yield return null;
+                Check(hero.cinematic && !hero.arena.Boss && room.炉体.P15,"P1 intro before combat registration");
                 for(int i=0;i<35;i++)yield return null;
+                for(int i=0;i<400 && hero.cinematic;i++)yield return null;
+                Check(!hero.cinematic,"P1 entrance returns control");
                 Check(hero.arena.Boss && room.内闸.activeSelf,"Pillar");Companion("P1");
                 CaptureFrame("P1",hero.arena.Boss.transform.position+Vector3.up*3);
+                CaptureFrame("P1Gate",room.内闸.transform.position);
                 Check(district.Retreat(hero),"P1 retreat");
                 for(int i=0;i<10;i++)yield return null;
                 Check(!Flag(key) && !hero.arena.Boss,"P1 can retry");
                 Place(district.炉心位置.TransformPoint(10,.09f,.7f));
                 for(int i=0;i<20;i++)yield return null;
+                for(int i=0;i<400 && hero.cinematic;i++)yield return null;
                 var boss=hero.arena.Boss;
                 Check(boss && boss.P15,"P1 model");
+                room=boss.GetComponentInParent<PortFoundry>();
                 const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
+                // Exercise the real field and shutter sequence on the retried furnace.
+                typeof(Monster).GetMethod("DevPillar",flags).Invoke(boss,new object[]{-1,3});
+                for(int i=0;i<10 && !boss.Pulsing;i++)yield return null;
+                yield return null;
+                var origin=(Vector3)typeof(Monster).GetProperty("FurnaceOrigin",flags).GetValue(boss);
+                Check(boss.Pulsing && boss.warningColor==1 && !boss.Vulnerable &&
+                    boss.P15.eyes.Any(e=>Vector3.Distance(e.transform.position,origin)<.01f),"P1 blue field starts on a closed eye");
+                Companion("P1Field");
+                float warning=boss.data.阶段.Length>0 ? boss.data.阶段[boss.PhaseIndex].预警 : 2.5f;
+                int limit=Mathf.CeilToInt((Mathf.Max(0,warning)+4f)/Time.captureDeltaTime);
+                for(int i=0;i<limit && !boss.Vulnerable;i++)yield return null;
+                var eye=boss.P15.eyes.SingleOrDefault(e=>e.GetComponentInChildren<Light>().enabled);
+                Check(eye && !boss.Pulsing && boss.Vulnerable && boss.polarity==1 &&
+                    Vector3.Distance(eye.transform.position,origin)<.01f,"P1 only the source eye opens as the blue weak point");
+                float before=boss.health;
+                Check(!boss.Hit(eye.GetComponent<SphereCollider>(),0,1,1) && boss.health==before,"P1 wrong colour rejected");
                 typeof(Monster).GetMethod("EnterFurnaceFinal",flags).Invoke(boss,null);
-                Place(boss.P15Lift.position+Vector3.up*.18f);
-                for(int i=0;i<220;i++)yield return null;
-                Check(hero.transform.position.y>14,"P1 lift");
+                for(int i=0;i<400 && hero.cinematic;i++)yield return null;
+                Check(!boss.P15Lift && room.Shared.platforms.gameObject.activeInHierarchy,"P1 same fourth-stage route");
+                var platforms=room.Shared.platforms.GetComponentsInChildren<Collider>().Where(c=>c.enabled).OrderByDescending(c=>c.bounds.max.y).ToArray();
+                Check(platforms.Length>0 && platforms[0].bounds.max.y>12.4f,"P1 platforms "+platforms.Length);
+                CaptureFrame("P1Route",boss.transform.position+Vector3.up*7);
+                var landing=platforms[0].bounds.center;
+                landing.y=platforms[0].bounds.max.y+.06f;
+                Place(landing);
+                yield return null;
                 Check((bool)typeof(Monster).GetMethod("FinishFurnace",flags).Invoke(boss,
-                    new object[]{boss.P15.lava.GetComponentInChildren<Collider>(),0}),"red shot from lift");
+                    new object[]{boss.P15.lava.GetComponentInChildren<Collider>(),0}),"red shot from shared route");
+                for(int i=0;i<400 && hero.cinematic;i++)yield return null;
                 for(int i=0;i<220;i++)yield return null;
                 Check(!hero.arena.Boss && hero.transform.position.y<1,"P1 return to ground");
             }
@@ -449,6 +493,7 @@ namespace DarkWoods.EditorTools
         }
         static IEnumerable Training(RoadTraining rd)
         {
+            walkedGates.Add(rd.主门);
             var hunter=hero;
             int slot=hunter.slot;
             int before=hunter.blocks;
@@ -496,14 +541,23 @@ namespace DarkWoods.EditorTools
             for(int i=0;i<60;i++)yield return null;
             port=Object.FindFirstObjectByType<HypnosPort>();
             Check(port&&hero&&hero.arena.UsesMonsterGates,"port boot");
+            walkedGates.Clear();
+            var listedGates=DarkWoodsWorkshop.GateLocationsIn(port.gameObject.scene)
+                .Where(entry=>entry.room!=null).Select(entry=>entry.gate).ToArray();
             Log("freeMiB "+PortPlayReview.Available);
             Companion("start");
             var all=Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include,FindObjectsSortMode.None);
-            var kit=all.Where(t=>t.GetComponent<MeshFilter>() && AssetDatabase.GetAssetPath(t.GetComponent<MeshFilter>().sharedMesh).EndsWith(".tidekit")).ToArray();
-            Check(kit.Length>400,"Blender parts "+kit.Length);
-            Check(kit.All(t=>t.sharedMaterials.All(m=>m&&m.shader&&(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null||m.shader.isSupported))&&t.sharedMaterials.Length==t.GetComponent<MeshFilter>().sharedMesh.subMeshCount),"mesh materials");
-            var floors=all.Where(t=>t.name=="承重地坪").ToArray();
-            Check(floors.Length>0 && floors.Where(t=>t.gameObject.activeInHierarchy).All(t=>t.enabled && t.GetComponent<BoxCollider>() && t.sharedMaterial.shader.name=="DarkWoods/Harbour/Tideworks"),"deck colliders and finishes");
+            // 正式港区由分区实景和独立碰撞组成，旧版的铸造场网格数量已不适用。
+            var scenery=Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
+                .Where(t=>t.name=="实景").ToArray();
+            var ruins=all.Where(r=>r.enabled && r.gameObject.activeInHierarchy &&
+                r.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh &&
+                AssetDatabase.GetAssetPath(filter.sharedMesh).StartsWith("Assets/DarkWoods/Game/Art/HypnosRuins/",StringComparison.Ordinal)).ToArray();
+            Check(scenery.Length>0 && ruins.Length>0,"reconstructed districts "+scenery.Length+" meshes "+ruins.Length);
+            Check(ruins.All(r=>r.sharedMaterials.Length>0 && r.sharedMaterials.All(m=>m && m.shader &&
+                (SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null || m.shader.isSupported))),"reconstructed materials");
+            Check(scenery.Any(t=>t.GetComponentsInChildren<Collider>().Any(c=>c.enabled&&!c.isTrigger)),"district collision");
+            Check(port.记忆体.Length>0 && port.记忆体.All(m=>m && m.复活位置 && m.屏幕),"memory terminals");
             var district=port.GetComponent<PortDistrict>();
             Check(district && Vector3.Distance(hero.transform.position,district.着陆点.position)<1.1f,"helipad");
             if(SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
@@ -548,9 +602,15 @@ namespace DarkWoods.EditorTools
             foreach(var _ in Encounter("E2",new Vector3(-6,6.06f,51)))yield return null;
             foreach(var _ in Switch("R1"))yield return null;
             Stone(stones[1]);
-            foreach(var _ in Encounter("P2W",new Vector3(112,.05f,0)))yield return null;
-            foreach(var b in port.船上核心)Stone(b);for(int j=0;j<6;j++)yield return null;
-            Check(Flag("P2")&&port.甲板炮.All(g=>!g.enabled),"ship clear");
+            walkedGates.Add(port.遭遇.Single(e=>e.编号=="P2W").波次);
+            Place(new Vector3(112,.05f,0));
+            for(int i=0;i<12;i++)yield return null;
+            var whale=Object.FindFirstObjectByType<Leviathan>();
+            Check(whale && whale.Alive && port.甲板炮.All(g=>!g.enabled) &&
+                port.船上核心.All(c=>!c.gameObject.activeSelf),"Leviathan replaces escorts");
+            typeof(HypnosPort).GetMethod("DevShipAdvance",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(port,new object[]{true});
+            for(int j=0;j<6;j++)yield return null;
+            Check(Flag("P2W") && Flag("P2") && !whale,"Leviathan route clear");
             foreach(var _ in Encounter("E3",new Vector3(52,.1f,54)))yield return null;
             foreach(var _ in Encounter("E5",new Vector3(103,.09f,70)))yield return null;
             foreach(var _ in Encounter("E4",new Vector3(52,.1f,96)))yield return null;
@@ -573,13 +633,14 @@ namespace DarkWoods.EditorTools
             Place(port.塔门.position+Vector3.back*1.6f);
             for(int i=0;i<15;i++)yield return null;
             Check(Flag("P4"),"arrived");
+            Check(walkedGates.SequenceEqual(listedGates),"主门定位顺序与实际通行路线一致（含外堤支线）");
             var hud=hero.GetComponent<HunterHUD>();
             var heard=(System.Collections.Generic.HashSet<string>)typeof(HunterHUD).GetField("heard",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(hud);
             Check(new[]{"P1","P2","P3"}.All(key=>heard.Contains(key)),"Sonny first encounter keys");
             Check(port.开关.All(c=>heard.Contains("gate/"+c.编号)),"Sonny opens only");
             for(int i=0;i<660;i++)yield return null;
             Companion("end");
-            foreach(var r in port.遭遇)if(r.波次.Reward)Chest(r.波次.Reward,r.编号+" 回查");
+            foreach(var r in port.遭遇)if(r.编号!="P2W" && r.波次.Reward)Chest(r.波次.Reward,r.编号+" 回查");
             Check(port.闸门.Where(s=>Flag(s.解除条件)).All(s=>s.防爆门.activeSelf && s.防爆门.GetComponent<PassageDoor>().FullyOpen),"已解锁防爆闸保持激活且到位");
             PathTest("B",V(52,67),V(52,72),V(55,80),V(52,89),V(50.5f,105),V(50.5f,108),V(35,108),V(27,106),V(18,108),V(0,108),
                 V(-14,108),V(-27,108),V(-43,108),V(-56,108),V(-56,131),V(-55,142),V(-44,142),V(-14,142),V(-1,142),V(-1,155),V(0,167),V(0,194));
@@ -592,7 +653,8 @@ namespace DarkWoods.EditorTools
 
             PathTest("spillway",V(-104,222),V(-104,230),V(-104,242),V(-104,250));
             PathTest("C",V(0,210),V(-38,210),V(-56,210),V(-65,210),V(-75,205.5f),V(-85,209),V(-104,210));
-            PathTest("D",V(-104,262),V(-101,252),V(-93,251.5f),V(-90,259),V(-85,262),V(-81,262),V(-71,266),V(-66,278),V(-69,290),V(-67,296),V(-60,300),V(-49,301),V(-31,301),V(-17,301),V(-10,295),V(0,294));
+            // 档案坡道两侧都有栏墙。上坡到 B3 台面前，再原路下坡从东侧通往引桥。
+            PathTest("D",V(-104,262),V(-101,252),V(-93.5f,250),V(-93.5f,270.7f),V(-94.7f,270.7f),V(-93.5f,270.7f),V(-93.5f,250),V(-89.8f,250),V(-90,259),V(-85,262),V(-81,262),V(-71,266),V(-66,278),V(-69,290),V(-67,296),V(-60,300),V(-49,301),V(-31,301),V(-17,301),V(-10,295),V(0,294));
             PathTest("E",V(0,210),V(0,260),V(0,277),V(0,298),V(0,310));
         }
     }

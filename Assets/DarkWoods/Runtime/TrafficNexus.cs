@@ -65,6 +65,14 @@ namespace DarkWoods
             return Mathf.Abs(p.y)<4 && ((x<=X && z>=Z-.15f && z<=Z+4.70f) ||
                                       (z<=Z && x>=X-.15f && x<=X+4.70f));
         }
+        // Player-only boundaries leave the incoming traffic lanes open for vehicles.
+        internal Vector3 LimitPlayer(Vector3 p,Vector3 step)
+        {
+            var next=p+step-Origin;
+            next.x=Mathf.Clamp(next.x,-X-5.2f,X+5.2f);
+            next.z=Mathf.Clamp(next.z,-Z-5.2f,Z+5.2f);
+            return Origin+next-p;
+        }
         public bool InJunction(Vector3 p)
         {
             p-=Origin;

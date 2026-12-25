@@ -21,6 +21,26 @@ namespace DarkWoods
     [CreateAssetMenu(menuName="极性/玩家与战斗数值")]
     public class PlayerBalance : ScriptableObject
     {
+        // 枚举值与背包物品编号一致，两个下拉框只列出本色可用的枪械。
+        public enum RedGun
+        {
+            置壹算子=(int)Item.红枪, 壹之反转=(int)Item.壹之反转, 沙漠之蝎=(int)Item.沙漠之蝎红,
+            远望=(int)Item.红狙, 红色步枪=(int)Item.红色步枪
+        }
+        public enum BlueGun
+        {
+            归零算子=(int)Item.蓝枪, 零之顺转=(int)Item.零之顺转, 沙漠之蝎=(int)Item.沙漠之蝎蓝,
+            远望=(int)Item.蓝狙, 蓝色步枪=(int)Item.蓝色步枪
+        }
+        public enum StartingSlot { 红色枪械, 蓝色枪械, 刀 }
+        [Header("初始装备")]
+        public RedGun 默认红色枪械=RedGun.置壹算子;
+        public BlueGun 默认蓝色枪械=BlueGun.归零算子;
+        public StartingSlot 开局手持武器=StartingSlot.红色枪械;
+        [Min(0), Tooltip("红、蓝各自携带的备用弹药数量，不含已装入弹匣的子弹。")]
+        public int 每色初始备弹=24;
+
+        [Header("战斗界面"), Min(0)] public float 敌人标签显示距离 = 18f;
         [Header("生命与移动")]
         public float 生命上限=100, 体力上限=100, 奔跑每秒消耗=12, 跳跃消耗=20, 每秒恢复=16;
         public Vector3 持枪走跑蹲=new Vector3(3.3f,6.5f,1.9f), 持刀走跑蹲=new Vector3(3.9f,6.5f,2.3f);
@@ -57,7 +77,7 @@ namespace DarkWoods
         [Min(0)] public float 滑铲体力消耗 = 15f, 滑铲冷却 = .85f;
         [Header("护盾与武器")]
         public float 正面防护角度=120, 直线弹消耗=15, 追踪弹消耗=25, 破盾时长=1.5f;
-        public int 弹匣容量=12, 每色初始备弹=24;
+        public int 弹匣容量=12;
         public WeaponSettings 远望红=Marksman(), 远望蓝=Marksman();
         static WeaponSettings Marksman() => new WeaponSettings { damage=85,headshot=3,magCapacity=5,rpm=44.44f,recoil=.14f,draw=1,dropStart=90,dropEnd=165,minDamage=.84f,reload=2.8f,emptyReload=2.8f };
         [Min(2)] public float 港区重摔高度=8;

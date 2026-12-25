@@ -37,6 +37,7 @@ Shader "DarkWoods/Studio/KV2 Lit"
                 float4 _Tint,_Finish;
             CBUFFER_END
             float4 _KV2Fire,_GuardSource,_GuardPhase;
+            float _RedChannel;
             float4x4 _GLocal,_KV2GunFromWorld;
             float4 _JointsL[20],_KV2Contact[8];
             static const float3 lumaWeights=float3(.2126,.7152,.0722);
@@ -166,6 +167,7 @@ Shader "DarkWoods/Studio/KV2 Lit"
                 float neutral=skin?grey:.018+.406*grey+.141*sqrt(grey);
                 // Keep the original cobalt hue across compressed mip levels.
                 float3 lacquer=albedo*min(1.37,.19/max(.01,grey));
+                lacquer=lerp(lacquer, float3(lacquer.b, .48*lacquer.g, lacquer.r), _RedChannel);
                 return skin ? lerp(albedo,grey.xxx,.17) : lerp(neutral.xxx,lacquer,blue);
             }
 
@@ -176,6 +178,9 @@ Shader "DarkWoods/Studio/KV2 Lit"
                 float blue;
                 float light=(skin || cuff)?0.:dot(tex2D(_Emission,i.uv).rgb,lumaWeights);
                 float3 base=cuff ? _Tint.rgb : paint(tex2D(_MainTex,i.uv).rgb,skin,light,blue);
+                float3 fieldTint=lerp(float3(.016,.32,1.),float3(1.,.064,.033),_RedChannel);
+                if(cuff && base.b>base.r && base.b>base.g)
+                    base=lerp(base,float3(base.b,base.g*.42,base.r),_RedChannel);
                 float3 ts=tex2D(_Normals,i.uv).rgb*2-1;
                 float3 orm=cuff?float3(.91,_Finish.xy):skin?float3(1,_Part>3.5?.34:.61,0):tex2D(_ORM,i.uv).rgb;
                 float coat=cuff?.02:skin?.10:tex2D(_Coat,i.uv).r;
@@ -205,11 +210,11 @@ Shader "DarkWoods/Studio/KV2 Lit"
                     float power=_GuardSource.w;
                     float grazing=pow(1.-saturate(dot(n,v)),3.);
                     c+=base*_Finish.z*(.022+pow(saturate(power),1.4)*3.1);
-                    c+=float3(.016,.32,1.)*power*(.009+.122*grazing+.055*saturate(-nv.x-nv.z));
+                    c+=fieldTint*power*(.009+.122*grazing+.055*saturate(-nv.x-nv.z));
                     float3 local=TransformWorldToObject(i.world);
                     float2 lightBox=max(float2(0.,0.),abs(local.xz+float2(0.,.045))-float2(.009,.001));
                     float wrap=exp2(-174.*length(lightBox))*step(.009,-local.y);
-                    c+=float3(.014,.32,1.)*wrap*power*(.91+.09*sin(_GuardPhase.x*5.))*.48;
+                    c+=fieldTint*wrap*power*(.91+.09*sin(_GuardPhase.x*5.))*.48;
                     return float4(c,1.);
                 }
                 // Skin and coated metal catch the large west window differently.
@@ -251,7 +256,7 @@ Shader "DarkWoods/Studio/KV2 Lit"
                     float face=saturate(.23+.91*nloc.z-.37*nloc.x+.19*nloc.y);
                     float scatter=1.-smoothstep(.155,.351,length(loc));
                     float fieldLight=_GuardSource.w*scatter*(.029+.24*face+.77*graze);
-                    c+=float3(.025,.348,1.)*(fieldLight+.107*lit);
+                    c+=lerp(float3(.025,.348,1.),float3(1.,.085,.04),_RedChannel)*(fieldLight+.107*lit);
                 }
                 return float4(c,1.);
             }

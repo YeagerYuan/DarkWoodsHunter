@@ -46,11 +46,10 @@ namespace DarkWoods.EditorTools
             };
         }
 
-        [MenuItem("工具/新手关美术/04 重新输出巨构预览")]
         static void Preview()
         {
             RequireTarget();
-            EditorApplication.ExecuteMenuItem("工具/巨构重构/2 输出预览截图");
+            MegastructureRebuild.CapturePreviews();
         }
 
         static void RequireTarget()
@@ -59,7 +58,6 @@ namespace DarkWoods.EditorTools
                 throw new InvalidOperationException("请先在编辑模式打开新手教程关_巨构版。");
         }
 
-        [MenuItem("工具/新手关美术/05 游戏相机截图与性能采样")]
         public static void Review()
         {
             RequireTarget();

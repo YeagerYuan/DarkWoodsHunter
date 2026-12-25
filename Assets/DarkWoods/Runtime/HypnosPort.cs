@@ -8,7 +8,7 @@ namespace DarkWoods
 {
     // All references are local to the authored scene. No changes to the open-world progress save.
     [DisallowMultipleComponent,AddComponentMenu("黑暗森林/修普诺斯港/通路与战斗")]
-    public sealed class HypnosPort : MonoBehaviour
+    public sealed partial class HypnosPort : MonoBehaviour
     {
         [Serializable] public sealed class Volume
         {
@@ -90,6 +90,7 @@ namespace DarkWoods
         float armedAt;
         bool live;
         int shipStage;
+        internal bool ShipBattle => active?.编号=="P2W" || (Met("P2W") && !Met("P2") && shipStage!=0);
         internal bool Met(string id)=>string.IsNullOrEmpty(id)||done.Contains(id);
         [Header("港区镜头")]
         [Tooltip("仅调整本关的战斗相机。关闭后沿用通用战斗后处理。")]
@@ -138,8 +139,12 @@ namespace DarkWoods
         {
             hero=Hunter.Current;
             if(!hero || hero.gameObject.scene!=gameObject.scene) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            foreach(var core in 船上核心)if(core)core.DevShipCore=true;
+#endif
             if(hero.TryGetComponent<HunterHUD>(out var hud))hud.JoinPort();
             HypnosTransit.Restore(this,hero);
+            SetUpBossRoute();
             hero.eye.clearFlags=CameraClearFlags.Skybox;
             hero.eye.farClipPlane=505f;
             ApplyLook();
@@ -161,9 +166,9 @@ namespace DarkWoods
                 g.drive=RaiseShutter(g.防爆门,g.开启秒数,!live);
             }
             foreach(var c in 开关)if(c.按钮)Set(c.按钮.gameObject,Met(c.前提)&&!Met(c.编号));
-            foreach(var core in 船上核心)if(core)Set(core.gameObject,Met("P2W")&&!Met("P2"));
+            foreach(var core in 船上核心)if(core)Set(core.gameObject,!UsesWhale && Met("P2W")&&!Met("P2") && core.Remaining>0);
             if(Met("P2"))SetGuns(0);
-            if(Met("P2W")&&!Met("P2"))SetGuns(3);
+            if(!UsesWhale && Met("P2W")&&!Met("P2"))SetGuns(3);
         }
         // The existing port shutters are a single moving assembly, including their own BoxCollider.
         internal static PassageDoor RaiseShutter(GameObject panel,float seconds,bool restored)
@@ -205,7 +210,8 @@ namespace DarkWoods
             if(hero.health<=0 || p.y<落水高度)
             {
                 if(hero.health>0)hero.Kill(p.x>73 && p.z<52?"落入外海":"坠落");
-                if(active!=null && active.波次)active.波次.ResetEncounter();
+                if(whale)EndWhale(!whale.Alive && whale.State==Leviathan.Stage.下潜);
+                else if(active!=null && active.波次)active.波次.ResetEncounter();
                 active=null;if(shipStage!=0)SetGuns(0);
                 return;
             }
@@ -214,13 +220,18 @@ namespace DarkWoods
                     Finish(c.编号);
                     hero.portHUD?.Cue(HunterHUD.PortCue.Door,"gate/"+c.编号);
                 }
+            if(whale)
+            {
+                if(whale.State==Leviathan.Stage.击破)EndWhale(true);
+                return;
+            }
             if(active!=null && active.波次.Unlocked)
             {
                 string id=active.编号;
                 active=null;
                 Finish(id);
             }
-            if(Met("P2W")&&!Met("P2"))
+            if(!UsesWhale && Met("P2W")&&!Met("P2"))
             {
                 bool destroyed=船上核心.Length>0;
                 foreach(var core in 船上核心)if(core && core.Remaining>0)destroyed=false;
@@ -234,6 +245,7 @@ namespace DarkWoods
                 foreach(var r in 遭遇)
                 {
                     if(!r.波次||!Met(r.前提)||Met(r.编号)||!r.触发区.Contains(p))continue;
+                    if(UsesWhale && r.编号=="P2W"){StartWhale(r);return;}
                     active=r;
                     if(r.编号=="P2W")hero.portHUD?.Cue(HunterHUD.PortCue.Deck,"P2");
                     r.波次.Activate();

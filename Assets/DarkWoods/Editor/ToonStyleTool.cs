@@ -10,7 +10,6 @@ namespace DarkWoods.EditorTools
         const string ToonShaderName = "DarkWoods/Toon Surface";
         const string UrpLitName = "Universal Render Pipeline/Lit";
 
-        [MenuItem("工具/渲染风格/应用全项目三渲二风格", false, 50)]
         public static void ApplyProjectToonStyle()
         {
             var toon = Shader.Find(ToonShaderName);
@@ -154,7 +153,6 @@ namespace DarkWoods.EditorTools
             }
         }
 
-        [MenuItem("工具/渲染风格/恢复标准 URP Lit 材质", false, 51)]
         public static void RestoreUrpLit()
         {
             var lit = Shader.Find(UrpLitName);

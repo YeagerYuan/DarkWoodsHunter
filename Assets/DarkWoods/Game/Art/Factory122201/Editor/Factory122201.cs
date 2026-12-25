@@ -149,21 +149,21 @@ namespace DarkWoods
             Box(wall,"过梁","Concrete",d,(h+3.9f)/2,3.05f,.58f,h-3.9f,10.1f,true);
             var main=Door(root,"主门",d,0,2);
             Door(root,"次门",d,6.8f,1.3f);
+            main.波次.Add(new GateWave{名称="警戒"});
+            main.波次.Add(new GateWave{名称="增援"});
             if(i==0) Sort(root,main);
             if(i==1) AssemblyLine(root,main);
             if(i==2) Service(root,main);
-            main.波次.Add(new GateWave{名称="警戒"});
-            main.波次.Add(new GateWave{名称="增援"});
         }
 
         static void Unit(MonsterGate gate,int wave,string model,float d,float z,float floor=0,bool fixedPoint=false)
         {
-            var t=Node(gate.transform.parent,$"第{wave}波 · {model} · {gate.绑定的出生点.Count+1}",d,floor+.85f,z);
+            var groups=gate.波次[wave-1].怪物清单;
+            var t=Node(gate.transform.parent,$"出生位置 {wave}-{groups.Count+1}",d,floor+.85f,z);
             t.localRotation=Quaternion.Euler(0,90,0);
-            var point=t.gameObject.AddComponent<EncounterSpawnPoint>();
-            point.怪物清单[0]=new EncounterMonster {
-                所属波次=wave, 怪物类型=Load<MonsterData>("Data/DA_Drone_"+model+".asset"), 允许移动=!fixedPoint };
-            gate.绑定的出生点.Add(point);
+            t.gameObject.AddComponent<EncounterSpawnPoint>();
+            groups.Add(new GateGroup {
+                怪物=Load<MonsterData>("Data/DA_Drone_"+model+".asset"), 出生位置=t, 允许移动=!fixedPoint });
         }
 
         static void Supply(Transform root,float d,float z)

@@ -231,7 +231,6 @@ namespace DarkWoods.EditorTools
             finally{UnityEngine.Object.DestroyImmediate(root);}
         }
 
-        [MenuItem("黑暗森林/美术/重新装配回身燕与交通中枢白底定稿")]
         public static void Run()
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("请退出播放再装配");

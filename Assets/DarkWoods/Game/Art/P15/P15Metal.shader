@@ -11,6 +11,8 @@ Shader "DarkWoods/P15 Foundry"
   _Scale("Repeats per metre",Float)=.25
   _Molten("Magma",Float)=0
   _Optic("Lens",Float)=0
+  [HideInInspector]_Burn("Furnace breakup",Float)=0
+  [HideInInspector]_Fracture("Fracture",Float)=0
  }
  SubShader {
   Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
@@ -32,7 +34,7 @@ Shader "DarkWoods/P15 Foundry"
    TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
    TEXTURE2D(_Wear);SAMPLER(sampler_Wear);
    CBUFFER_START(UnityPerMaterial)
-    half4 _BaseColor,_Glow;float _Metallic,_Rough,_Weather,_Scale,_Molten,_Optic;
+    half4 _BaseColor,_Glow;float _Metallic,_Rough,_Weather,_Scale,_Molten,_Optic,_Burn,_Fracture;
    CBUFFER_END
    struct V{float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 p:TEXCOORD1;float3 n:TEXCOORD2;half fog:TEXCOORD3;half3 light:TEXCOORD4;};
    V vert(float3 p:POSITION,float3 n:NORMAL){
@@ -84,6 +86,18 @@ Shader "DarkWoods/P15 Foundry"
     }
     s.smoothness=saturate(1-_Rough-_Weather*(wear.g*.21+.09*(wear.r-.5)));s.normalTS=half3(0,0,1);s.occlusion=ao;s.alpha=1;
     s.emission=_Glow.rgb;
+    if(_Fracture>0){
+      float2 rock=i.p.xz+i.p.y*float2(.67,-.84);
+      float grime=coalNoise(rock*2.8);
+      if(_Metallic<.1){
+        float chips=coalNoise(rock*32.)+.33*coalNoise(rock*63.);
+        float speck=smoothstep(.74,.97,chips);
+        float aggregate=.41+.37*grime+.32*chips-.4*speck;
+        s.albedo=lerp(s.albedo,float3(.4,.378,.349)*ao,.48)*aggregate;
+      }
+      float edge=saturate(.64-i.p.y+.33*grime);
+      s.emission+=float3(1.48,.035,.01)*edge*(_Fracture-1.);
+    }
     // Secondary light reflected from refractory brick onto the underside.
     float indirect=smoothstep(3.56,4.17,h)*(1-smoothstep(4.24,5.91,h));
     indirect*=(1-smoothstep(2.3,3.21,length(i.world.xz)))*saturate(.74-.5*n.y);
@@ -142,6 +156,13 @@ Shader "DarkWoods/P15 Foundry"
      float sky=smoothstep(.45,.76,r.y)*(.078+.28*fresnel);
      float glint=pow(saturate(dot(r,normalize(ray+float3(.11,-.1,.04)))),520);
      c.rgb+=sheen*(sky+streak*.87+glint*3.8+.012)*(1-.26*shadow);
+    }
+    if(_Burn>0){
+     float2 uv=i.p.xz+i.p.y*float2(.68,-.83);
+     float crust=.62*coalNoise(uv*1.7)+.27*coalNoise(uv*6.5)+.11*coalNoise(uv*29.);
+     float edge=crust+coalHash(floor(i.pos.xy))*.17-1.18*_Burn;
+     clip(edge);
+     c.rgb+=float3(3.,.48,.05)*saturate(1.-edge*12.)*saturate(_Burn*6.);
     }
     c.rgb=MixFog(c.rgb,i.fog);return c;
    }

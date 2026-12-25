@@ -27,7 +27,6 @@ namespace DarkWoods
         [NonSerialized]public int wave,teamKills;
         public Quaternion EntryRotation { get; private set; }
         Hunter player; readonly Queue<MonsterData> pending=new Queue<MonsterData>();readonly List<Monster> tracked=new List<Monster>();
-        EncounterSpawnPoint[] encounterPoints = Array.Empty<EncounterSpawnPoint>();
 
         internal MassOrb ActiveMassOrb;
         internal readonly MassOrb[] FlyingMassOrbs = new MassOrb[2];
@@ -37,7 +36,10 @@ namespace DarkWoods
         // 灰潮港的街区子场景与主场景属于同一个世界。
         bool InWorld(GameObject o)=>o.scene==gameObject.scene||HarbourWorld.SameWorld(o,gameObject);
         public void RefreshObjects()=>objects=FindObjectsByType<ArenaObject>(FindObjectsInactive.Exclude,FindObjectsSortMode.None).Where(o=>InWorld(o.gameObject)).ToArray();
+        internal Leviathan Whale {get; set;}
         void Awake(){
+            Whale=GetComponent<Leviathan>();
+            if(IsPolarity && gameObject.scene.name!="零号摄影棚")gameObject.AddComponent<BattleScore>();
             FreeExplore=gameObject.scene.path==HarbourScene;
             NexusBattle=gameObject.scene.path==NexusScene;
             UsesMonsterGates = FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(g => InWorld(g.gameObject));
@@ -54,14 +56,15 @@ namespace DarkWoods
             RefreshObjects();
             UsesMonsterGates = FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(g => InWorld(g.gameObject));
             tracked.AddRange(FindObjectsByType<Monster>(FindObjectsSortMode.None));
-            foreach(var point in objects.Where(o=>o.类型==Role.怪物布设&&o.波次==0))FromPoint(point);
-            if(训练场补给&&!objects.Any(o=>o.类型==Role.弹药桌)&&library.补给台){var table=Instantiate(library.补给台,spawnPosition+player.transform.forward*2+player.transform.right*1.5f,player.transform.rotation);RefreshObjects();}
-            if(mode==Mode.白盒)Whitebox(0);
-            foreach (var gate in FindObjectsByType<MonsterGate>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if (InWorld(gate.gameObject)) gate.BindSpawnPoints();
-            encounterPoints = FindObjectsByType<EncounterSpawnPoint>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-                .Where(p => InWorld(p.gameObject)).ToArray();
-            foreach (var point in encounterPoints) point.Initialize(this);
+            if(!UsesMonsterGates)foreach(var point in objects.Where(o=>o.类型==Role.怪物布设&&o.波次==0))FromPoint(point);
+            // 旧版铸造场也可能开启训练场补给，始终以场景实际摆放为准。
+            if(训练场补给 && gameObject.scene.path!=P15Layout.ScenePath &&
+               !objects.Any(o=>o.类型==Role.弹药桌) && library.补给台)
+            {
+                Instantiate(library.补给台,spawnPosition+player.transform.forward*2+player.transform.right*1.5f,player.transform.rotation);
+                RefreshObjects();
+            }
+            if(!UsesMonsterGates && mode==Mode.白盒)Whitebox(0);
             next=Time.time+波次延迟;
         }
         void Whitebox(int index){
@@ -71,7 +74,15 @@ namespace DarkWoods
         }
         public void SetMode(int m){if(FreeExplore||UsesMonsterGates)return;if(mode==Mode.白盒){Whitebox(m);return;}if(mode!=Mode.极性战斗&&mode!=Mode.白盒)return;刷怪模式=m;手工波次=false;foreach(var e in tracked)if(e)Destroy(e.gameObject);tracked.Clear();pending.Clear();wave=0;started=false;next=Time.time+.25f;}
         public Monster Spawn(MonsterData m,Vector3 pos){
-            if(!m||!m.外观)return null;var o=Instantiate(m.外观,pos,Quaternion.identity);var unit=o.GetComponent<Monster>();if(!unit)unit=o.AddComponent<Monster>();unit.data=m;unit.health=m.生命;unit.dummy=m.name.Contains("Dummy");tracked.Add(unit);return unit;
+            if(!m||!m.外观)return null;
+            var o=Instantiate(m.外观,pos,Quaternion.identity);
+            var unit=o.GetComponent<Monster>();
+            if(!unit)unit=o.AddComponent<Monster>();
+            unit.data=m;
+            unit.PlaceBaseOnGround();
+            unit.health=m.生命;unit.dummy=m.name.Contains("Dummy");
+            tracked.Add(unit);
+            return unit;
         }
         void FromPoint(ArenaObject p){var unit=Spawn(p.怪物,p.transform.position);if(unit){unit.transform.rotation=p.transform.rotation;if(p.生命覆写>0)unit.health=p.生命覆写;}}
         Vector3 Point(){
@@ -96,6 +107,7 @@ namespace DarkWoods
         internal void DevDiscardPending()=>pending.Clear();
 #endif
         void Update(){
+            if(Time.timeScale<=0)return;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 if(DevDebugController.FrozenAI)return;
 #endif
@@ -119,7 +131,7 @@ if(DevDebugController.FrozenAI)return;
         {
             if(boss && !tracked.Contains(boss))tracked.Add(boss);
         }
-        public Monster Boss=>tracked.FirstOrDefault(m=>m&&m.Major);
+        public Monster Boss=>tracked.FirstOrDefault(m=>m&&m.Major&&!m.EnteringFurnace);
         public ArenaObject Nearby(Hunter p){
             var ray=new Ray(p.eye.transform.position,p.eye.transform.forward);
             float reach = p.ThirdPersonPreview

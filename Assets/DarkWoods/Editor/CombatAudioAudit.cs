@@ -31,7 +31,6 @@ namespace DarkWoods.EditorTools
             if (!ok) throw new InvalidOperationException("战斗声音检查失败　" + message);
         }
 
-        [MenuItem("黑暗森林/验证/战斗音效与步态")]
         public static void Verify()
         {
             var library = AssetDatabase.LoadAssetAtPath<GameLibrary>("Assets/DarkWoods/Game/游戏资源.asset");
@@ -114,7 +113,6 @@ namespace DarkWoods.EditorTools
             Require(Step(0) == 0, "恢复操作时播放过期脚步");
         }
 
-        [MenuItem("黑暗森林/验证/运行中试听敌方发弹")]
         public static void VerifyLaunchInPlayMode()
         {
             var h = Hunter.Current;

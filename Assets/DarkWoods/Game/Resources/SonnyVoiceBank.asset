@@ -12,9 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4c3931d128652544bb33ce2e4dce75e9, type: 3}
   m_Name: SonnyVoiceBank
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.SonnyVoiceBank
-  "\u5165\u6E2F\u53F0\u8BCD": "\u5170\uFF0C\u770B\u89C1\u8FDC\u5904\u90A3\u5EA7\u5854\u4E86\u5417\uFF1F\u90A3\u662F**\u4FEE\u666E\u8BFA\u65AF\u5854**\u3002\u4EBA\u7C7B\u6700\u540E\u7684\u68A6\uFF0C\u90FD\u9501\u5728\u91CC\u9762\u3002\u6211\u4EEC\u5F97\u53BB\u90A3\u513F\u3002"
+  "\u5165\u6E2F\u53F0\u8BCD": "\u5170\uFF0C\u770B\u89C1\u8FDC\u5904\u90A3\u5EA7\u5854\u4E86\u5417\uFF1F\u90A3\u662F**\u4FEE\u666E\u8BFA\u65AF\u5854**\u3002"
   "\u7248\u672C":
   - "\u540D\u79F0": "01  \u65E7\u5408\u91D1 \xB7 \u4F4E\u58F0\u8FD1\u8BB2"
+    "\u901A\u7528\u97F3\u8272": {fileID: 0}
     "\u5854\u7684\u4ECB\u7ECD": {fileID: 8300000, guid: 9e83c8b529a8f684d95f29a2f2753254, type: 3}
     "\u6E2F\u533A\u5BF9\u8BDD":
     - {fileID: 8300000, guid: 50c005babcdcaa84b8f46886db3c79f1, type: 3}
@@ -27,6 +28,7 @@ MonoBehaviour:
     "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 0.84
     "\u6559\u5B66\u97F3\u91CF": 0.37
   - "\u540D\u79F0": "02  \u56DE\u8EAB\u71D5 \xB7 \u8F7B\u76C8\u660E\u4EAE"
+    "\u901A\u7528\u97F3\u8272": {fileID: 0}
     "\u5854\u7684\u4ECB\u7ECD": {fileID: 8300000, guid: 3606267c295a8544aa68723d3004e748, type: 3}
     "\u6E2F\u533A\u5BF9\u8BDD":
     - {fileID: 8300000, guid: a26211b7af4d840429c4ad24d37debab, type: 3}
@@ -39,6 +41,7 @@ MonoBehaviour:
     "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 1.15
     "\u6559\u5B66\u97F3\u91CF": 0.37
   - "\u540D\u79F0": "03  \u77ED\u6CE2 \xB7 \u65E7\u7535\u53F0"
+    "\u901A\u7528\u97F3\u8272": {fileID: 0}
     "\u5854\u7684\u4ECB\u7ECD": {fileID: 8300000, guid: 0db6ca4de0bf63f4b90c904bb2f8da58, type: 3}
     "\u6E2F\u533A\u5BF9\u8BDD":
     - {fileID: 8300000, guid: 2cb5bf68d950e7249892c202fd96ea23, type: 3}
@@ -51,6 +54,7 @@ MonoBehaviour:
     "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 0.96
     "\u6559\u5B66\u97F3\u91CF": 0.37
   - "\u540D\u79F0": "04  \u65E7\u7248 \xB7 \u7535\u5B50\u97F3\u8282"
+    "\u901A\u7528\u97F3\u8272": {fileID: 0}
     "\u5854\u7684\u4ECB\u7ECD": {fileID: 0}
     "\u6E2F\u533A\u5BF9\u8BDD":
     - {fileID: 0}
@@ -63,6 +67,7 @@ MonoBehaviour:
     "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 1
     "\u6559\u5B66\u97F3\u91CF": 0.37
   - "\u540D\u79F0": "05  \u63A0\u71D5 \xB7 \u77ED\u5541\u557E"
+    "\u901A\u7528\u97F3\u8272": {fileID: 8300000, guid: d7340f15f4555ddf8d7bf87bbd452bc0, type: 3}
     "\u5854\u7684\u4ECB\u7ECD": {fileID: 8300000, guid: d7340f15f4555ddf8d7bf87bbd452bc0, type: 3}
     "\u6E2F\u533A\u5BF9\u8BDD":
     - {fileID: 8300000, guid: 2e17ea9f247c50af86220d917f001028, type: 3}
@@ -75,6 +80,7 @@ MonoBehaviour:
     "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 1
     "\u6559\u5B66\u97F3\u91CF": 0.37
   - "\u540D\u79F0": "06  \u94DC\u82AF \xB7 \u673A\u68B0\u5171\u9E23"
+    "\u901A\u7528\u97F3\u8272": {fileID: 8300000, guid: d6a42f11e7b05b3ea8c4a70b9a1cbc8d, type: 3}
     "\u5854\u7684\u4ECB\u7ECD": {fileID: 8300000, guid: d6a42f11e7b05b3ea8c4a70b9a1cbc8d, type: 3}
     "\u6E2F\u533A\u5BF9\u8BDD":
     - {fileID: 8300000, guid: f6841b958763579292e962cfcf4a0402, type: 3}
@@ -87,6 +93,7 @@ MonoBehaviour:
     "\u6559\u5B66\u7535\u5B50\u97F3\u9AD8": 1
     "\u6559\u5B66\u97F3\u91CF": 0.37
   - "\u540D\u79F0": "07  \u6F6E\u6C50 \xB7 \u6C14\u606F\u53CC\u97F3"
+    "\u901A\u7528\u97F3\u8272": {fileID: 8300000, guid: 561c2ff39d2b5659a8efc54512ed2b0a, type: 3}
     "\u5854\u7684\u4ECB\u7ECD": {fileID: 8300000, guid: 561c2ff39d2b5659a8efc54512ed2b0a, type: 3}
     "\u6E2F\u533A\u5BF9\u8BDD":
     - {fileID: 8300000, guid: f70939de91105eea94fa51e2e7133e2e, type: 3}

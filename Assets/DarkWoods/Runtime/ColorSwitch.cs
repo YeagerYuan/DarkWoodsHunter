@@ -13,6 +13,7 @@ namespace DarkWoods
         public bool Shoot(int gunColor)
         {
             if (!isActiveAndEnabled || gunColor != (int)颜色) return false;
+            if (!SonnySignals.AllowSwitch(Hunter.Current,this)) return false;
             bool activated = false;
 
             if (绑定门 != null)

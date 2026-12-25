@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.UIElements;
 using UnityEngine.Rendering.Universal;
 
 namespace DarkWoods
@@ -27,28 +26,6 @@ namespace DarkWoods
         internal float HarbourFov(float angle) =>
             2*Mathf.Rad2Deg*Mathf.Atan(Mathf.Tan(angle*.5f*Mathf.Deg2Rad)/Magnification)-2*Mathf.Clamp01(1-(Time.time-defenseTime)*8)*(absorbed?1:0)-recoil*18;
     }
-    public partial class HunterHUD
-    {
-        bool harbourHints;
-        // Keep the shortcut panel clear of the hands, even after a Game view resize.
-        internal void ArrangeHarbourHints()
-        {
-            harbourHints = true;
-            var hints = battle.Q("hints");
-            if (hints == null) return;
-            hints.style.right = StyleKeyword.Auto;
-            hints.style.width = 456;
-            void PositionHints(float width)
-            {
-                bool stack = width < 1180;
-                hints.style.left = stack ? 24 : 271;
-                hints.style.bottom = stack ? 161 : 25;
-            }
-            PositionHints(battle.resolvedStyle.width);
-            battle.RegisterCallback<GeometryChangedEvent>(e => PositionHints(e.newRect.width));
-        }
-    }
-
     [DefaultExecutionOrder(-10)]
     public sealed class HarbourView : MonoBehaviour
     {
@@ -128,7 +105,6 @@ namespace DarkWoods
             if(!hunter || hunter.gameObject.scene!=gameObject.scene){enabled=false;return;}
             hunter.BaseFov = 垂直视角;
             hunter.HarbourArrival(入场仰角);
-            if (hunter.TryGetComponent<HunterHUD>(out var hud)) hud.ArrangeHarbourHints();
             var eye=hunter.eye;
             eye.clearFlags=CameraClearFlags.Skybox;
             eye.farClipPlane=2200;

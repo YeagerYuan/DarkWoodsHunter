@@ -12,6 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c9a7c4d20975b93478bb6fab13641b54, type: 3}
   m_Name: "\u6E38\u620F\u8D44\u6E90"
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.GameLibrary
+  港区利维坦: {fileID: 11400000, guid: f9dfc59cf1ed0fb4c90058c69d4c07f6, type: 2}
+  利维坦白模: {fileID: 2100000, guid: d7d693c4b18b69b4c924e8f4593eda0c, type: 2}
   "\u73A9\u5BB6": {fileID: 11400000, guid: b420ca0be8a6b674abbfcf4a3b176f89, type: 2}
   "\u602A\u7269":
   - {fileID: 11400000, guid: b121cbf9791b0d64487b6574280b8400, type: 2}
@@ -25,6 +27,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c547b6234c149f9469f5bf3ec00b8a0f, type: 2}
   - {fileID: 11400000, guid: 33120c5707927a34385bcc5133f17a6c, type: 2}
   - {fileID: 11400000, guid: 086720d62b5796645905cb06bfefbe2b, type: 2}
+  - {fileID: 11400000, guid: f23fcccdf06646bdb9a4b5998cdb2527, type: 2}
+  - {fileID: 11400000, guid: 2c42db6cee58423f9501be8cb432062d, type: 2}
   "\u624B\u6301\u6A21\u578B":
   - {fileID: 3707393879581877634, guid: d18f94d33dadc4043896a91e8c717a7b, type: 3}
   - {fileID: 2116560033909105918, guid: e7da7f4e12a170c499743fdc4102c332, type: 3}
@@ -88,12 +92,13 @@ MonoBehaviour:
   - Boss_PillarOfLament
   - Trial_LamentStone
   - "\u5173\u5361\u4E00"
+  - "利维坦"
   "\u81EA\u5EFA\u5173\u5361\u8DEF\u5F84":
   - "Assets/DarkWoods/Game/Scenes/\u65B0\u624B\u6559\u7A0B\u5173.unity"
   - "Assets/DarkWoods/Game/Scenes/\u65B0\u624B\u6559\u7A0B\u5173_\u5DE8\u6784\u7248.unity"
   - "Assets/DarkWoods/Game/Scenes/\u4EA4\u901A\u4E2D\u5FC3.unity"
   - "Assets/DarkWoods/Game/Scenes/\u7070\u6F6E\u6E2F.unity"
   - "Assets/DarkWoods/Game/Scenes/\u4EA4\u901A\u4E2D\u67A2.unity"
-  - "Assets/DarkWoods/Game/Scenes/\u4fee\u666e\u8bfa\u65af\u6e2f.unity"
-  - "Assets/DarkWoods/Game/Scenes/\u4FEE\u666E\u8BFA\u65AF\u6E2F_\u91CD\u6784.unity"
+  - "Assets/DarkWoods/Game/Scenes/\u4FEE\u666E\u8BFA\u65AF\u6E2F.unity"
+  - "Assets/DarkWoods/Game/Scenes/\u4FEE\u666E\u8BFA\u65AF\u6E2F\uFF08\u539F\u7248\uFF09.unity"
   - "Assets/DarkWoods/Game/Scenes/\u96F6\u53F7\u6444\u5F71\u68DA.unity"

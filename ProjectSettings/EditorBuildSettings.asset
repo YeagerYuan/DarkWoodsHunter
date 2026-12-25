@@ -246,8 +246,8 @@ EditorBuildSettings:
     path: "Assets/DarkWoods/Game/Scenes/\u4EA4\u901A\u4E2D\u67A2.unity"
     guid: ffbcf0d3a5c0b7b42a99e73602191601
   - enabled: 1
-    path: "Assets/DarkWoods/Game/Scenes/\u4fee\u666e\u8bfa\u65af\u6e2f.unity"
-    guid: d6242bc18dea2565b332569334e23f49
+    path: "Assets/DarkWoods/Game/Scenes/\u4FEE\u666E\u8BFA\u65AF\u6E2F.unity"
+    guid: 5bf1a0a181b4f4467bccc08cef082a04
   - enabled: 1
     path: "Assets/DarkWoods/Game/Scenes/\u96F6\u53F7\u6444\u5F71\u68DA.unity"
     guid: b33ce7651ccc34205825f56972f51406
@@ -255,8 +255,11 @@ EditorBuildSettings:
     path: "Assets/DarkWoods/Game/Scenes/\u4FEE\u666E\u8BFA\u65AF\u6E2F_\u96E8\u540E\u9057\u57CE.unity"
     guid: 9b7dd7134a3214e35a91dfcf8788d6fa
   - enabled: 1
-    path: "Assets/DarkWoods/Game/Scenes/\u4FEE\u666E\u8BFA\u65AF\u6E2F_\u91CD\u6784.unity"
-    guid: 5bf1a0a181b4f4467bccc08cef082a04
+    path: "Assets/DarkWoods/Game/Scenes/\u4FEE\u666E\u8BFA\u65AF\u6E2F\uFF08\u539F\u7248\uFF09.unity"
+    guid: d6242bc18dea2565b332569334e23f49
+  - enabled: 1
+    path: "Assets/DarkWoods/Game/Scenes/利维坦.unity"
+    guid: b833d3391f3559748839c9bb6ef08c6c
   m_configObjects:
     com.unity.addressableassets: {fileID: 11400000, guid: 8a359052d73013046af0cccc79347d43, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

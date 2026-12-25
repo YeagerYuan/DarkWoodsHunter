@@ -79,7 +79,7 @@ namespace DarkWoods.Studio
             rig.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
             if(draw)rig.Sample(Take.Draw,1);
             air.Reset();
-            feedback.Reset();
+            feedback.Reset(hunter.slot);
             contact.Reset();
         }
 

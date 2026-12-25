@@ -16,9 +16,9 @@ namespace DarkWoods
             get
             {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                if (dev) return dev.Ammo;
+                if (dev && dev.Ammo) return true;
 #endif
-                return InStudio;
+                return InStudio || (pack!=null && pack.Count(Item.无限弹药装置)>0);
             }
         }
     }
@@ -69,15 +69,15 @@ namespace DarkWoods
             heading.Add(new Button(() => { h.tuning = false; h.Lock(true); }) { text = "收起   I" });
             studioTools.Add(heading);
             var rifle = new Button(() => { h.SelectStudioRifle(); OpenStudioTools(); })
-                { name = "studio-kv2", text = "KV2　·　06 双臂" };
-            rifle.EnableInClassList("current", h.HasStudioRifle);
+                { name = "studio-kv2", text = "KV2（蓝）　·　06 双臂" };
+            rifle.EnableInClassList("current", h.HasKV2 && h.slot == 1);
             studioTools.Add(rifle);
             var gait = new Button(() => { h.StudioUpright = !h.StudioUpright; OpenStudioTools(); })
             {
                 name = "studio-gait",
                 text = h.StudioUpright ? "切换步态　 抱枪移动  /  竖枪疾跑" : "切换步态　 持枪移动  /  抱枪疾跑"
             };
-            gait.SetEnabled(h.HasStudioRifle && !h.ThirdPersonPreview);
+            gait.SetEnabled(h.HasKV2 && !h.ThirdPersonPreview);
             studioTools.Add(gait);
             studioTools.Add(new Label("WASD 移动　左 Shift 疾跑　空格跳跃\n左 Ctrl 蹲下　疾跑中按下滑铲\n左键开火　右键举盾　R 换弹　Q 同色切枪")
                 { name = "studio-help" });
@@ -115,7 +115,7 @@ namespace DarkWoods
             row.AddToClassList("studio-row");
             var current = h.EquippedKind(slot);
             var select = new Button(() => { h.Select(slot); OpenStudioTools(); })
-                { text = (slot + 1) + "　 " + (current == Item.蓝色步枪 ? "KV2（蓝）" : current?.Label() ?? "空槽") };
+                { text = (slot + 1) + "　 " + (h.IsCarbine(slot) ? RifleName(slot) : current?.Label() ?? "空槽") };
             select.EnableInClassList("current", h.slot == slot);
             row.Add(select);
             var cycle = new Button(() =>
@@ -131,6 +131,8 @@ namespace DarkWoods
             studioTools.Add(row);
         }
 
+        static string RifleName(int slot) => slot == 0 ? "KV2（红）" : "KV2（蓝）";
+
         void UpdateStudioHUD(bool visible)
         {
             bool available = visible && !h.Frozen && !h.wheel;
@@ -139,7 +141,7 @@ namespace DarkWoods
             Show(studioHud, available && studioGuide);
             if (!available || !studioGuide || Time.unscaledTime < nextReadout) return;
             nextReadout = Time.unscaledTime + .05f;
-            string text = h.HasStudioRifle ? "KV2" : h.WeaponName;
+            string text = h.HasKV2 ? RifleName(h.slot) : h.WeaponName;
             if (h.Armed && h.slot < 2)
                 text += "　 " + (h.ReloadFraction >= 0 ? "换弹中" : h.AmmoReadout);
             var v = h.LocalMoveVelocity;

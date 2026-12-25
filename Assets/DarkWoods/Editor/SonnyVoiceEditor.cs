@@ -38,7 +38,7 @@ namespace DarkWoods.EditorTools
         const BindingFlags Api=BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic;
 #endif
         AudioClip demo;
-        [MenuItem("黑暗森林/Sonny/声音试听与选择")]
+        [MenuItem("工具/Sonny/声音试听与选择")]
         static void Open()
         {
             var bank=SonnyVoiceBank.Load();
@@ -64,6 +64,7 @@ namespace DarkWoods.EditorTools
         static AudioClip WithBackground(AudioClip speech, SonnyVoiceBank.Sample sample)
         {
             // Editor-only mono reference tracks. The saved take always contains clean speech.
+            if(sample is SonnyVoiceBank.Sample.Field or SonnyVoiceBank.Sample.Core)sample=SonnyVoiceBank.Sample.Furnace;
             var bed=AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/DarkWoods/Editor/SonnyBeds/{sample}.wav");
             if(!bed || (bed.loadState!=AudioDataLoadState.Loaded && !bed.LoadAudioData()))
                 return null;
@@ -117,7 +118,7 @@ namespace DarkWoods.EditorTools
         public override void OnInspectorGUI()
         {
             var bank=(SonnyVoiceBank)target;
-            EditorGUILayout.HelpBox("试听不会改变当前选择。点「使用」保存，下一句对白生效。展开下方版本可以替换录音或调整音色。教学对白仍使用电子音节。",MessageType.Info);
+            EditorGUILayout.HelpBox("点「使用」保存全局声音，下一句对白生效。教学和港区共用此版本、音高及音量。未录制的台词从通用音色或开场取样。",MessageType.Info);
             EditorGUILayout.LabelField("正在使用",bank.Current?.名称??"默认电子音");
             mix=GUILayout.Toolbar(mix?1:0,new[]{"单独试听","环境混音"})==1;
             if(mix)EditorGUILayout.HelpBox("开场配脚步，开门配机关，作战配混战。背景取自游戏录音，仅用于比较，教学始终单独试听。",MessageType.None);
@@ -132,7 +133,9 @@ namespace DarkWoods.EditorTools
                         if(GUILayout.Button("试听开场"))Play(bank,i,SonnyVoiceBank.Sample.Tower);
                         if(GUILayout.Button("开门后"))Play(bank,i,SonnyVoiceBank.Sample.Door);
                         if(GUILayout.Button("初战"))Play(bank,i,SonnyVoiceBank.Sample.Furnace);
-                        if(GUILayout.Button("试听音节"))Play(bank,i,SonnyVoiceBank.Sample.Tutorial);
+                        if(GUILayout.Button("力场"))Play(bank,i,SonnyVoiceBank.Sample.Field);
+                        if(GUILayout.Button("炉顶"))Play(bank,i,SonnyVoiceBank.Sample.Core);
+                        if(GUILayout.Button("试听教学"))Play(bank,i,SonnyVoiceBank.Sample.Tutorial);
                         using(new EditorGUI.DisabledScope(bank.使用版本==i))
                             if(GUILayout.Button("使用")){
                                 Undo.RecordObject(bank,"选择 Sonny 声音");

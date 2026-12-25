@@ -240,7 +240,18 @@ namespace DarkWoods.EditorTools
                 Require(SonnyVoiceBank.Load() && SonnyVoiceBank.Load().Current!=null,"开场声音");
                 Require(map.甲板炮.Length==2 && map.甲板炮.All(x=>x && x.喷口) && map.船上核心.Length==2 && map.船上核心.All(x=>x),"舰炮与核心");
                 Require(map.闸门.All(g=>g.防爆门) && map.开关.All(c=>c.按钮 && c.门 && new SerializedObject(c.门).FindProperty("移动门体").objectReferenceValue && c.门.颜色==c.按钮.颜色 && c.按钮.绑定门.Contains(c.门)),"开关与门绑定");
-                Require(map.遭遇.All(r=>r.触发区.中心 && r.波次 && r.波次.TotalWaves>0 && r.波次.绑定的出生点.All(p=>p && p.怪物清单.All(g=>g.怪物类型))),"遭遇与出生点");
+                var roads=Get<RoadTraining>();
+                foreach(var room in map.遭遇)
+                {
+                    var gate=room.波次;
+                    Require(room.触发区.中心 && gate && gate.IsPrimary && gate.TotalWaves>0,"遭遇与主门 "+room.编号);
+                    var road=roads.SingleOrDefault(r=>r.主门==gate);
+                    if(road)
+                        Require(road.编号==room.编号 && gate.等待外部达成 && road.波次.Length>0,"道路训练 "+room.编号);
+                    else
+                        Require(gate.波次.All(w=>w.怪物清单.Any(g=>g.怪物 && g.数量>0)),"怪物波次 "+room.编号);
+                }
+                Require(map.记忆体.Length>0 && map.记忆体.All(m=>m && m.复活位置 && m.屏幕),"记忆体引用");
                 log.AppendLine($"地物 {Get<Transform>().Length}  碰撞体 {Get<Collider>().Length}  波次 {map.遭遇.Sum(x=>x.波次.TotalWaves)}  开关 {map.开关.Length}  记忆体 {map.记忆体.Length}");
                 var sky=new Color(.58f,.65f,.73f);
                 Picture(scene,"01_Gate",new Vector3(0,1.61f,-27),new Vector3(0,4,4),67,sky,true);
@@ -250,7 +261,6 @@ namespace DarkWoods.EditorTools
             }
             finally{EditorSceneManager.ClosePreviewScene(scene);}
         }
-        [MenuItem("黑暗森林/美术/检查修普诺斯港与六件模型并输出预览")]
         public static void Run()
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode||EditorApplication.isCompiling)throw new InvalidOperationException("请等脚本编译完成并退出播放");

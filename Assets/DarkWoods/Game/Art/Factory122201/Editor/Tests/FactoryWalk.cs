@@ -234,7 +234,7 @@ namespace DarkWoods
                 var gate=port.遭遇.Single(r=>r.编号==key).波次;
                 var root=gate.transform.parent;
                 Scan(root);
-                foreach(var point in gate.绑定的出生点)
+                foreach(var point in gate.波次.SelectMany(w=>w.怪物清单).Where(g=>g.怪物 && g.出生位置).Select(g=>g.出生位置).Distinct())
                 {
                     var p=point.transform.position;
                     var hits=Physics.OverlapCapsule(p+Vector3.up*.11f,p+Vector3.up*.33f,.42f,-1,QueryTriggerInteraction.Ignore);
@@ -274,7 +274,7 @@ namespace DarkWoods
                 for(int wave=1;wave<=2;wave++)
                 {
                     var enemies=Alive();
-                    Check(gate.WavesStarted==wave && enemies.Length==gate.绑定的出生点.Count(p=>p.怪物清单[0].所属波次==wave),key+" wave "+wave);
+                    Check(gate.WavesStarted==wave && enemies.Length==gate.波次[wave-1].怪物清单.Where(g=>g.怪物).Sum(g=>g.数量),key+" wave "+wave);
                     foreach(var m in enemies)
                         typeof(Monster).GetMethod("KillByHazard",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(m,null);
                     for(int j=0;j<6;j++)yield return null;
@@ -316,7 +316,9 @@ namespace DarkWoods
             Check(factory.FullyOpen && !H.arena.Boss,"F open dormant");
             foreach(var a in Go(-99,0))yield return a;
             for(int j=0;j<14;j++)yield return null;
-            Check(H.arena.Boss,"P1 awake");
+            Check(H.cinematic && !H.arena.Boss,"P1 entrance before combat");
+            for(int j=0;j<400 && H.cinematic;j++)yield return null;
+            Check(!H.cinematic && H.arena.Boss,"P1 awake");
             Check(port.GetComponent<PortDistrict>().Retreat(H),"P1 retreat");
             for(int j=0;j<10;j++)yield return null;
             foreach(var a in Go(-70,0,true))yield return a;

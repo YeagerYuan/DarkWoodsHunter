@@ -37,13 +37,14 @@ namespace DarkWoods
         public bool Uploaded {get;private set;}
         internal void Upload(Hunter player)
         {
+            if(!SonnySignals.AllowTerminal(player,this))return;
             var marker = 复活位置;
             Vector3 point = marker ? marker.position : transform.position + transform.forward * 1.25f;
             if (Physics.Raycast(point + Vector3.up * .25f, Vector3.down, out var ground, 1.5f, -1, QueryTriggerInteraction.Ignore)
                 && !ground.transform.IsChildOf(transform))
                 point = ground.point + Vector3.up * .03f;
             Quaternion rotation = Quaternion.Euler(0, marker ? marker.eulerAngles.y : transform.eulerAngles.y, 0);
-            player.SetCheckpoint(point, rotation);
+            player.health=player.balance.生命上限;
             Uploaded=true;
             bool topped = false;
             if (player.Prologue && player.pack != null)
@@ -55,6 +56,8 @@ namespace DarkWoods
                     if (total < 18 && player.pack.Add((Item)c, 18 - total, true) > 0) topped = true;
                 }
             }
+            player.SetCheckpoint(point,rotation);
+            player.SaveSupplies();
             if (屏幕) CombatVfx.Emission(屏幕, new Color(.13f, .95f, .6f), 1.7f);
             player.Notice(topped ? "记忆体上传成功（已补充应急弹药）" : "记忆体上传成功");
         }

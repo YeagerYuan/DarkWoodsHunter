@@ -25,6 +25,8 @@ namespace DarkWoods
 
         internal void Bind()
         {
+            // Standalone players require an Animator on the non-legacy sampling root.
+            if (!rig.TryGetComponent<Animator>(out _)) rig.AddComponent<Animator>();
             harbour = GetComponent<HarbourKnifeHands>();
             if (harbour && harbour.HasFpp)
                 alternate = new FppKnifePlayer(harbour.Animations, rig, GetComponent<SkinnedMeshRenderer>(), inspect);

@@ -21,7 +21,6 @@ namespace DarkWoods
         const string HarbourScenePath = "Assets/DarkWoods/Game/Scenes/灰潮港.unity";
         const string VolumeGoName = "灰潮港 · 写实光影后期";
 
-        [MenuItem("工具/灰潮港/重建并应用灰潮港写实管线与后期")]
         public static void SetupAll()
         {
             Directory.CreateDirectory(RootFolder);

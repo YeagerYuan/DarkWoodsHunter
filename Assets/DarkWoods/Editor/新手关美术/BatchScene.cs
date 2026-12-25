@@ -81,7 +81,6 @@ namespace DarkWoods.EditorTools
                 throw new InvalidOperationException("保存巨构版场景失败。");
         }
 
-        [MenuItem("工具/新手关美术/02 配置巨构版美术")]
         public static void Configure()
         {
             var scene = RequireScene();

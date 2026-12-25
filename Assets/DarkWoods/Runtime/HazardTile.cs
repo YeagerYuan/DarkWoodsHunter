@@ -27,6 +27,7 @@ namespace DarkWoods
 
         void Update()
         {
+            if(Time.timeScale<=0)return;
             if (!启用判定 || Time.time < cooldown) return;
             var player = Hunter.Current;
             if (!player || player.health <= 0) return;

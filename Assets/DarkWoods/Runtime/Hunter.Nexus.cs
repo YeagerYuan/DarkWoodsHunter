@@ -103,15 +103,9 @@ namespace DarkWoods
             Write("title","交通中枢　／　中心大道");
             string timer = n.Disabled ? $"停火 {n.Remaining:0.0}s" : $"{(n.Green?"通行":"黄灯准备")} {n.Remaining:0.0}s";
             Write("scenario",n.Disabled?$"停火　／　下个安全区 {n.Target+1}　　{n.Remaining:0.0} 秒":$"{n.Safe+1} 区  →  {n.Target+1} 区　　{(n.Green?"通行":"准备")}  {n.Remaining:0.0} 秒");
-            Write("bossTitle",$"交通中枢怪　／　{n.配置.阶段[n.PhaseIndex].阶段名}　·　{timer}　　{n.Health-n.配置.Remaining(n.PhaseIndex+1):0} / {n.配置.阶段[n.PhaseIndex].阶段生命:0}");
+            string shield=n.Shielded?$"　护罩 {n.Reflected}/{n.Required}":"";
+            Write("bossTitle",$"交通中枢怪　／　{n.配置.阶段[n.PhaseIndex].阶段名}　·　{timer}　　{n.Health-n.配置.Remaining(n.PhaseIndex+1):0} / {n.配置.阶段[n.PhaseIndex].阶段生命:0}{shield}");
             Bar("bossLife",(n.Health-n.配置.Remaining(n.PhaseIndex+1))/Mathf.Max(1,n.配置.阶段[n.PhaseIndex].阶段生命));
-            if(h.portHUD){PortNexus(n);return;}
-            string guide=n.Green?(n.Reached?"已到达，守住目标区":"沿斑马线前往 "+(n.Target+1)+" 区")+(n.Reached?"":"　·　斑马线内红枪射击红灯"):"黄灯准备　·　下次通行前往 "+(n.Target+1)+" 区";
-            if(n.Shielded)guide=n.Green?$"护罩 {n.Reflected}/{n.Required}　{n.ApproachCue(h)}":$"黄灯准备　·　护罩 {n.Reflected}/{n.Required}　·　下次前往 {n.Target+1} 区";
-            if(n.Disabled)guide="中枢瘫痪　全场可用红枪射击红灯";
-            string warn = n.Green ? TrafficNexus.Warning : "黄灯准备：请尽快回到斑马线或安全角区";
-            Write("bossCue",n.Illegal?warn:guide);
-            labels["bossCue"].style.color=n.Illegal?(n.Green?new Color(1,.38f,.25f):gold):n.Green?mint:gold;
         }
     }
 }

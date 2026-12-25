@@ -736,7 +736,6 @@ namespace DarkWoods.EditorTools
             Object.DestroyImmediate(root);
         }
 
-        [MenuItem("工具/关卡资产/生成停机坪大厦、直升机与升降梯预制体", false, 53)]
         public static void BuildAll()
         {
             var concreteDark = MakeMat("M_ToonBuildingDark", new Color(0.20f, 0.23f, 0.28f), 0.15f, 0.30f);

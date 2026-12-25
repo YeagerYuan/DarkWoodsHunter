@@ -23,7 +23,6 @@ public sealed class ConcreteTextureImport : ScriptedImporter
 
     public static Cubemap EnvironmentCube => Require<Cubemap>(Hdr);
 
-    [MenuItem("工具/新手关美术/01 导入混凝土贴图和环境图")]
     public static void Prepare()
     {
         foreach (string channel in Channels)

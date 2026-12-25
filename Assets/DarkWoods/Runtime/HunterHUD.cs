@@ -13,7 +13,7 @@ namespace DarkWoods
         VisualElement root, battle, wheel, dial, bag, settings, ink;
         readonly Dictionary<string, Label> labels = new();
         readonly Dictionary<string, VisualElement> bars = new();
-        readonly List<Label> enemies = new();
+        readonly List<VisualElement> enemies = new();
         readonly List<Stack> quick = new();
         Vector2 direction;
         int sector = -1;
@@ -43,7 +43,7 @@ namespace DarkWoods
             closeBagBtn.clicked += () => { h.bag=false; h.Lock(true); ClearFocus(); };
             var closeSettingsBtn = root.Q<Button>("closeSettings");
             closeSettingsBtn.focusable = false;
-            closeSettingsBtn.clicked += () => { h.tuning=false; h.Lock(true); ClearFocus(); };
+            closeSettingsBtn.clicked += () => { h.tuning=false; ClearFocus(); };
             foreach (var btnName in new[] { "archive", "traces", "hitboxes", "resetLab" })
             {
                 var btn = root.Q<Button>(btnName);
@@ -53,6 +53,7 @@ namespace DarkWoods
             root.pickingMode=PickingMode.Ignore;document.rootVisualElement.pickingMode=PickingMode.Ignore;
             SetupPack(); SetupSettings(); SetupArchive();
             root.style.unityFontDefinition = FontDefinition.FromFont(UiFont);
+            if(h.Prologue || gameObject.scene.name is "修普诺斯港" or "修普诺斯港（原版）")SetupPlayerMenu();
             if (h.InStudio) SetupStudioHUD();
         }
 
@@ -94,12 +95,32 @@ namespace DarkWoods
         }
         void LateUpdate()
         {
-            if(root==null||!h.arena||h.pack==null)return;
+            if(root==null||!h.arena||h.pack==null||MenuOpen)return;
+            if(h.tuning){
+                if(!wasTuning){
+                    Show(battle,false);Show(bag,false);Show(wheel,false);
+                    if(wasBag){EndDrag();wasBag=false;}
+                    settings.BringToFront();Show(settings,true);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    if(modal || CanSkipDialogue)tab=5;
+                    if(tab==5)root.Q<ScrollView>("options").scrollOffset=Vector2.zero;
+#endif
+                    if (studioHud != null)
+                    {
+                        Show(studioHud, false);
+                        OpenStudioTools();
+                    }
+                    else BuildOptions();
+                    wasTuning=true;
+                }
+                return;
+            }
             if(!h.tuning && wasTuning){CloseSettingsPopups();wasTuning=false;}
             bool storyModal=StoryTick();
             bool hidden=h.Frozen || h.wheel;
             if(h.portHUD)PortTick(hidden);
             sonny?.Tick(hidden);
+            if(h.FurnaceCamera){Show(battle,false);Show(wheel,false);return;}
             if(storyModal)return;
             if(DriveUi())return;
             CrosswalkDisplay();
@@ -112,11 +133,6 @@ namespace DarkWoods
             if (studioHud != null) UpdateStudioHUD(visible);
             else Show(battle,visible && !h.bag&&!h.tuning&&!h.wheel&&!h.map);
             if(h.bag&&!wasBag){packNotice="";RefreshPack();}
-            if(h.tuning&&!wasTuning)
-            {
-                if (studioHud != null) OpenStudioTools();
-                else BuildOptions();
-            }
             if(!h.bag && wasBag){lastClicked=null;EndDrag();ClearFocus();}
             wasBag=h.bag;wasTuning=h.tuning;
             if(h.wheel){
@@ -131,30 +147,46 @@ namespace DarkWoods
             guardAmount=Mathf.MoveTowards(guardAmount,h.guard?1:0,Time.deltaTime*8);
             ink.MarkDirtyRepaint();
             var door = PassageDoor.Nearby(h);
-            bool hasDirectInteract = !string.IsNullOrEmpty(SonnySignals.HelicopterPrompt(h)) || MemoryTerminal.Nearby(h) || (door && !door.Locked);
-            var aimedLoot = !hasDirectInteract && (h.arena.IsPolarity || h.Classic) ? h.arena.Nearby(h) : null;
-            UpdateLootMark(h.portHUD && aimedLoot && aimedLoot.类型==Role.弹药桌 ? null : aimedLoot);
-            if(Time.unscaledTime>=nextReadout) { nextReadout=Time.unscaledTime+.075f; UpdateReadouts(aimedLoot); }
+            string heli=SonnySignals.HelicopterPrompt(h);
+            var terminal=MemoryTerminal.Nearby(h);
+            bool direct=heli.Length>0 || terminal || (door && !door.Locked);
+            var aimedLoot=!direct && (h.arena.IsPolarity || h.Classic) ? h.arena.Nearby(h) : null;
+            if(heli.Length>0)
+                InteractionTag(SonnySignals.BoardingPoint.position+Vector3.up*1.45f,heli.StartsWith("[F]")?"登上直升机":"", "F");
+            else if(terminal)
+                InteractionTag(terminal.屏幕?terminal.屏幕.bounds.center:terminal.transform.position+Vector3.up*1.25f,"上传记忆体","F");
+            else if(door && !door.Locked)
+                InteractionTag(door.transform.position+Vector3.up*1.35f,door.Prompt.Replace("[F]","").TrimStart('F',' '),"F");
+            else if(aimedLoot)
+                InteractionTag(aimedLoot.Focus,aimedLoot.类型==Role.弹药桌?"搜索补给台":aimedLoot.ActionText,h.PickupBinding);
+            else if(lootTag!=null)Show(lootTag,false);
+            if(Time.unscaledTime>=nextReadout) { nextReadout=Time.unscaledTime+.075f; UpdateReadouts(); }
         }
-        void UpdateReadouts(ArenaObject aimedLoot)
+        void UpdateReadouts()
         {
             bool polarity=h.arena.IsPolarity;
             var boss=h.arena.Boss;
             var color=Color.Lerp(Effects.Polar(h.slot),Color.white,.19f);
-            Show(root.Q("boss"),boss&&boss.health>0);Show(root.Q("identity"),false);Show(root.Q("metrics"),false);
+            var whale=h.arena.Whale;
+            Show(root.Q("boss"),whale || (boss&&boss.health>0));Show(root.Q("identity"),false);Show(root.Q("metrics"),false);
             bool nexusActive = TrafficNexus.Instance && TrafficNexus.Instance.Active;
-            bool captionsVisible = (captions != null && captions.style.display != DisplayStyle.None)
-                || (sonny!=null && sonny.Speaking);
             if(polarity){
                 Show(root.Q("encounter"), nexusActive);
-                Show(root.Q("hints"), !h.portHUD && (!h.Prologue || !captionsVisible));
                 Show(labels["energy"].parent, h.guard || h.JumpBoosted || h.stamina < h.balance.体力上限 - .1f);
             }
             Show(root.Q("loadout"),polarity||h.Classic);Show(root.Q("condition"),polarity||h.arena.mode==Arena.Mode.恐怖||h.arena.mode==Arena.Mode.射击);
-            if(boss){Write("bossTitle",$"{boss.data.名称}　／　{boss.StageTitle}　　{boss.StageHP:0.#} / {boss.StageMax:0.#}");Bar("bossLife",boss.StageHP/boss.StageMax);Write("bossCue",h.portHUD?PortPillar(boss):string.IsNullOrEmpty(boss.cue)&&boss.data.种类==Family.叹息之塔?"金色单箭绕塔，青色双箭换层　／　闪烁的台边表示危险高度":boss.cue??"");}
-            Write("title",polarity?("黑暗森林　／　"+(boss?"首领战":"极性训练")):ArenaNames.Display(gameObject.scene.name));
+            if(whale){
+                Write("bossTitle",whale.Alive ? $"利维坦　{whale.Life:0} / {whale.配置.核心生命:0}　护盾 {whale.Shield/whale.配置.破盾所需累计反射秒数:P0}" : "利维坦　已击破");
+                Bar("bossLife",whale.Life/whale.配置.核心生命);
+            }
+            else if(boss)
+            {
+                Write("bossTitle",$"{boss.data.名称}　／　{boss.StageTitle}　　{boss.StageHP:0.#} / {boss.StageMax:0.#}");
+                Bar("bossLife",boss.StageHP/boss.StageMax);
+            }
+            Write("title",polarity?("黑暗森林　／　"+(boss || whale?"首领战":"极性训练")):ArenaNames.Display(gameObject.scene.name));
             string mode=h.arena.刷怪模式==2?"静止木桩":h.arena.刷怪模式==1?"无限补怪":$"第 {h.arena.wave:00} 波";
-            Write("scenario",polarity?$"{(boss?"首领挑战":mode)}　／　击倒 {h.kills:00}":h.arena.mode==Arena.Mode.射击?$"蓝队 {h.arena.localMatch?.scores[1]??0}　红队 {(h.arena.localMatch?.scores[0]??0)+h.arena.teamKills}":h.arena.mode==Arena.Mode.恐怖?"体力耗尽后须恢复":"移动与交互");
+            Write("scenario",polarity?$"{(boss || whale?"首领挑战":mode)}　／　击倒 {h.kills:00}":h.arena.mode==Arena.Mode.射击?$"蓝队 {h.arena.localMatch?.scores[1]??0}　红队 {(h.arena.localMatch?.scores[0]??0)+h.arena.teamKills}":h.arena.mode==Arena.Mode.恐怖?"体力耗尽后须恢复":"移动与交互");
             if(TrafficNexus.Instance && TrafficNexus.Instance.Active)CrosswalkReadout(TrafficNexus.Instance);
             else if(h.InNexus && TrafficNexus.Instance){
                 Write("title","交通中枢　／　中心大道");
@@ -166,25 +198,11 @@ namespace DarkWoods
             }
             root.Q("encounter").style.borderLeftColor=color;
             Write("polarity",h.WeaponName);labels["polarity"].style.color=color;
-            Write("shieldHint",h.portHUD?"":!h.Armed?"请先装备武器":h.slot==2?"归零之刃":h.IsMarksman(h.slot)?"右键切换倍率":"按住右键展开能量盾");
             Write("killTime",$"击杀 {(h.lastTTK<0?"—":h.lastTTK.ToString("0.0")+" 秒")}　秒伤 {h.Dps:0.0}");
             Write("accuracy",$"有效命中率 {Rate(h.hits,h.fired):0}%");Write("deflection",$"弹刀率 {Rate(h.deflected,h.fired):0}%");Write("blockRate",$"投射物格挡率 {Rate(h.blocks,h.incoming):0}%");
             float energy=h.stamina/Mathf.Max(1,h.balance.体力上限);
             Write("energy",$"体力　{(h.Tired?"疲劳":h.stamina<h.balance.跳跃消耗?"不足以起跳":h.JumpBoosted?$"跃升 ×{FieldGear.Current.跳高倍率:0.##}":"")}　{energy:0%}");Bar("energyBar",energy);bars["energyBar"].style.backgroundColor=h.Tired||h.stamina<h.balance.跳跃消耗?gold:mint;
             Write("life",$"生命　{Mathf.CeilToInt(h.health):000}");Bar("lifeBar",h.health/h.balance.生命上限);
-            string heliPrompt = SonnySignals.HelicopterPrompt(h);
-            bool terminalNeedsAmmo = h.Prologue && h.pack != null && (
-                (h.pack.Equipped(0) != null && h.magazine[0] + h.pack.Count(Item.红弹) + h.pack.CountStorage(Item.红弹) < 18) ||
-                (h.pack.Equipped(1) != null && h.magazine[1] + h.pack.Count(Item.蓝弹) + h.pack.CountStorage(Item.蓝弹) < 18));
-            var door = PassageDoor.Nearby(h);
-            var nearby = !string.IsNullOrEmpty(heliPrompt) ? heliPrompt
-                : MemoryTerminal.Nearby(h) ? (terminalNeedsAmmo ? "[F] 上传记忆体 · 补充应急弹药" : "[F] 上传记忆体")
-                : h.portHUD && aimedLoot && aimedLoot.类型==Role.弹药桌 ? "[F] 搜索补给台"
-                : (aimedLoot && door && door.Locked) ? ""
-                : door?.Prompt ?? "";
-            if (!h.portHUD && string.IsNullOrEmpty(nearby))
-                nearby = LowCeilingHint();
-            bool inspectHint = polarity && !aimedLoot && h.CanInspectUTL && string.IsNullOrEmpty(nearby);
             bool showBroken = polarity && h.Armed && !h.IsMarksman(h.slot) && h.Broken;
             Write("field", !polarity || !h.Armed ? ""
                 : h.IsMarksman(h.slot) ? $"瞄准倍率   ×{h.Magnification:0.#}"
@@ -193,33 +211,10 @@ namespace DarkWoods
                 : h.slot == 2 ? "" : h.slot == 0 ? "红色力场" : "蓝色力场");
             labels["field"].style.color = showBroken ? new Color(1f, .52f, .24f) : StyleKeyword.Null;
             Write("weapon",h.WeaponName);labels["weapon"].style.color=h.slot==2?mint:color;
-            bool textRounds = h.Equipping || inspectHint || (h.slot==2 && h.arena.mode!=Arena.Mode.射击);
-            labels["rounds"].style.fontSize = textRounds ? 17 : StyleKeyword.Null;
-            Write("rounds",h.portHUD && h.slot==2 ? "—" : h.Equipping?"切换装备中":inspectHint?"左键挥刀　F 检视":h.slot==2&&!h.Classic?"左键近身挥刀":h.AmmoReadout);
+            labels["rounds"].style.fontSize = h.Equipping ? 17 : StyleKeyword.Null;
+            Write("rounds",h.Equipping?"切换装备中":h.AmmoReadout);
             Show(root.Q("reloadTrack"),h.ReloadFraction>=0);Bar("reloadBar",h.ReloadFraction);
             Show(labels["spent"],polarity && h.reportWave>1);Write("spent",h.AmmoReport);
-            Write("bindings",h.portHUD?"":polarity?(h.InHarbour?"1 红枪　2 蓝枪　3 刀　右键护罩　R 换弹　B 背包　M 地图":"1 红枪　2 蓝枪　3 刀　右键护罩　R 换弹　B 背包"):h.arena.mode==Arena.Mode.经典靶场?"1 AK　2 USP　3 匕首　R 换弹":h.arena.mode==Arena.Mode.射击?"左键开火　R 换弹　F 拾取":"WASD 移动　Shift 切换疾跑");
-            Write("shortcuts",h.portHUD?"":polarity?(h.InHarbour?"Shift 疾跑　Ctrl 蹲/滑铲　F 上车/交互　Tab 急救　C 视角":"WASD 移动　Shift 疾跑　Ctrl 蹲/滑铲　F 交互　Tab 急救　C 视角"):"I 设置　 P 重新挑战");
-            string outcome = Time.time - h.feedbackTime < 1.35f ? h.feedback : "";
-            if (!string.IsNullOrEmpty(outcome) && outcome.StartsWith("护盾过载恢复中"))
-            {
-                if (!h.Broken) outcome = "";
-                else if (outcome.EndsWith("秒）")) outcome = $"护盾过载恢复中（{h.BrokenRemaining:0.0} 秒）";
-            }
-            string timedGate = ColorGate.ActiveCountdownText(h.transform.position);
-            if(h.portHUD)
-            {
-                Write("outcome",PortCounter(outcome));
-                Write("nearby",nearby.Contains("[F]") || door ? nearby : "");
-                Write("notice",h.Healing?$"急救　{h.HealFraction:0%}":timedGate.Replace("限时门保持开启","限时门"));
-            }
-            else
-            {
-                Write("outcome",outcome);
-                Write("nearby",nearby);Write("notice",h.Healing?$"正在急救　{h.HealFraction:0%}":Time.time<h.messageEnd?h.message:timedGate);
-            }
-            labels["outcome"].style.color = h.feedbackColor;
-            Show(root.Q("healTrack"),h.Healing);Bar("healBar",h.HealFraction);
             UpdateSampleHUD(polarity);
             UpdateEnemyLabels();
         }
@@ -230,36 +225,21 @@ namespace DarkWoods
             if(shooter){int n=h.SampleCapacity;if(counter.childCount!=n){counter.Clear();for(int i=0;i<n;i++){var bullet=new VisualElement();bullet.AddToClassList("bullet");counter.Add(bullet);}}
                 for(int i=0;i<n;i++)counter[i].style.opacity=i<h.SampleRounds?1:.21f;}
             Show(root.Q("sampleStrip"),shooter||horror);Show(labels["sampleScore"],shooter);if(polarity)return;
-            Show(root.Q("encounter"),classic);Show(root.Q("condition"),false);Show(root.Q("hints"),classic);
+            Show(root.Q("encounter"),classic);Show(root.Q("condition"),false);
             if(classic){
                 Write("title",$"击倒靶标　／　{h.targetsCleared:00}");Write("scenario","");
                 Write("weapon",new[]{"AK-47",h.Suppressed?"USP-S":"USP","匕首"}[h.slot]);
-                labels["rounds"].style.color=gold;Write("bindings","1　AK-47　　 2　USP-S　　 3　匕首");
-                Write("shortcuts",h.slot==2?"左键挥刀　右键刺击　F 检视":h.slot==1?"左键开火　右键消音器　R 换弹　F 检视":"左键开火　R 换弹　F 检视");
+                labels["rounds"].style.color=gold;
             }
             if(shooter||horror){Bar("sampleMeter",shooter?h.health/h.balance.生命上限:h.stamina/h.balance.体力上限);
                 if(horror){float energy=h.stamina/h.balance.体力上限;root.Q("sampleStrip").style.translate=new Translate(0,energy<.18f?Mathf.Sin(Time.time*19)*3:0);}}
             if(shooter)Write("sampleScore",$"{(h.arena.localMatch?.scores[0]??0)+h.arena.teamKills:00}　／　{h.arena.localMatch?.scores[1]??0:00}");
         }
         static float Rate(int count,int total)=>total==0?0:100f*count/total;
-        string LowCeilingHint()
-        {
-            if (!h || h.Driving || h.Sliding || h.health <= 0) return "";
-            var cc = h.GetComponent<CharacterController>();
-            if (!cc || cc.height < 1.35f) return "";
-            Vector3 fwd = h.transform.forward; fwd.y = 0;
-            if (fwd.sqrMagnitude < .01f) return "";
-            fwd.Normalize();
-            Vector3 head = h.transform.position + Vector3.up * 1.56f;
-            Vector3 chest = h.transform.position + Vector3.up * .78f;
-            bool headBlocked = Physics.Raycast(head, fwd, out var hit, 1.85f, -1, QueryTriggerInteraction.Ignore)
-                && !hit.transform.IsChildOf(h.transform) && !hit.collider.GetComponentInParent<BreakableBarrier>() && !hit.collider.GetComponentInParent<PassageDoor>();
-            if (!headBlocked) return "";
-            bool lowClear = !Physics.Raycast(chest, fwd, 1.85f, -1, QueryTriggerInteraction.Ignore);
-            return lowClear ? "[按住 Ctrl] 下蹲通过低矮通道" : "";
-        }
         void UpdateEnemyLabels()
         {
+            float range=h.balance.敌人标签显示距离;
+            float rangeSq=range*range;
             int index=0;var size=ink.contentRect.size;
             float scopeRadius = h.Scope > 0 ? Mathf.Min(size.x, size.y) * .43f : 0f;
             bool InScope(Vector3 v)
@@ -269,29 +249,18 @@ namespace DarkWoods
                 return offset.sqrMagnitude <= scopeRadius * scopeRadius;
             }
             if(h.arena.IsPolarity)foreach(var m in h.arena.Monsters){
-                if(!m||m.Major||!m.data||m.health<=0)continue;
+                if(!m||m.Major||!m.data||m.health<=0||!m.hitBar.Visible)continue;
                 var pos=m.transform.position+Vector3.up*.9f;var v=h.eye.WorldToViewportPoint(pos);
-                if(v.z<=0||v.z>65||v.x<.03f||v.x>.97f||v.y<.16f||v.y>.87f||!InScope(v))continue;
+                if(v.z<=0||(pos-h.eye.transform.position).sqrMagnitude>rangeSq||v.x<.03f||v.x>.97f||v.y<.16f||v.y>.87f||!InScope(v))continue;
                 if(Physics.Linecast(h.eye.transform.position,pos,out var obstacle,-1,QueryTriggerInteraction.Ignore)&&!obstacle.transform.IsChildOf(m.transform))continue;
-                if(index>=enemies.Count){var e=new Label();e.AddToClassList("enemy");e.pickingMode=PickingMode.Ignore;battle.Insert(0,e);enemies.Add(e);}
-                var label=enemies[index++];Show(label,true);
-                bool immune=m.Changing||m.polarity==2||m.Signal=="中间态 · 免疫";
-                int displayPolar=immune?2:m.polarity;
-                string sig=!string.IsNullOrEmpty(m.Signal)?m.Signal:(m.Changing?"中间态 · 免疫":"");
-                if(h.portHUD && sig.Length>0)sig="";
-                label.text=(displayPolar==0?"△ ":displayPolar==1?"○ ":"◇ ")+m.data.名称+"　"+Mathf.CeilToInt(100*m.health/m.MaxLife)+"%"+(string.IsNullOrEmpty(sig)?"":"\n"+sig);
-                label.style.color=Effects.Polar(displayPolar);label.style.left=v.x*size.x-72;label.style.top=(1-v.y)*size.y-22;
+                HealthBar(index++,v,size,m.health/m.MaxLife,m.hitBar);
             }
             if(h.arena.IsPolarity && h.InHarbour)foreach(var car in TrafficCarMonster.All){
-                if(!car||car.Dead||!car.isActiveAndEnabled)continue;
+                if(!car||car.Dead||!car.isActiveAndEnabled||!car.hitBar.Visible)continue;
                 var pos=car.transform.position+Vector3.up*2.1f;var v=h.eye.WorldToViewportPoint(pos);
-                if(v.z<=0||v.z>46||v.x<.05f||v.x>.95f||v.y<.18f||v.y>.85f||!InScope(v))continue;
+                if(v.z<=0||(pos-h.eye.transform.position).sqrMagnitude>rangeSq||v.x<.05f||v.x>.95f||v.y<.18f||v.y>.85f||!InScope(v))continue;
                 if(Physics.Linecast(h.eye.transform.position,pos,out var obstacle,-1,QueryTriggerInteraction.Ignore)&&!obstacle.transform.IsChildOf(car.transform))continue;
-                if(index>=enemies.Count){var e=new Label();e.AddToClassList("enemy");e.pickingMode=PickingMode.Ignore;battle.Insert(0,e);enemies.Add(e);}
-                var label=enemies[index++];Show(label,true);
-                int pct=Mathf.CeilToInt(100*car.生命/Mathf.Max(1,car.最大生命));
-                label.text=(car.极性==0?"△ 红车":"○ 蓝车")+(pct<100?$"　{pct}%":"");
-                label.style.color=Effects.Polar(car.极性);label.style.left=v.x*size.x-72;label.style.top=(1-v.y)*size.y-22;
+                HealthBar(index++,v,size,car.生命/Mathf.Max(1,car.最大生命),car.hitBar);
             }
             for(;index<enemies.Count;index++)Show(enemies[index],false);
         }

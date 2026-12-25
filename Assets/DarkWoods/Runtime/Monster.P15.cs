@@ -10,23 +10,62 @@ namespace DarkWoods
         public Transform P15Lift => hoist ? hoist.Deck : null;
         P15Hoist hoist;
         bool holdRotor;
+        int enteredPhase=-1;
+        bool summoning;
+        int warnedOnLife=-1;
+        FurnaceField field;
         const float ChimneyHeight = 12.4f;
+        PortFoundry portFoundry;
+        string FurnaceKey => portFoundry ? "DarkWoods.Babbage.P1.Third" : "DarkWoods.Babbage.P15.Third";
+
+        bool TestingFurnace
+        {
+            get
+            {
+#if UNITY_EDITOR
+                var district=portFoundry?portFoundry.GetComponentInParent<PortDistrict>():null;
+                if(!district && arena)district=arena.GetComponent<PortDistrict>();
+                return district && district.testBoss==0;
+#else
+                return false;
+#endif
+            }
+        }
+
+        void SaveFurnaceCheckpoint(bool unlocked)
+        {
+            if(TestingFurnace)return;
+            if(unlocked)PlayerPrefs.SetInt(FurnaceKey,1);
+            else PlayerPrefs.DeleteKey(FurnaceKey);
+            PlayerPrefs.Save();
+        }
 
         bool BindP15()
         {
             P15 = P15Rig.Attach(this);
             if (!P15) return false;
+            portFoundry=GetComponentInParent<PortFoundry>();
             opening = System.Array.Empty<bool>();
             eyes.AddRange(P15.eyes);
             CloseFurnace();
             if (spawnSettings != null && !spawnSettings.允许攻击) RunAI(PassiveCore());
-            else RunAI(Pillar());
+            else
+            {
+                // Protect the first summon during spawn stun, before the AI coroutine starts.
+                if(!TestingFurnace && HasStages && data.阶段.Length>2 && PlayerPrefs.GetInt(FurnaceKey)==1)
+                {
+                    PhaseIndex=2;
+                    health=StageBase(1);
+                }
+                summoning=HasStages && data.阶段[PhaseIndex].HasGuards;
+                StartCoroutine(FurnaceEntrance());
+            }
             return true;
         }
 
         void TurnFurnace()
         {
-            if (P15Final || holdRotor || Pulsing || SpawnStunned || dummy || health <= 0) return;
+            if (FurnacePlaying || P15Final || holdRotor || Pulsing || summoning || SpawnStunned || dummy || health <= 0) return;
             P15.rotor.Rotate(Vector3.up, (9 + 3 * PhaseIndex) * Time.deltaTime, Space.Self);
         }
 
@@ -52,11 +91,143 @@ namespace DarkWoods
             EnemyBolt.Fire(this, kind, color, muzzle, target, Mathf.Max(.1f, speed) * BoltSpeedScale, damage * DamageScale, turn);
         }
 
+        IEnumerator EnterFurnaceStage(Phase phase)
+        {
+            enteredPhase=PhaseIndex;
+            summoning=phase.HasGuards;
+            if(!summoning)yield break;
+            CloseFurnace();
+            ClearFurnaceBolts();
+            // 数组中新建的零坐标在实机底座内部。跳过占位项，保留原有点位顺序。
+            var points=phase.召唤点==null ? System.Array.Empty<Vector3>() :
+                System.Array.FindAll(phase.召唤点,p=>p!=Vector3.zero);
+            int count=points.Length;
+            int index=0;
+            foreach(var group in phase.开场召唤)
+            {
+                if(group==null || !Phase.CanSummon(group.怪物))continue;
+                for(int i=0;i<group.数量;i++,index++)
+                {
+                    // Points are offsets from the stationary furnace, never from its turning drum.
+                    Vector3 local;
+                    if(count==0)
+                        local=Quaternion.Euler(0,30f+index*60f,0)*Vector3.forward*(8f+index/6*1.25f);
+                    else
+                    {
+                        local=points[index%count];
+                        int extra=index/count;
+                        if(extra>0)local+=Quaternion.Euler(0,extra*137.5f,0)*Vector3.forward*(1.2f*Mathf.Sqrt(extra));
+                    }
+                    float clearance=group.怪物.种类 is Family.工蜂 or Family.射击敌人 ? .66f : .05f;
+                    var unit=arena.Spawn(group.怪物,transform.TransformPoint(local+Vector3.up*clearance));
+                    if(!unit)continue;
+                    summonedGuards.Add(unit);
+                    if(player)
+                    {
+                        var dir=Vector3.ProjectOnPlane(player.transform.position-unit.transform.position,Vector3.up);
+                        if(dir.sqrMagnitude>.001f)unit.transform.rotation=Quaternion.LookRotation(dir);
+                    }
+                }
+            }
+            int last=-1;
+            while(summonedGuards.Count>0)
+            {
+                summonedGuards.RemoveAll(g=>!g || g.health<=0 || !g.gameObject.activeInHierarchy);
+                if(summonedGuards.Count==0)break;
+                if(last!=summonedGuards.Count)
+                {
+                    last=summonedGuards.Count;
+                    cue="召唤护卫 · 剩余 "+last+" 只";
+                }
+                yield return null;
+            }
+            summoning=false;
+            cue="";
+        }
+
+        internal Vector3 FurnaceOrigin=>field ? field.transform.position : transform.position;
+        internal string EyeDirection
+        {
+            get
+            {
+                var axis=Vector3.ProjectOnPlane(FurnaceOrigin-transform.position,Vector3.up).normalized;
+                var toPlayer=Vector3.ProjectOnPlane(player.transform.position-transform.position,Vector3.up).normalized;
+                float dot=Vector3.Dot(axis,toPlayer);
+                if(Mathf.Abs(dot)>.7071f)return dot>0 ? "正面" : "背面";
+                return Vector3.Dot(axis,Vector3.Cross(toPlayer,Vector3.up))>0 ? "右侧" : "左侧";
+            }
+        }
+
+        IEnumerator FurnacePulse(float delay,float speed)
+        {
+            if(!player || health<=0)yield break;
+            Pulsing=true;
+            LockedHeight=player.transform.position.y;
+            warningColor=Random.Range(0,2);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if(debugPulse>=0)warningColor=debugPulse;
+            else if(DevDebugController.ColorLock is 0 or 1)
+                warningColor=DevDebugController.ColorLock;
+#endif
+            polarity=warningColor;
+            // 常规阶段锁定之后要打开的眼，终结阶段始终从烟囱正上方发出。
+            real=P15Final ? -1 : Random.Range(0,eyes.Count);
+            var origin=P15Final ? transform.position+Vector3.up*(ChimneyHeight+.55f) : eyes[real].transform.position;
+            if(!field)field=FurnaceField.Create(transform);
+            field.Begin(origin,Effects.Polar(warningColor),P15Final);
+            // The standalone fight keeps this furnace when the player respawns.
+            if(!P15Final && player.health>0 && warnedOnLife!=player.Deaths && player.TryGetComponent<HunterHUD>(out var hud))
+            {
+                warnedOnLife=player.Deaths;
+                hud.WarnFurnaceField();
+            }
+            float start=AIClock,next=start;
+            delay=Mathf.Max(.01f,delay);
+            speed=speed>0 ? speed : 12f;
+            string color=warningColor==0 ? "红" : "蓝";
+            while(AIClock-start<delay)
+            {
+                float remaining=delay-(AIClock-start);
+                field.Charge(1-remaining/delay);
+                cue="逻辑强力场　"+color+"　"+remaining.ToString("0.0")+" 秒　·　面向炉体举同色盾　·　"+
+                    (P15Final ? "来自炉顶" : "弱眼在"+EyeDirection);
+                if(AIClock>=next && player)
+                {
+                    player.Sound("S_PillarAlarm",1.2f);
+                    next=AIClock+Mathf.Clamp(remaining*.35f,.18f,.85f);
+                }
+                yield return null;
+            }
+            cue=color+"色逻辑强力场"+(P15Final ? " · 炉顶扩散" : " · 留意发出力场的眼睛");
+            const float range=22f;
+            bool resolved=false;
+            start=AIClock;
+            while(true)
+            {
+                float radius=Mathf.Min(range,1.3f+(AIClock-start)*speed);
+                field.Expand(radius,range);
+                if(!resolved && player && player.health>0)
+                {
+                    Vector3 delta=player.transform.position+Vector3.up-origin;
+                    if(delta.magnitude<=radius+.25f)
+                    {
+                        resolved=true;
+                        player.Hit(90*DamageScale,warningColor,Shot.领域,delta.normalized);
+                    }
+                }
+                if(radius>=range)break;
+                yield return null;
+            }
+            field.Hide();
+            Pulsing=false;
+        }
+
         IEnumerator ExposeFurnace(float seconds)
         {
             holdRotor = true;
             threshold = false;
-            real = Random.Range(0, eyes.Count);
+            // Direct weak-point preview and passive training skip the field.
+            if(real<0)real=Random.Range(0,eyes.Count);
             cue = "护盖展开 · 绕到亮眼前方";
             for (int i = 0; i < eyes.Count; ++i)
                 P15.SetEye(i, true, i == real ? Effects.Polar(polarity) : new Color(.065f, .055f, .035f));
@@ -90,7 +261,15 @@ namespace DarkWoods
 
         void EnterFurnaceFinal()
         {
+            if(P15Final || health<=0)return;
             StopAllCoroutines();
+            EndFurnaceShot();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            debugPulse=-1;
+#endif
+            if(field)field.Hide();
+            CleanupSummons();
+            summoning=false;
             health = 1;
             P15Final = true;
             threshold = true;
@@ -99,26 +278,52 @@ namespace DarkWoods
             Glow(false, 0);
             ClearFurnaceBolts();
             polarity = 0;
-            cue = "炉心失稳 · 前往金色升降台";
-            hoist = P15Hoist.Build(this);
+            StartCoroutine(FurnaceCollapse());
+        }
+
+        void StartCoreBattle()
+        {
+            if(portFoundry && !SharedPit)hoist=P15Hoist.Build(this,portFoundry);
+            cue=FinalObjective;
+            RunAI(FinalPulses());
             if (!player) return;
             player.pack.Add(Item.红弹, 12, true);
             player.Sound("S_PillarAlarm", .8f);
-            player.Notice("登上金色升降台，从高处用红枪击中岩浆");
+            player.Notice(hoist ? "登上金色升降台，从高处用红枪击中岩浆" : "沿悬浮的碎石和钢筋跳到高处，用红枪射进烟囱内的岩浆");
+            if(player.TryGetComponent<HunterHUD>(out var hud))hud.WarnFurnaceCore();
+        }
+
+        string FinalObjective=>hoist ? "炉心失稳 · 前往金色升降台" : "炉心失稳 · 跳上平台，用红枪射击炉心";
+
+        IEnumerator FinalPulses()
+        {
+            while(P15Final && health>0)
+            {
+                float a=Mathf.Max(.1f,data.炉顶大招最短间隔);
+                float b=Mathf.Max(.1f,data.炉顶大招最长间隔);
+                yield return WaitAI(Random.Range(Mathf.Min(a,b),Mathf.Max(a,b)));
+                while(!player || player.health<=0)yield return null;
+                yield return FurnacePulse(data.炉顶大招预警,data.炉顶大招扩散速度);
+                cue=FinalObjective;
+            }
         }
 
         bool FinishFurnace(Collider hit, int gun)
         {
-            if (gun != 0 || !player || !player.eye || !hit.enabled || !P15.lava ||
+            if (FurnacePlaying || gun != 0 || !player || !player.eye || !hit.enabled || !P15.lava ||
                 !hit.transform.IsChildOf(P15.lava) || player.eye.transform.position.y <= transform.position.y + ChimneyHeight)
                 return false;
             health = 0;
+            SaveFurnaceCheckpoint(false);
+            StopAllCoroutines();
+            if(field)field.Hide();
+            Pulsing=false;
             cue = "炉心引爆";
             player.Notice("炉心引爆 · 叹息之柱已摧毁");
             player.Sound("S_FieldOverload", .55f);
             player.FieldSound("Impact", .94f, .5f);
             foreach (var collider in GetComponentsInChildren<Collider>()) collider.enabled = false;
-            StartCoroutine(FurnaceRupture());
+            StartCoroutine(FurnaceFinale());
             return true;
         }
 
@@ -234,17 +439,26 @@ namespace DarkWoods
                 rotor.localPosition = origin + tremor * (.1f * pressure) + Vector3.down * (t * t * 2f);
                 yield return null;
             }
-            Destroy(gameObject);
+            Destroy(flash.gameObject);
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         void ResetFurnace()
         {
+            EndFurnaceShot();
+            var plume=P15.GetComponentInChildren<ParticleSystem>();
+            if(plume && !plume.isPlaying)plume.Play();
+            fragments?.Reset();
+            fragments=null;
             ClearFurnaceBolts();
+            if(field)field.Hide();
+            summoning=false;
             CloseFurnace();
             P15Final = false;
             holdRotor = false;
             if (hoist) Destroy(hoist.gameObject);
+            if(SharedPit && SharedPit.platforms)SharedPit.platforms.gameObject.SetActive(false);
+            else if(arena.TryGetComponent<P15Layout>(out var layout))layout.HidePlatforms();
         }
 #endif
     }

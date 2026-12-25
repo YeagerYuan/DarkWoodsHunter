@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace DarkWoods
 {
-    public enum Item { 红弹, 蓝弹, 急救包, 红枪, 蓝枪, 刀, 壹之反转, 零之顺转, 沙漠之蝎红, 沙漠之蝎蓝, 红狙, 蓝狙, 红色步枪, 蓝色步枪, 跳跃型装置 }
+    public enum Item { 红弹, 蓝弹, 急救包, 红枪, 蓝枪, 刀, 壹之反转, 零之顺转, 沙漠之蝎红, 沙漠之蝎蓝, 红狙, 蓝狙, 红色步枪, 蓝色步枪, 跳跃型装置, 无限弹药装置 }
     public static class LootItems
     {
         public static int Slot(this Item kind) => kind switch
@@ -36,10 +36,17 @@ namespace DarkWoods
         public readonly Vector2Int tactical,storage;
         public int StorageStart=>tactical.x*tactical.y;
         public int GearStart=>StorageStart+storage.x*storage.y;
-        public FieldPack(PlayerBalance b, bool bladeOnly=false, int initialMedkits=0)
+        public FieldPack(PlayerBalance b, bool bladeOnly=false, int initialMedkits=0, bool useStartingGuns=true)
         {
             tactical=Vector2Int.Max(Vector2Int.one,b.战术区);storage=Vector2Int.Max(Vector2Int.one,b.仓储区);
-            for(int i=bladeOnly?2:0;i<3;i++)items.Add(new Stack{kind=(Item)(i+3),cell=GearStart+i,count=1});
+            if(!bladeOnly)
+            {
+                var red=useStartingGuns ? (Item)b.默认红色枪械 : Item.红枪;
+                var blue=useStartingGuns ? (Item)b.默认蓝色枪械 : Item.蓝枪;
+                items.Add(new Stack{kind=red.Slot()==0?red:Item.红枪,cell=GearStart,count=1});
+                items.Add(new Stack{kind=blue.Slot()==1?blue:Item.蓝枪,cell=GearStart+1,count=1});
+            }
+            items.Add(new Stack{kind=Item.刀,cell=GearStart+2,count=1});
             if(bladeOnly)return;
             Add(Item.红弹,b.每色初始备弹,true);Add(Item.蓝弹,b.每色初始备弹,true);
             if(initialMedkits>0)Add(Item.急救包,initialMedkits,true,true);
@@ -74,13 +81,13 @@ namespace DarkWoods
             selected[slot] = item;
             return true;
         }
-        public bool Cycle(int slot)
+        public bool Cycle(int slot, int direction=1)
         {
             var current = Equipped(slot);
             if (current==null || slot==2) return false;
             for(int i=1;i<7;i++)
             {
-                int next=(current.cell-GearStart+i)%7;
+                int next=(current.cell-GearStart+7+(direction<0?-i:i))%7;
                 if(Channel(next)!=slot)continue;
                 var item=At(GearStart+next);
                 if(item!=null){selected[slot]=item;return true;}
@@ -165,7 +172,7 @@ namespace DarkWoods
             items.Remove(s);
             return true;
         }
-        bool Fits(Stack s,int c)
+        internal bool Fits(Stack s,int c)
         {
             if(c<0||c>=GearStart+7)return false;
             int z=Zone(c);

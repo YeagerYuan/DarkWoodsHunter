@@ -4,7 +4,7 @@ namespace DarkWoods
 {
     [DisallowMultipleComponent, RequireComponent(typeof(HypnosPort))]
     [AddComponentMenu("黑暗森林/修普诺斯港/城市接驳与就地首领战")]
-    public sealed class PortDistrict : MonoBehaviour
+    public sealed partial class PortDistrict : MonoBehaviour
     {
         public PassageDoor 工厂大门;
         [Header("前置战斗与独立首领奖励")]
@@ -22,6 +22,17 @@ namespace DarkWoods
         internal PortFoundry room;
         HypnosPort port;
         bool fighting,finished,entered;
+        GameObject entranceWall;
+        internal bool LockedFight => fighting || (路口 && 路口.Active) || (port && port.ShipBattle);
+        void LateUpdate()
+        {
+#if UNITY_EDITOR
+            ApplyTestStage();
+#endif
+            if(fighting && !entranceWall)
+                entranceWall=BossBoundary.Wall(炉心位置,room.内闸.transform.position,炉心位置.rotation,new Vector3(.4f,28,7));
+            if(!fighting && entranceWall){entranceWall.SetActive(false);Destroy(entranceWall);}
+        }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetFlight()=>FromTutorial=false;
         void Awake()
@@ -134,6 +145,8 @@ namespace DarkWoods
             Destroy(room.gameObject);room=null;
             h.arena.RefreshObjects();
         }
+#if UNITY_EDITOR
+        // Only the route simulations may rewind a running fight.
         public bool Retreat(Hunter h)
         {
             if(!h || h.health<=0)return false;
@@ -150,13 +163,14 @@ namespace DarkWoods
                 if(bolt.gameObject.scene==gameObject.scene)Destroy(bolt.gameObject);
             return true;
         }
+#endif
         void Update()
         {
             var h=Hunter.Current;
             if(!h || h.gameObject.scene!=gameObject.scene || !h.arena || h.cinematic || Time.timeScale<=0)return;
             if(路口)
             {
-                路口.ApproachOpen=port.Met("B2") && port.Met(中枢训练前置) && !port.Met("P3");
+                路口.ApproachOpen=路口.Active || (port.Met("B2") && port.Met(中枢训练前置) && !port.Met("P3"));
                 if(路口.Active && !entered){entered=true;h.portHUD?.Cue(HunterHUD.PortCue.Signal,"P3");Checkpoint(h,路口存档点);}
                 if(路口.Cleared && !port.Met("P3")){port.Finish("P3");Checkpoint(h,路口存档点);}
             }

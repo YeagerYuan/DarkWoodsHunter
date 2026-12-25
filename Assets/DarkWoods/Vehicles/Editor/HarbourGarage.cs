@@ -405,7 +405,7 @@ namespace DarkWoods.EditorTools
                 return prefab;
             }finally{EditorSceneManager.ClosePreviewScene(preview);}
         }
-        [MenuItem("GameObject/极性关卡/可驾驶载具  潮汐 09",false,13)]
+        [MenuItem("GameObject/关卡/可驾驶载具  潮汐 09",false,13)]
         static void Place()
         {
             var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(CarPath);

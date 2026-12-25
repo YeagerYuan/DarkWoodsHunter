@@ -62,6 +62,15 @@ namespace DarkWoods
             railAudio.Halt();
             MovePanels();
         }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal void DevClose()
+        {
+            RememberHome();
+            automatic=requested=crossed=false;
+            progress=0;railAudio.Halt();
+            if(haveHome)MovePanels();
+        }
+#endif
 
         void MovePanels()
         {
@@ -91,6 +100,7 @@ namespace DarkWoods
         public string Prompt => encounter && !encounter.Unlocked ? encounter.Status : requested ? "" : string.IsNullOrEmpty(交互文字) ? "F  打开双扇门" : 交互文字;
         public bool TryOpen(Hunter h)
         {
+            if(!SonnySignals.AllowPassage(h,this))return false;
             if (!h || 上滑闸 || WaitForAccess || !左扇 || !右扇 || !InReach(LocalPlayer(h)) || requested || progress >= 1f) return false;
             if (encounter && !encounter.Unlocked) return false;
             RememberHome();
@@ -101,6 +111,7 @@ namespace DarkWoods
 
         void Update()
         {
+            if(Time.timeScale<=0)return;
             var h = Hunter.Current;
             bool occupied = false;
             if (h && HarbourWorld.SameWorld(h.gameObject, gameObject))

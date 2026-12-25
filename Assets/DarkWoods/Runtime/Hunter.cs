@@ -10,14 +10,15 @@ namespace DarkWoods
         public static Hunter Current {get;private set;}
         public Arena arena; public Camera eye; public PlayerBalance balance;
         public float health,stamina,sensitivity=1; public int slot,blocks; public int[] magazine=new int[2],spent=new int[2];
-        public FieldPack pack; public bool bag,tuning,wheel,guard;
+        public FieldPack pack; public bool bag,wheel,guard;
         public int sampleWeapon=1;int[] sampleAmmo={30,12,4}; public bool Suppressed=>suppressed;public int targetsCleared;bool suppressed=true;float inspecting;int[] classicSpare={90,36};
         public void PickupSample(int type){sampleWeapon=Mathf.Clamp(type,0,2);sampleAmmo[sampleWeapon]=sampleWeapon==0?30:sampleWeapon==1?12:4;SetView();Notice(new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]);WeaponSound("S_Draw");}
          public int hits,fired; public float damageDealt;public string message=""; public float messageEnd;
         public bool Grounded => motor && motor.enabled && (motor.isGrounded || (vertical <= 0
             && Physics.Raycast(transform.position + Vector3.up * .08f, Vector3.down, out var groundHit, .20f, -1, QueryTriggerInteraction.Ignore)
             && (Vector3.Angle(groundHit.normal, Vector3.up) <= motor.slopeLimit || groundHit.collider.GetComponentInParent<SlideSurface>())));
-        public bool Frozen=>StoryLocked||bag||tuning||map||cinematic||health<=0||framingPanel!=null||HarbourWorld.Loading;
+        internal HunterHUD playerMenu;
+        public bool Frozen=>(playerMenu && playerMenu.MenuOpen)||StoryLocked||bag||tuning||map||cinematic||health<=0||framingPanel!=null||HarbourWorld.Loading;
         // 全屏地图打开、特殊区域过场播放时冻结角色操作。
         public bool map,cinematic;
         public bool Armed => !arena.IsPolarity || pack.Equipped(slot)!=null;
@@ -76,8 +77,8 @@ namespace DarkWoods
         public float ReloadFraction=>reloadEnd>0?Mathf.Clamp01(1-(reloadEnd-Time.time)/Mathf.Max(.01f,reloadLength)):-1;
         public string WeaponName=>!Armed?"空手":arena.mode==Arena.Mode.射击?new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]:arena.mode==Arena.Mode.经典靶场?new[]{"AK","USP","匕首"}[slot]:(slot == 2 ? "归零之刃" : SlotName(slot));
         internal bool CanInspectUTL => bayonet.UsesCharacter && !ThirdPersonPreview && !CarAtDoor && !Healing && !guard && !Equipping;
-        public string AmmoReadout=>!Armed?"—":arena.mode==Arena.Mode.射击?sampleAmmo[sampleWeapon]+" / "+new[]{30,12,4}[sampleWeapon]:slot==2?"左键近身挥刀":
-            InStudio && UnlimitedReserve ? $"{magazine[slot]:00} / ∞" : $"{magazine[slot]:00} / {(Classic?classicSpare[slot]:pack.Count((Item)slot)):00}";
+        public string AmmoReadout=>!Armed?"—":arena.mode==Arena.Mode.射击?sampleAmmo[sampleWeapon]+" / "+new[]{30,12,4}[sampleWeapon]:slot==2?"":
+            UnlimitedReserve && !Classic ? $"{magazine[slot]:00} / ∞" : $"{magazine[slot]:00} / {(Classic?classicSpare[slot]:pack.Count((Item)slot)):00}";
         internal int reportWave;int[] baseline=new int[2],previous=new int[2];
         public string AmmoReport=>($"已用弹药　红 {spent[0]-baseline[0]}　蓝 {spent[1]-baseline[1]}")+(reportWave>1?$"\n上一轮　红 {previous[0]}　蓝 {previous[1]}":"");
         public void WaveChanged(int next){for(int i=0;i<2;i++){previous[i]=spent[i]-baseline[i];baseline[i]=spent[i];}reportWave=next;}
@@ -131,9 +132,10 @@ namespace DarkWoods
         OrchidView orchid;
         void ShotVisual(Vector3 endpoint)
         {
-            if (HasStudioRifle && studioRifle.isActiveAndEnabled)
+            if(FurnaceCamera)return;
+            if (HasKV2 && kv2.isActiveAndEnabled)
             {
-                if (showTraces) CombatVfx.Trace(studioRifle.WorldMuzzle,endpoint,Effects.Polar(slot));
+                if (showTraces) CombatVfx.Trace(kv2.WorldMuzzle,endpoint,Effects.Polar(slot));
                 return;
             }
             if (orchid && orchid.isActiveAndEnabled && orchid.HasMuzzleFlash)
@@ -269,8 +271,9 @@ namespace DarkWoods
             patternIndex = 0;
             LocalMoveVelocity = Vector3.zero;
             CancelHeal(); selectedKit = null; Searching = null;
+            RestoreSupplies();
             bool topped = false;
-            if (Prologue && pack != null)
+            if (!hasSupplySave && Prologue && pack != null)
             {
                 for (int c = 0; c < 2; c++)
                 {
@@ -359,8 +362,12 @@ namespace DarkWoods
             pitch = EntryPitch;
             motor.stepOffset = Mathf.Clamp(balance.最大台阶高度, .05f, .85f);
             motor.slopeLimit = Mathf.Clamp(balance.最大步行坡度, 5, 80);
-            if(arena.mode==Arena.Mode.射击 && arena.射击示例本地玩家数>1){controls.devices=new UnityEngine.InputSystem.InputDevice[]{Keyboard.current,Mouse.current};}health=balance.生命上限;stamina=balance.体力上限;pack=new FieldPack(balance,Prologue,(InHarbour || InNexus)?2:0);
+            if(arena.mode==Arena.Mode.射击 && arena.射击示例本地玩家数>1){controls.devices=new UnityEngine.InputSystem.InputDevice[]{Keyboard.current,Mouse.current};}
+            health=balance.生命上限;stamina=balance.体力上限;
+            bool useStartingGuns=arena.IsPolarity && !Prologue && !InStudio;
+            pack=new FieldPack(balance,Prologue,(InHarbour || InNexus)?2:0,useStartingGuns);
             if(Prologue) slot=2;
+            else if(useStartingGuns)slot=(int)balance.开局手持武器;
             if(InStudio) PrepareStudioPlayer();
             lastGun=slot==2?-1:slot;
             SyncGuns();
@@ -368,6 +375,7 @@ namespace DarkWoods
             audioOut=gameObject.AddComponent<AudioSource>();weaponAudio=gameObject.AddComponent<AudioSource>();weaponAudio.playOnAwake=false;weaponMount=new GameObject("第一人称装备").transform;weaponMount.SetParent(eye.transform,false);
             dressing=Effects.Shape("急救绷带",PrimitiveType.Cylinder,eye.transform,Vector3.zero,new Vector3(.055f,.0425f,.055f),new Color(.92f,.91f,.80f));dressing.SetActive(false);
             if(arena.mode==Arena.Mode.恐怖){var l=eye.gameObject.AddComponent<Light>();l.type=LightType.Spot;l.range=12;l.spotAngle=50;l.intensity=3;}
+            if(arena.IsPolarity)weaponMount.gameObject.AddComponent<Studio.WeaponGuardField>().Bind(this);
             SetView();Lock(true);
             body = gameObject.AddComponent<HunterBody>();
             body.Bind(this);
@@ -405,7 +413,7 @@ namespace DarkWoods
         float outgoingTime;
         void WeaponSound(string key)=>arena.library.Sound(key,WeaponVoice(key));
         void LowerForKnife(){
-            if(!held || orchid || HasStudioRifle || ThirdPersonPreview || equipEnd<=equipStart)return;
+            if(!held || orchid || HasKV2 || ThirdPersonPreview || equipEnd<=equipStart)return;
             outgoing=new GameObject("收起上一件装备").transform;
             outgoing.SetParent(eye.transform,false);
             outgoing.localPosition=outgoingStart=weaponMount.localPosition;
@@ -442,8 +450,11 @@ namespace DarkWoods
                     return;
                 }
             }
-            if(heldKind==Item.蓝色步枪 && InStudio && TryEquipStudioRifle())return;
-            if(IsCarbine(slot)){held=BuildCarbine(weaponMount,slot,out rifleMuzzle);return;}
+            if(IsCarbine(slot))
+            {
+                if(!TryEquipKV2())held=BuildCarbine(weaponMount,slot,out rifleMuzzle);
+                return;
+            }
             if(IsMarksman(slot)){held=BuildMarksman(weaponMount,slot,out rifleMuzzle);return;}
             if(arena.IsPolarity && UsesScorpion(slot))
             {
@@ -514,6 +525,7 @@ if(outgoing){Destroy(outgoing.gameObject);outgoing=null;}
             Scope=0;pendingReload=slot;reloadLength=magazine[slot]==0?Weapon.emptyReload:Weapon.reload;reloadEnd=Time.time+reloadLength;WeaponSound("S_Reload");
         }
         public void Heal(Stack item){
+            if(!SonnySignals.Allow(this,"治疗"))return;
             Scope=0;
             if(Healing||item==null||!pack.items.Contains(item)||!pack.Tactical(item)||item.kind!=Item.急救包||health>=balance.生命上限){
                 if(!Healing && item!=null && pack.items.Contains(item) && item.kind==Item.急救包 && pack.Tactical(item) && health>=balance.生命上限){
@@ -534,7 +546,7 @@ if(dev && dev.InputTick()){guard=false;return;}
 
             if(cinematic||HarbourWorld.Loading){guard=false;return;}
             if(A("Restart").WasPressedThisFrame()){
-                if(portHUD && arena.TryGetComponent<PortDistrict>(out var district) && district.Retreat(this))return;
+                if((arena.TryGetComponent<PortDistrict>(out var district) && district.LockedFight) || (TrafficNexus.Instance && TrafficNexus.Instance.Active))return;
                 if(HypnosTransit.TryLeave() || SpecialZoneSession.TryAbandon())return;
                 if((InHarbour || Prologue) && Time.unscaledTime>restartConfirmUntil){
                     restartConfirmUntil=Time.unscaledTime+2.5f;
@@ -546,12 +558,6 @@ if(dev && dev.InputTick()){guard=false;return;}
             if(health<=0)return;
             if(map){CancelModalActions();return;}
             if(arena.IsPolarity&&A("Pack").WasPressedThisFrame()){bag=!bag;tuning=wheel=false;if(bag){CancelModalActions();selectedKit=null;}Lock(!bag);}
-            if(A("Debug").WasPressedThisFrame()){
-                bool shift = Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed);
-                tuning=!tuning;bag=wheel=false;
-                if(tuning){PrologueSafeSettings=Prologue && !shift;CancelModalActions();selectedKit=null;}
-                Lock(!tuning);
-            }
             if(A("Cancel").WasPressedThisFrame()){if(wheel){wheel=false;selectedKit=null;}bag=tuning=false;Lock(true);}
             if (!bag) Searching = null;
             if (bag && Searching && A("Use").WasPressedThisFrame()) { bag=false; Searching=null; Lock(true); return; }
@@ -564,6 +570,11 @@ if(dev && dev.InputTick()){guard=false;return;}
             if(wheel){GetComponent<HunterHUD>().TrackWheel(Look());if(A("Guard").WasPressedThisFrame()){wheel=false;selectedKit=null;Lock(true);return;}if(A("Wheel").WasReleasedThisFrame()){wheel=false;Lock(true);var kit=selectedKit;selectedKit=null;Heal(kit);}guard=false;return;}
             if(A("Red").WasPressedThisFrame())Select(0);if(A("Blue").WasPressedThisFrame())Select(1);if(A("Knife").WasPressedThisFrame())Select(2);
             if(A("CycleGun").WasPressedThisFrame()) CycleGun();
+            else if(arena.IsPolarity && mouse!=null)
+            {
+                float scrollDelta=mouse.scroll.ReadValue().y;
+                if(scrollDelta!=0) CycleGun(scrollDelta<0?1:-1);
+            }
             bool interactF = A("Inspect").WasPressedThisFrame() || A("Use").WasPressedThisFrame();
             bool boardedHeli = interactF && SonnySignals.TryBoardHelicopter(this);
             var computer = !boardedHeli && interactF ? MemoryTerminal.Nearby(this) : null;
@@ -767,6 +778,21 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             ImpactPrint.Apply(this,hit,blade,bayonet.CutAngle);
             GateColor? gun = !blade && arena.IsPolarity ? (GateColor?)color : null;
             float scaledDamage = blade ? hitDamage : hitDamage * Mathf.Lerp(1, round.minDamage, Mathf.InverseLerp(round.dropStart, round.dropEnd, distance));
+            if (arena.Whale && hit.collider.transform.IsChildOf(arena.Whale.transform))
+            {
+                float before=arena.Whale.Life;
+                confirmed=arena.Whale.Strike(hit.collider,blade?2:color,scaledDamage);
+                critical=arena.Whale.Life<before;
+                contactPoint=hit.point;
+                attackTime=Time.time;
+                if(confirmed)
+                {
+                    hits++;
+                    damageDealt+=before-arena.Whale.Life;
+                    FieldSound(critical?"Head":"Body",.75f);
+                }
+                return;
+            }
             if (TrafficNexus.Instance && TrafficNexus.Instance.Strike(hit,color,blade,scaledDamage,this)) return;
             if (HitBarrier(hit,gun,blade)) return;
             var button = hit.collider.GetComponentInParent<ColorSwitch>();
@@ -814,7 +840,10 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
                 }
                 return;
             }
-            var enemy=hit.collider.GetComponentInParent<Monster>();if(enemy){float oldHP=enemy.health;bool wasImmune=enemy.Changing;bool core=enemy.Hit(hit.collider,color,scaledDamage,round.headshot);float dealt=oldHP-enemy.health;
+            var enemy=hit.collider.GetComponentInParent<Monster>();if(enemy){
+                if(!SonnySignals.Allow(this,"守卫"))return;
+                if(enemy.P15Final)enemy.FurnaceImpact=hit.point;
+                float oldHP=enemy.health;bool wasImmune=enemy.Changing;bool core=enemy.Hit(hit.collider,color,scaledDamage,round.headshot);float dealt=oldHP-enemy.health;
                 attackTime=Time.time;contactPoint=hit.point;critical=core&&dealt>0;confirmed=dealt>0;
                 if(confirmed){
                     if(!blade)hits++;damageDealt+=dealt;recent.Enqueue((Time.time,dealt));
@@ -833,6 +862,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
         {
             var obstacle=hit.collider.GetComponentInParent<BreakableBarrier>();
             if(!obstacle)return false;
+            if(!SonnySignals.AllowBarrier(obstacle))return true;
             bool accepted=obstacle.Strike(gun);
             if(!blade)FieldSound("Impact",.72f);
             Color tint=obstacle.颜色==BarrierColor.黑色?Color.gray:Effects.Polar(obstacle.颜色==BarrierColor.红色?0:1);
@@ -843,8 +873,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
         }
         public void Hit(float damage,int color,Shot shot,Vector3 dir)
         {
-
-            if(health<=0)return;
+            if(tuning || FurnaceCamera || health<=0)return;
             incoming++;incomingDir=dir;defenseTime=Time.time;defenseColor=shot==Shot.空中追踪||shot==Shot.直线||color<0?Color.white:Effects.Polar(color);absorbed=false;
             Vector3 flatIn=new Vector3(-dir.x,0f,-dir.z);
             float halfArc=balance.正面防护角度*.5f;
@@ -878,6 +907,10 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             Sound("S_Hit");if(health==0){CloseAllModalsForDeath();respawnAt=Time.unscaledTime+.75f;Feedback("生命耗尽 · 正在重建",new Color(1f,.18f,.08f));}
         }
         void Update(){
+            RetrySupplies();
+            if(playerMenu && playerMenu.MenuInput())return;
+            if(DebugPanelInput())return;
+            if(FurnaceCamera)return;
             var trigger=A("Fire");
             if(!trigger.IsPressed() || trigger.WasPressedThisFrame())dryFireNotified=false;
             if(StoryLocked){knifeContactAt = -1f;return;}
@@ -905,6 +938,8 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             if(Healing){float elapsed=(Time.time-healStart)/Mathf.Max(.1f,balance.治疗时间);if(elapsed>=.9f&&!healPaid&&healingKit!=null&&pack.items.Remove(healingKit)){health=Mathf.Min(balance.生命上限,health+balance.治疗量);healPaid=true;PracticedKit=true;if(selectedKit==healingKit)selectedKit=null;}if(elapsed>=1){healStart=-100;healingKit=null;if(!wheel)selectedKit=null;}}
             if(wheel && (Time.time<stagger || editingView || Frozen)){wheel=false;selectedKit=null;if(!Frozen && !editingView)Lock(true);}
             if(!editingView && Time.time>=stagger)Actions();
+            // Firing can hand the camera to the boss before this Update finishes.
+            if(FurnaceCamera)return;
             if (knifeContactAt >= 0)
             {
                 if (Time.time < stagger || editingView || Frozen || wheel || !held || slot != 2 || !Armed || guard || Healing || ThirdPersonPreview || Driving)
@@ -965,7 +1000,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             if (!ThirdPersonPreview || Scope > 0)
             {
                 eye.transform.localPosition = Vector3.up * (motor.height - .14f);
-                eye.transform.localRotation = Quaternion.Euler(pitch - recoil * 24, 0, HasStudioRifle ? 0 : -3f * slideLean);
+                eye.transform.localRotation = Quaternion.Euler(pitch - recoil * 24, 0, HasKV2 ? 0 : -3f * slideLean);
                 return;
             }
 
@@ -1181,7 +1216,10 @@ if(dev && dev.Flying){ResetSlide();if(!wheel)dev.Fly(A("Move").ReadValue<Vector2
                 dashRemaining -= slice;
             }
             Vector3 before = transform.position;
-            var collisions = motor.Move((velocity+Vector3.up*vertical)*Time.deltaTime+PushStep());
+            var step=SonnySignals.LimitStep(this,(velocity+Vector3.up*vertical)*Time.deltaTime+PushStep());
+            if(TrafficNexus.Instance && TrafficNexus.Instance.Active)
+                step=TrafficNexus.Instance.LimitPlayer(transform.position,step);
+            var collisions = motor.Move(step);
             if ((collisions & CollisionFlags.Above) != 0 && vertical>0) vertical=0;
             if (wasDashing && (collisions & CollisionFlags.Sides) != 0) dashRemaining = 0;
             if (!wasDashing && !onSurface) FollowStepDown(grounded,velocity);

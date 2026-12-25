@@ -15,6 +15,7 @@ namespace DarkWoods
         readonly float[] aperture=new float[4];
         readonly bool[] opening=new bool[4];
         readonly Light[] lamps=new Light[4];
+        readonly float[] eyePower=new float[4];
         readonly MeshRenderer[] glass=new MeshRenderer[4];
         readonly Renderer[] mouths=new Renderer[12];
         readonly float[] litUntil=new float[12];
@@ -33,7 +34,7 @@ namespace DarkWoods
             if(!prefab || !prefab.transform.Find("Lens0") || !prefab.transform.Find("Crucible"))return null;
             foreach(var mesh in boss.GetComponentsInChildren<Renderer>(true))mesh.enabled=false;
             foreach(var collider in boss.GetComponentsInChildren<Collider>(true))collider.enabled=false;
-            if(!boss.GetComponentInParent<PortFoundry>())boss.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
+            // Keep the position and facing of the authored boss. The replacement mesh is in metres.
             boss.transform.localScale=Vector3.one;
             var assembly=Instantiate(prefab,boss.transform,false);
             var rig=assembly.AddComponent<P15Rig>();
@@ -138,6 +139,8 @@ namespace DarkWoods
         {
             opening[i]=open;if(!open)hit[i].enabled=false;
             bool bright=open && c.maxColorComponent>.15f;
+            float power=eyePower[i]=monster.data.阶段.Length>monster.PhaseIndex
+                ? Mathf.Max(.1f,monster.data.阶段[monster.PhaseIndex].亮眼强度) : 3f;
             lamps[i].color=c;lamps[i].enabled=bright;
             for(int k=0;k<5;k++)
             {
@@ -145,7 +148,7 @@ namespace DarkWoods
                 block.Clear();
                 block.SetFloat("_Optic",1);
                 block.SetColor(Tint,k==0?c.linear*.28f:c.linear);
-                block.SetColor(Glow,bright?(k==4?Color.white*.65f+c.linear*3.3f:c.linear*(k==3?1.75f:.145f)):Color.black);
+                block.SetColor(Glow,bright?power*(k==4?Color.white*.65f+c.linear*3.3f:c.linear*(k==3?1.75f:.145f)):Color.black);
                 glass[i].SetPropertyBlock(block,k);
             }
         }
@@ -180,9 +183,9 @@ namespace DarkWoods
                 {
                     aperture[i]=Mathf.MoveTowards(aperture[i],goal,Time.deltaTime/.31f);
                     Position(i,aperture[i]);
-                    hit[i].enabled=opening[i] && aperture[i]>.93f && monster.health>0;
+                    hit[i].enabled=opening[i] && aperture[i]>.93f && monster.health>0 && !monster.FurnacePlaying;
                 }
-                if(lamps[i].enabled)lamps[i].intensity=aperture[i]*(1.03f+.16f*Mathf.Sin(now*9));
+                if(lamps[i].enabled)lamps[i].intensity=eyePower[i]*aperture[i]*(1.03f+.16f*Mathf.Sin(now*9));
             }
             for(int i=0;i<12;i++)mouths[i].enabled=litUntil[i]>now;
             fire.intensity=(monster.P15Final?8.2f:3.4f)+Mathf.Sin(now*14)*.47f;

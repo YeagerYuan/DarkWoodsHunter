@@ -1,7 +1,7 @@
-// 巨构版新手教程关生成器 v3（粗粝混凝土巨构 + 雾）。菜单：工具 → 巨构重构。
+// 巨构版新手教程关生成器 v3（粗粝混凝土巨构 + 雾）。
 // 只操作场景副本「新手教程关_巨构版」，不改动原场景「新手教程关」。
-// 2026-12-10 起场景已定稿并锁定：只要「新手教程关_巨构版」存在，菜单 1 就是灰的，Generate() 也会直接拒绝，
-// 不会再删除或重建场景（后续的美术内容都手工做在这个场景里）。菜单 2 只截图，不改场景。
+// 2026-12-10 起场景已定稿并锁定。只要「新手教程关_巨构版」存在，Generate() 就拒绝重建。
+// CapturePreviews() 用于截图，不改场景。
 // 做法：把原关卡按流程切成几个整体模块（保留下来的房间内部布局和机关位置不动），
 // 模块之间拉开距离和高差，再用巨构体块把它们连起来。
 // v3 相对 v2：出生房改成巨阶；断桥每一跳都不同；记忆体房改成 40 米高的记忆殿（光缝 + 水镜）；
@@ -1268,19 +1268,9 @@ namespace DarkWoods.EditorTools
             new Cyl("远景_巨管", 34f, 44f, 30f, 62f, 52f, 112f, 6.5f),
         };
 
-        // 场景定稿后的锁：巨构版场景存在时菜单置灰。确实要推倒重来，得先自己把场景文件改名或移走。
-        const string GenerateMenu = "工具/巨构重构/1 生成巨构版场景（场景已存在时锁定）";
-
-        [MenuItem(GenerateMenu)]
         public static void GenerateAndCapture()
         {
             if (Generate()) CapturePreviews();
-        }
-
-        [MenuItem(GenerateMenu, true)]
-        static bool CanGenerate()
-        {
-            return !File.Exists(TargetScene);
         }
 
         public static bool Generate()
@@ -2270,7 +2260,6 @@ namespace DarkWoods.EditorTools
             ("13-裂谷全貌", new Vector3(30f, 24f, 47f), new Vector3(104f, 0f, 112f), 77f),
         };
 
-        [MenuItem("工具/巨构重构/2 输出预览截图")]
         public static void CapturePreviews()
         {
             var scene = SceneManager.GetActiveScene();

@@ -45,7 +45,6 @@ namespace Breakwater
         };
         Vector2 scroll;
         string report;
-        [MenuItem("工具/灰潮港/场景导览与通行检查")]
         static void ShowTour()
         {
             var w=GetWindow<HarbourTour>("灰潮港");

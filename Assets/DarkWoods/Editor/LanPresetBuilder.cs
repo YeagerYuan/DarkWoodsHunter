@@ -50,7 +50,6 @@ namespace DarkWoods.EditorTools
             AssetDatabase.CreateFolder(parent, leaf);
         }
 
-        [MenuItem("工具/角色资产/构建「兰」角色与预制动画")]
         public static void BuildAll()
         {
             if (!File.Exists(SourceFbxPath))

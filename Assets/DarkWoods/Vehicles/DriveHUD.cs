@@ -5,7 +5,7 @@ namespace DarkWoods
     public partial class HunterHUD
     {
         VisualElement dash,velocityBar,carBeacon;
-        Label roadSpeed,driveGear,driveInfo,controlsHint,drivePrompt,carDistance;
+        Label roadSpeed,driveGear,driveInfo,drivePrompt,carDistance;
         int previousSpeed=-1;
         float refreshCompass;
         static readonly Color RoadInk=new(.025f,.058f,.072f,.94f),RoadLine=new(.34f,.89f,.85f);
@@ -36,9 +36,6 @@ namespace DarkWoods
             var line=Piece(dash,242,4,new Color(.16f,.25f,.27f));line.style.left=19;line.style.top=65;
             velocityBar=Piece(line,0,4,RoadLine);
             driveInfo=RoadText(dash,"",15,18,73,252,28,RoadLine);
-            controlsHint=RoadText(root,"W S 前进/倒车   A D 转向   空格 手刹   M 地图导航   C 视角   F 下车",15,0,0,612,39,Color.white,TextAnchor.MiddleCenter);
-            controlsHint.style.left=StyleKeyword.Auto;controlsHint.style.top=StyleKeyword.Auto;
-            controlsHint.style.right=28;controlsHint.style.bottom=30;controlsHint.style.backgroundColor=RoadInk;
             drivePrompt=RoadText(root,"",18,0,0,468,43,Color.white,TextAnchor.MiddleCenter);
             drivePrompt.style.left=Length.Percent(50);drivePrompt.style.marginLeft=-234;
             drivePrompt.style.top=Length.Percent(68);drivePrompt.style.backgroundColor=RoadInk;
@@ -54,12 +51,12 @@ namespace DarkWoods
                 BuildDriveUi();
             }
             bool show=!h.HideVehicleUi;
-            Show(dash,show&&car);Show(controlsHint,show&&car);
+            Show(dash,show&&car);
             bool notice=Time.unscaledTime<h.StatusEnd;
             Show(drivePrompt,show&&(notice || !car && near || car && car.RearView));
             // Keep clear of HarbourMapUI top strip & arrival banner (top 96..138px) at all resolutions including 720p.
             if (car) drivePrompt.style.top = 152;
-            else drivePrompt.style.top = Length.Percent(harbourHints ? 33 : 68);
+            else drivePrompt.style.top = Length.Percent(h.InHarbour ? 33 : 68);
             if(car && car.RearView)drivePrompt.text="后视影像    /    松开右键返回";
             else if(notice) drivePrompt.text=h.DriveStatus;
             else if(near)drivePrompt.text="F   /   驾驶  "+near.车型;
@@ -96,9 +93,6 @@ namespace DarkWoods
                 refreshCompass=Time.unscaledTime+.085f;
                 var heading=Directions[Mathf.RoundToInt(car.transform.eulerAngles.y/45f)%8];
                 driveInfo.text=car.车型+"   /   "+heading+"   /   "+(car.Lights?"近光灯":"灯灭");
-                controlsHint.text=car.Kph<2 && (Time.time%9f>5f)?
-                    "L 车灯   H 鸣笛   右键 回看   M 地图导航   长按 R 复位   F 下车":
-                    "W S 前进/倒车   A D 转向   空格 手刹   M 地图导航   C 视角   F 下车";
             }
             return true;
         }
