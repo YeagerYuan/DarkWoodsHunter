@@ -20,6 +20,13 @@ namespace DarkWoods
         public bool 下沉闸;
         internal bool WaitForAccess;
         public string 交互文字;
+        public TokenAccess 信物门禁 = new();
+        bool pendingAuto;
+        PassageDoor TokenOwner => encounter && !encounter.IsPrimary && encounter.Primary
+            ? encounter.Primary.GetComponent<PassageDoor>() : this;
+        public bool NeedsTokens => TokenOwner.信物门禁.Required;
+        internal Vector3 PromptAnchor => 上滑闸 && TryGetComponent<BoxCollider>(out var box)
+            ? box.bounds.center : transform.position + Vector3.up * 1.35f;
         public bool Opening => requested;
         public bool FullyOpen => progress >= 1;
         public bool Locked => encounter && !encounter.Unlocked;
@@ -51,13 +58,15 @@ namespace DarkWoods
         {
             RememberHome();
             if (!haveHome) return;
+            if (NeedsTokens) { pendingAuto = true; return; }
+            pendingAuto = false;
             automatic = requested = true;
         }
 
         public void RestoreOpen()
         {
             OpenAutomatically();
-            if (!haveHome || FullyOpen) return;
+            if (!haveHome || !requested || FullyOpen) return;
             progress = 1;
             railAudio.Halt();
             MovePanels();
@@ -66,7 +75,7 @@ namespace DarkWoods
         internal void DevClose()
         {
             RememberHome();
-            automatic=requested=crossed=false;
+            automatic=requested=crossed=pendingAuto=false;
             progress=0;railAudio.Halt();
             if(haveHome)MovePanels();
         }
@@ -86,24 +95,43 @@ namespace DarkWoods
 
         Vector3 LocalPlayer(Hunter h) => transform.InverseTransformPoint(h.transform.position + Vector3.up * .6f);
         bool InReach(Vector3 p) => Mathf.Abs(p.z) <= 感应距离 && Mathf.Abs(p.x) <= 单扇行程 + .45f && p.y >= -.2f && p.y <= 3.1f;
+        bool CanReach(Hunter h)
+        {
+            if (!上滑闸) return InReach(LocalPlayer(h));
+            if (!pendingAuto) return false;
+            if (!TryGetComponent<BoxCollider>(out var box)) return InReach(LocalPlayer(h));
+            var chest = h.transform.position + Vector3.up;
+            return (box.ClosestPoint(chest) - chest).sqrMagnitude <= 感应距离 * 感应距离;
+        }
         public static PassageDoor Nearby(Hunter h)
         {
             PassageDoor nearest = null; float best = float.PositiveInfinity;
             foreach (var door in doors)
             {
-                if (!door || door.上滑闸 || door.WaitForAccess || (!door.左扇 && !door.右扇) || !HarbourWorld.SameWorld(door.gameObject, h.gameObject) || door.requested || door.FullyOpen) continue;
+                if (!door || (door.上滑闸 && !door.pendingAuto) || door.WaitForAccess || (!door.左扇 && !door.右扇) || !HarbourWorld.SameWorld(door.gameObject, h.gameObject) || door.requested || door.FullyOpen) continue;
                 Vector3 p = door.LocalPlayer(h);
-                if (door.InReach(p) && p.sqrMagnitude < best) { best = p.sqrMagnitude; nearest = door; }
+                if (door.CanReach(h) && p.sqrMagnitude < best) { best = p.sqrMagnitude; nearest = door; }
             }
             return nearest;
         }
-        public string Prompt => encounter && !encounter.Unlocked ? encounter.Status : requested ? "" : string.IsNullOrEmpty(交互文字) ? "F  打开双扇门" : 交互文字;
+        public string Prompt => encounter && !encounter.Unlocked ? encounter.Status : requested ? "" :
+            NeedsTokens ? TokenOwner.信物门禁.Prompt(Hunter.Current) : string.IsNullOrEmpty(交互文字) ? "F  打开双扇门" : 交互文字;
         public bool TryOpen(Hunter h)
         {
             if(!SonnySignals.AllowPassage(h,this))return false;
-            if (!h || 上滑闸 || WaitForAccess || !左扇 || !右扇 || !InReach(LocalPlayer(h)) || requested || progress >= 1f) return false;
+            if (!h || WaitForAccess || !CanReach(h) || requested || progress >= 1f ||
+                !HarbourWorld.SameWorld(h.gameObject, gameObject) ||
+                (pendingAuto ? !haveHome : !左扇 || !右扇)) return false;
             if (encounter && !encounter.Unlocked) return false;
             RememberHome();
+            var owner = TokenOwner;
+            if (!owner.信物门禁.Submit(h, owner)) return false;
+            if (pendingAuto)
+            {
+                OpenAutomatically();
+                if (encounter && encounter.Primary) encounter.Primary.OpenSubmittedGroup();
+                return true;
+            }
             entrySide = Mathf.Sign(LocalPlayer(h).z);
             requested = true; crossed = false;
             return true;

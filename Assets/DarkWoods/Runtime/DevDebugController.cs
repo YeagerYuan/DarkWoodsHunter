@@ -148,7 +148,7 @@ namespace DarkWoods
                 if(boss){for(int i=0;i<boss.data.阶段.Length;i++){int p=i;Button("阶段 "+(p+1),()=>boss.DevPillar(p,-1));}
                     if(boss.P15)Button("阶段 "+(boss.data.阶段.Length+1)+" · 炉顶核心",()=>boss.DevPillar(boss.data.阶段.Length,-1));
                     string[] skills={"机械鼠","升空追踪弹","红色逻辑强力场","蓝色逻辑强力场","暴露亮眼"};for(int i=0;i<skills.Length;i++){int s=i;Button(skills[i],()=>boss.DevPillar(-1,s));}}
-                else area.Add(new Label("当前场上没有叹息之柱"));
+                else if(!BuildWhalePhases(area))area.Add(new Label("当前场上没有叹息之柱"));
                 Button("清场 F7",ClearRoom);Check("冻结 AI F8",FrozenAI,v=>{if(v!=FrozenAI)Freeze();});foreach(float s in scales)Button("时间 ×"+s,()=>Scale(s));
                 Check("性能监控",performance,v=>performance=v);Check("隐藏战斗 HUD F10",HideHud,v=>HideHud=v);
             }

@@ -5,7 +5,7 @@ namespace DarkWoods
 {
     internal sealed partial class SonnyProjection
     {
-        // The port always has a physical escort. Only the speech canvas follows the dialogue lifetime.
+        // 序章以外共用肩侧起降。飞行进度独立于字幕分页，连着说话时无需重新起飞。
         SonnyFlightVisual flightRig;
         CharacterController carrier;
         // Seat XY is in the player's viewport, Z is forward distance in metres.
@@ -14,7 +14,7 @@ namespace DarkWoods
         float tuck, tuckRate, lastNarrow;
         Vector3 previousLook;
         Vector2 gazeLag;
-        float bank,glideTurn,flightLead;
+        float bank,flight;
         readonly Collider[] wingProbe=new Collider[16];
         RawImage shade;
         Texture2D halo;
@@ -77,7 +77,7 @@ namespace DarkWoods
         }
 
         const float FoldedRadius=.246f, MinDepth=.84f;
-        Vector3 ChooseSeat(bool speaking,bool fighting,Vector3 ahead,out float compact)
+        Vector3 ChooseSeat(bool fighting,Vector3 ahead,out float compact)
         {
             var eye=camera.transform;
             float t=Time.time;
@@ -87,32 +87,12 @@ namespace DarkWoods
             Vector3 edge=new(-.21f,.76f+.012f*rise,1.07f);
             compact=1;
             if(hunter.Scope>0)return edge;
-            if(hunter.ThirdPersonPreview && carrier && !speaking)
-            {
-                var shoulder=hunter.transform.TransformPoint(-.83f,carrier.height+.05f*rise,-.14f);
-                var view=camera.WorldToViewportPoint(shoulder);
-                view.x=Mathf.Min(view.x,.334f);
-                if(view.z>1 && FreeFraction(camera.ViewportToWorldPoint(view)-eye.position,.43f)>.99f)
-                {
-                    compact=.3f;
-                    return view;
-                }
-            }
-
-            Vector3 home=speaking ? new(.213f+.012f*drift,.664f+.015f*rise,1.57f) :
-                fighting ? new(.132f+.008f*drift,.78f+.016f*rise,2.08f) :
-                new(.171f+.035f*drift+.013f*Mathf.Sin(.67f*t),.739f+.033f*rise+.016f*Mathf.Cos(t*1.4f),2.26f+.273f*Mathf.Cos(1.62f*t)+.185f*drift);
-            // During travel, fly ahead into free air and watch the direction of travel.
-            if(!speaking&&!fighting)
-            {
-                home.x+=flightLead*.088f;
-                home.y-=flightLead*.047f;
-                home.z+=1.45f*flightLead;
-            }
             // The bird cruises under its own inertia. Apply the lag before the free-space tests.
-            float room=speaking?.21f:fighting?.35f:1;
-            home.x=Mathf.Clamp(home.x+room*gazeLag.x,.118f,.285f);
-            home.y=Mathf.Clamp(home.y+room*gazeLag.y,.646f,.843f);
+            Vector3 home=new(.213f+.012f*drift+.21f*gazeLag.x,.664f+.015f*rise+.21f*gazeLag.y,1.57f);
+            home.y=Mathf.Max(.646f,home.y);
+            // 打印舱门柱没有碰撞体。出舱前靠近门内缘收翼，避免被门框遮住。
+            bool atDoor=hunter.InsidePrinter;
+            if(atDoor)home=new(.327f,.626f+.012f*rise,1.68f);
             Vector3 best=edge;
             float score=0;
             // Try the free air just below lintels as well as above railings. Only the last
@@ -141,19 +121,26 @@ namespace DarkWoods
                     test.z*=space;
                     best=test;
                     score=fit;
-                    compact=i==0?Mathf.Max(fighting?.55f:.08f,Mathf.InverseLerp(1,.68f,fit)):i==1?.72f:1;
+                    compact=atDoor?1:i==0?Mathf.Max(fighting?.55f:.08f,Mathf.InverseLerp(1,.68f,fit)):i==1?.72f:1;
                 }
                 if(space>.995f && future>.995f)break;
             }
             return best;
         }
 
-        void FollowPort()
+        void FollowSpeaker()
         {
+            bool speaking=Speaking;
+            flight=Mathf.MoveTowards(flight,speaking?1:0,Time.deltaTime/(speaking?.38f:.32f));
+            if(!speaking && flight<=0)
+            {
+                if(bot.gameObject.activeSelf)bot.gameObject.SetActive(false);
+                placed=false;
+                return;
+            }
             if(!shade)PrepareEscort();
             var eye=camera.transform;
             float dt=Mathf.Clamp(Time.deltaTime,.0001f,.06f);
-            bool speaking=Speaking;
             bool fighting=hunter.guard || Time.time-Mathf.Max(hunter.attackTime,hunter.defenseTime)<1.3f ||
                 (TrafficNexus.Instance && TrafficNexus.Instance.Active);
             var shift=eye.position-previousEye;
@@ -167,10 +154,7 @@ namespace DarkWoods
                 float decay=Mathf.Exp(-dt*4.41f);
                 gazeLag=Vector2.ClampMagnitude(gazeLag*decay+new Vector2(.387f*last.x,.403f*last.y),.083f);
             }
-            float forward=Mathf.Clamp01(Vector3.Dot(lead,eye.forward)*1.26f);
-            float cruise=speaking || fighting ? 0 : forward*(.58f+.42f*Mathf.Sin(1.771f*Time.time));
-            flightLead=snap?0:Mathf.Lerp(flightLead,cruise,1-Mathf.Exp(-dt*(speaking||fighting?7.7f:2.87f)));
-            var aim=ChooseSeat(speaking,fighting,lead,out var compact);
+            var aim=ChooseSeat(fighting,lead,out var compact);
             previousEye=eye.position;
             if(compact>.65f)lastNarrow=Time.time;
             if(Time.time-lastNarrow<.35f)compact=Mathf.Max(compact,tuck);
@@ -183,7 +167,7 @@ namespace DarkWoods
             {
                 // Keep screen velocity continuous when a collision changes the chosen channel.
                 // A blocked ray can shorten depth along itself but cannot switch X/Y or hide the rig.
-                float glide=compact>tuck || aim.x<0?.14f:speaking?.174f:.246f;
+                float glide=compact>tuck || aim.x<0?.14f:.174f;
                 seat.x=Mathf.SmoothDamp(seat.x,aim.x,ref seatRate.x,glide,.98f,dt);
                 seat.y=Mathf.SmoothDamp(seat.y,aim.y,ref seatRate.y,glide,.85f,dt);
                 seat.x=Mathf.Min(seat.x,.337f);
@@ -205,29 +189,33 @@ namespace DarkWoods
                 }
                 tuck=Mathf.SmoothDamp(tuck,compact,ref tuckRate,compact>tuck?.084f:.29f,12,dt);
             }
-            if(flightRig)flightRig.Tuck(tuck);
+            float t=Mathf.SmoothStep(0,1,flight);
+            if(flightRig)flightRig.Tuck(Mathf.Lerp(1,tuck,t));
             if(!bot.gameObject.activeSelf)bot.gameObject.SetActive(true);
             // Respect the physical muzzle clearance even when the optical sight changes FOV.
             var position=camera.ViewportToWorldPoint(seat);
             float offset=Vector3.Dot(position-eye.position,eye.right);
             if(offset>-.405f)position-=eye.right*(offset+.405f);
-            float steer=speaking || fighting ? 0 : 19f+16f*Mathf.Sin(.87f*Time.time)+109f*flightLead;
-            glideTurn=Mathf.Lerp(glideTurn,steer,1-Mathf.Exp(-dt*3.9f));
-            float lean=Mathf.Clamp(-64f*seatRate.x+gazeLag.x*97f,-16f,16f);
+            // 第一人称从左肩的画外位置起飞，弧线向外绕开枪口。第三人称使用角色肩位。
+            var shoulder=hunter.ThirdPersonPreview && carrier
+                ? hunter.transform.TransformPoint(-.42f,carrier.height-.24f,-.06f)
+                : eye.TransformPoint(-.52f,-.22f,.14f);
+            float arc=4*t*(1-t);
+            bot.position=Vector3.Lerp(shoulder,position,t)+arc*(eye.up*.13f-eye.right*.21f);
+            float lean=Mathf.Clamp(-64f*seatRate.x+gazeLag.x*97f,-16f,16f)+(speaking?1:-1)*arc*16;
             bank=Mathf.Lerp(bank,lean,1-Mathf.Exp(-dt*6.45f));
-            bot.position=position;
-            var facing=Quaternion.LookRotation(eye.position-position,eye.up)*
-                Quaternion.Euler(3f*Mathf.Sin(1.94f*Time.time),-glideTurn,bank);
+            var facing=Quaternion.LookRotation(eye.position-bot.position,eye.up)*
+                Quaternion.Euler(3f*Mathf.Sin(1.94f*Time.time),0,bank);
             bot.rotation=snap?facing:Quaternion.Slerp(bot.rotation,facing,1-Mathf.Exp(-dt*12.5f));
             placed=true;
             if(paper.gameObject.activeSelf!=speaking)paper.gameObject.SetActive(speaking);
-            if(speaking)PortCaption(snap);
+            if(speaking)PortCaption(snap,position);
         }
 
-        void PortCaption(bool snap)
+        void PortCaption(bool snap,Vector3 speakingPosition)
         {
             int previousPage=page;
-            var view=camera.WorldToViewportPoint(bot.position);
+            var view=camera.WorldToViewportPoint(speakingPosition);
             float x=view.z>.7f?Mathf.Clamp(view.x,.13f,.33f):.18f;
             float y=view.z>.7f?Mathf.Clamp(view.y,.62f,.76f):.69f;
             int next=line.At(Time.time-started,out _,out _);

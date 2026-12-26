@@ -24,6 +24,7 @@ namespace DarkWoods
             Searching=null;
             CancelModalActions();
             stagger=0;
+            if(Reconstructing)EndRecovery();
             if(health<=0)Respawn();
             Lock(true);
         }

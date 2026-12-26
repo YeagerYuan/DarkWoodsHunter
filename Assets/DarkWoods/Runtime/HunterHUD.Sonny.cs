@@ -14,12 +14,13 @@ namespace DarkWoods
         SonnyChapter archive;
         SonnySignals signals;
         string[] script;
-        int line,knownDeaths;
+        int line;
         VisualElement captions,overlay;
         Label words;
         SonnyProjection sonny;
         string spokenText;
         bool savedAudioPause;
+        BattleScore replyScore;
         AudioSource voice;
         AudioClip phrase;
         string lastText;
@@ -83,6 +84,8 @@ namespace DarkWoods
             if(sonny==null || !sonny.Choosing)return;
             sonny.EndChoice();
             AudioListener.pause=savedAudioPause;
+            if(replyScore)replyScore.AllowDuringReply(false);
+            replyScore=null;
             if(h){h.EndSonnyReply();h.Lock(false);}
         }
         void Block(float guardDelay = .18f)
@@ -208,12 +211,6 @@ namespace DarkWoods
             }
             if(signals==null)return false;
             if(signals.Done("已登机")) FinishPrologueScript();
-            if(h.Deaths>knownDeaths)
-            {
-                knownDeaths=h.Deaths;
-                if(knownDeaths==1)Say("你...还是兰，是吧？", false);
-                return false;
-            }
             if(h.Frozen||h.wheel){deferAirSince=-1f;Show(captions,false);return false;}
             if(Time.time<untilSpeech){Show(captions,false);return false;}
             if(line>=script.Length)
@@ -270,6 +267,8 @@ namespace DarkWoods
                 Show(overlay,false);
                 h.BeginSonnyReply();
                 savedAudioPause=AudioListener.pause;
+                if(!savedAudioPause && h.arena.TryGetComponent(out replyScore))
+                    replyScore.AllowDuringReply(true);
                 AudioListener.pause=true;
                 sonny.Ask(lastText ?? "",script,line);
                 // These three reactions share a continuation in the chapter script.
@@ -313,12 +312,13 @@ namespace DarkWoods
             voice.pitch=take?.音高??1f;
             baseVoiceVolume=(take?.音量??.37f)*.65f;
             voice.volume=baseVoiceVolume*speechLevel;
-            if(cueClip) voice.clip=cueClip;
-            else if(arrival && take!=null && take.塔的介绍)
-                voice.clip=take.塔的介绍;
+            bool recorded=false;
+            if(cueClip){ voice.clip=cueClip; recorded=true; }
+            else if(arrival && take!=null && take.塔的介绍){ voice.clip=take.塔的介绍; recorded=true; }
+            else if(take!=null && take.FindClip(message.Plain) is AudioClip lineClip && lineClip){ voice.clip=lineClip; recorded=true; }
             else
                 voice.clip=phrase=take?.Render(message)??SonnySpeech.Make(spokenText,message.Duration-.28f);
-            if(arrival)message.VoiceDuration=voice.clip.length/voice.pitch+.25f;
+            if(recorded)message.VoiceDuration=voice.clip.length/Mathf.Max(.1f,voice.pitch)+.25f;
             sonny.Say(message);
             untilSpeech=Time.time+message.Duration;
             voice.Play();

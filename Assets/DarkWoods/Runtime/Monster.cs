@@ -12,8 +12,12 @@ namespace DarkWoods
         public int PhaseIndex {get;private set;}
         public bool Major=>data&&data.种类!=Family.工蜂&&data.种类!=Family.射击敌人&&data.种类!=Family.共享单车;
         public bool SpawnStunned => AIClock < spawnStunEnd;
+        public bool SteppingAside => steppingAside;
         float spawnStunEnd, nextMeleeTime, startY, nextEngageCheck, fallSpeed;
         bool engaged;
+        bool steppingAside;
+        Vector3 stepAsideOrigin, stepAsideDir;
+        float stepAsideTargetDist, stepAsideMaxDuration, stepAsideStartTime = -1f, stepAsideBlockedTime;
         internal bool InCombat => Signal.EndsWith("预警") ||
             (engaged && player && player.health>0 && (player.transform.position-transform.position).sqrMagnitude<=52f*52f &&
              (spawnSettings==null || spawnSettings.允许移动 || spawnSettings.允许攻击));
@@ -25,6 +29,8 @@ namespace DarkWoods
         public float firstDamage=-1;public float MaxLife{get;private set;}=1;public bool Changing=>changing;public string Signal{get;private set;}="";
         LamentVisuals visuals;MonsterData liveData;Renderer beacon;Transform[] shutters;Vector3[] closed;Quaternion[] closedRot;float[] lifts;bool[] opening;bool changing,threshold;int real=-1;
         internal SpawnSettings spawnSettings;
+        internal Leviathan hatchOwner;
+        bool IsManta => data.种类==Family.工蜂 && data.飞行蝠鲼;
         float DamageScale => spawnSettings == null ? 1 : Mathf.Max(0, spawnSettings.伤害倍率);
         float BoltSpeedScale => spawnSettings == null ? 1 : Mathf.Max(.01f, spawnSettings.弹速倍率);
         Arena arena; Hunter player=>Hunter.Current;
@@ -41,7 +47,7 @@ namespace DarkWoods
                 data.移速 *= Mathf.Max(0, spawnSettings.移速倍率);
             }
             if(HasStages||health<=0)health=data.生命;MaxLife=health;
-            if(data.近战追踪)flyingWorker=true;
+            if(data.近战追踪 || IsManta)flyingWorker=true;
             polarity=data.近战追踪?Mathf.Clamp(data.固定极性,0,1):startingColor>=0?startingColor:(data.固定极性>=0?data.固定极性:Random.Range(0,2));
             float stun = spawnSettings != null && spawnSettings.出生僵直覆写 >= 0 ? spawnSettings.出生僵直覆写 : Mathf.Max(0f, data.出生僵直时间);
             spawnStunEnd = AIClock + stun;
@@ -61,6 +67,24 @@ namespace DarkWoods
                     else eyes.Add(Effects.Shape("头部弱点",PrimitiveType.Sphere,transform,data.核心挂点.Length>0?data.核心挂点[0]:new Vector3(0,1.02f,.52f),Vector3.one*.28f,Effects.Polar(polarity),true));
                     if(!GetComponent<Collider>()){var box=gameObject.AddComponent<BoxCollider>();box.center=new Vector3(0,.62f,0);box.size=new Vector3(.62f,1.18f,1.62f);}
                     SetColor();RunAI(BikeAI());return;
+                }
+                if(IsManta)
+                {
+                    var core=transform.Find("头部弱点");
+                    if(core)
+                    {
+                        eyes.Add(core.gameObject);
+                        if(data.核心挂点.Length>0)core.localPosition=data.核心挂点[0];
+                        var rig=MarineRig.Create(transform,"MR02");
+                        if(rig)
+                        {
+                            foreach(var r in shape)if(r!=beacon)r.enabled=false;
+                            rig.Glide(this,core);
+                        }
+                    }
+                    var hull=gameObject.AddComponent<BoxCollider>();
+                    hull.center=new(0,0,-.09f);hull.size=new(.92f,.47f,1.27f);
+                    SetColor();RunAI(Drone());return;
                 }
                 var eye=Effects.Shape("头部弱点",PrimitiveType.Sphere,transform,data.核心挂点.Length>0?data.核心挂点[0]:new Vector3(0,.45f,.40f),Vector3.one*.36f,Effects.Polar(polarity),true);eyes.Add(eye);
                 if(data.种类==Family.工蜂 && (optics=GetComponentInChildren<PatrolOptics>()))
@@ -103,7 +127,14 @@ namespace DarkWoods
 #endif
         }
         internal Color PolarLight => changing || polarity==2 ? Color.white : Effects.Polar(polarity);
-        void SetColor(){foreach(var r in GetComponentsInChildren<Renderer>())if(r.name=="ChargeCore"||r.name=="PolarArmor"||r.name=="头部弱点"||r.name=="BikeFrame")Effects.Tint(r,PolarLight);}
+        void SetColor()
+        {
+            foreach(var r in GetComponentsInChildren<Renderer>())
+            {
+                if(IsManta && r.name=="头部弱点")CombatVfx.Emission(r,PolarLight,2.6f);
+                else if(r.name=="ChargeCore"||r.name=="PolarArmor"||r.name=="头部弱点"||r.name=="BikeFrame")Effects.Tint(r,PolarLight);
+            }
+        }
         void Glow(bool on,int color){
             if(P15)P15.Warn(Effects.Polar(color),on);
             else visuals.Warn(on,color,Pulsing);
@@ -230,11 +261,14 @@ namespace DarkWoods
                 if (spawnSettings != null && !spawnSettings.允许攻击) { yield return null; continue; }
                 if (changing) { yield return null; continue; }
                 if (!CanSeePlayer(42f)) { yield return WaitAI(.25f); continue; }
-                var options=data.弹种;float total=0;for(int i=0;i<3;i++)if(cooldown[i]<=AIClock)total+=Mathf.Max(0,options[i].权重);
-                if(total<=0&&!forcedShot.HasValue){yield return null;continue;}
+                var options=data.弹种;
+                int count=Mathf.Min(options.Length,IsManta?2:3);
+                bool forced=forcedShot.HasValue && (uint)forcedShot.Value<(uint)count;
+                float total=0;for(int i=0;i<count;i++)if(cooldown[i]<=AIClock)total+=Mathf.Max(0,options[i].权重);
+                if(total<=0&&!forced){yield return null;continue;}
                 float roll=Random.value*total;int choice=0;
-                for(int i=0;i<3;i++)if(cooldown[i]<=AIClock&&options[i].权重>0){choice=i;roll-=options[i].权重;if(roll<=0)break;}
-                if(forcedShot.HasValue)choice=(int)forcedShot.Value;
+                for(int i=0;i<count;i++)if(cooldown[i]<=AIClock&&options[i].权重>0){choice=i;roll-=options[i].权重;if(roll<=0)break;}
+                if(forced)choice=(int)forcedShot.Value;
                 var opt=options[choice];
                 int shotPolarity=polarity;
                 Signal=new[]{"直线弹预警","追踪弹预警","机械鼠预警"}[choice];
@@ -266,6 +300,39 @@ if(DevDebugController.ColorLock>=0)yield break;
             SetColor();
         }
         UnityEngine.AI.NavMeshPath path; float replan;
+        // 从浮标平滑飞至甲板上方。移动不依赖海面的地面射线，射击仍走巡逻机视线和预警。
+        void FlyManta(MassOrb field)
+        {
+            Vector3 pos=transform.position;
+            var delta=Vector3.ProjectOnPlane(player.transform.position-pos,Vector3.up);
+            float distance=delta.magnitude;
+            if(!hatchOwner && distance>52){engaged=false;return;}
+            engaged=true;
+            float phase=GetInstanceID()*.017f;
+            var toward=distance>.01f ? delta/distance : transform.forward;
+            transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(toward),175*Time.deltaTime);
+            var tangent=Vector3.Cross(Vector3.up,toward);
+            float radius=Mathf.Max(2,data.环绕距离)+1.2f*Mathf.Sin(phase);
+            var motion=toward*Mathf.Clamp((distance-radius)*.56f,-1,1)+tangent*(distance>radius+4?.13f:.49f);
+            foreach(var other in arena.Monsters)
+            {
+                if(!other || other==this || !other.data || !other.IsManta)continue;
+                var apart=pos-other.transform.position;
+                if(apart.sqrMagnitude<10f)motion+=Vector3.ProjectOnPlane(apart,Vector3.up).normalized*(1-apart.magnitude/3.2f);
+            }
+            float dt=Time.deltaTime;
+            float deck=hatchOwner ? hatchOwner.transform.position.y : player.transform.position.y;
+            float altitude=deck+Mathf.Max(1,data.飞行高度+data.浮动幅度*Mathf.Sin(phase+AIClock*1.7f));
+            float rise=Mathf.Max(.1f,data.升降速度)*dt;
+            var step=Vector3.ClampMagnitude(motion,1)*data.移速*dt;
+            if(HasMoveObstacle(pos,.36f,step,step.magnitude+.55f,false))
+            {
+                altitude=Mathf.Max(altitude,pos.y+1);
+                step=Vector3.zero;
+            }
+            step.y=Mathf.MoveTowards(pos.y,altitude,rise)-pos.y;
+            if(!field || !field.BlocksStep(pos,pos+step))transform.position=pos+step;
+        }
         void Update(){
             if(Time.timeScale<=0)return;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -289,10 +356,17 @@ if(DevDebugController.FrozenAI)return;
                 ApplyHealthDamage(health + 1f);
                 return;
             }
-            if (displaced || SpawnStunned) return;
+            if (displaced) return;
+            if (steppingAside)
+            {
+                TickSpawnStepAside();
+                return;
+            }
+            if (SpawnStunned) return;
             if (health <= 0 || !data || Major || dummy || !arena) return;
             if (!player || player.health <= 0) { engaged = false; path?.ClearCorners(); return; }
             if (spawnSettings != null && !spawnSettings.允许移动) return;
+            if(IsManta){FlyManta(field);return;}
             bool bike = data.种类 == Family.共享单车;
             var d=player.transform.position-transform.position;
             float dy = Mathf.Abs(d.y);
@@ -349,6 +423,109 @@ if(DevDebugController.FrozenAI)return;
                     transform.position=new Vector3(transform.position.x,targetY,transform.position.z);
             }
         }
+        internal void BeginSpawnStepAside(Vector3 origin, Vector3 direction, float distance, float maxDuration)
+        {
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 1e-4f) direction = transform.right;
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 1e-4f) direction = Vector3.right;
+            stepAsideOrigin = origin;
+            stepAsideDir = direction.normalized;
+            stepAsideTargetDist = Mathf.Max(.5f, distance);
+            stepAsideMaxDuration = Mathf.Max(.4f, maxDuration);
+            stepAsideStartTime = -1f;
+            stepAsideBlockedTime = 0f;
+            steppingAside = true;
+        }
+
+        void TickSpawnStepAside()
+        {
+            if (health <= 0 || !data || Major || dummy || (spawnSettings != null && !spawnSettings.允许移动))
+            {
+                steppingAside = false;
+                return;
+            }
+            if (stepAsideStartTime < 0f) stepAsideStartTime = AIClock;
+            Vector3 flatOffset = transform.position - stepAsideOrigin;
+            flatOffset.y = 0f;
+            if (flatOffset.magnitude >= stepAsideTargetDist || AIClock - stepAsideStartTime >= stepAsideMaxDuration)
+            {
+                steppingAside = false;
+                return;
+            }
+
+            bool bike = data.种类 == Family.共享单车;
+            float moveSpeed = Mathf.Max(data.移速, 2.5f);
+            float dt = Time.deltaTime;
+            var field = arena && FieldAffectsMovement ? arena.ActiveMassOrb : null;
+
+            bool CanAdvance(Vector3 dir, out Vector3 candidateStep)
+            {
+                candidateStep = dir * (moveSpeed * dt);
+                if (candidateStep.sqrMagnitude <= 1e-6f) return false;
+                if (!flyingWorker)
+                {
+                    float probeDist = Mathf.Max(candidateStep.magnitude, bike ? .65f : .42f);
+                    Vector3 probePos = transform.position + dir * probeDist;
+                    if (!TryRaycastGround(probePos + Vector3.up * .9f, bike ? 2.15f : 2.75f, out _, true))
+                        return false;
+                }
+                if (field && field.BlocksStep(transform.position, transform.position + candidateStep))
+                    return false;
+                return !HasMoveObstacle(
+                    transform.position + Vector3.up * (bike ? .68f : .35f),
+                    bike ? .34f : .28f,
+                    dir,
+                    bike ? .72f : .62f,
+                    bike);
+            }
+
+            Vector3 step;
+            if (!CanAdvance(stepAsideDir, out step))
+            {
+                bool foundAlt = false;
+                float[] angles = { 45f, -45f, 90f, -90f, 135f, -135f, 180f };
+                foreach (float angle in angles)
+                {
+                    Vector3 alt = Quaternion.Euler(0f, angle, 0f) * stepAsideDir;
+                    alt.y = 0f;
+                    if (alt.sqrMagnitude < 1e-4f) continue;
+                    alt.Normalize();
+                    if (CanAdvance(alt, out step))
+                    {
+                        stepAsideDir = alt;
+                        foundAlt = true;
+                        break;
+                    }
+                }
+                if (!foundAlt)
+                {
+                    stepAsideBlockedTime += dt;
+                    if (stepAsideBlockedTime >= .45f) steppingAside = false;
+                    return;
+                }
+            }
+
+            stepAsideBlockedTime = 0f;
+            if (stepAsideDir.sqrMagnitude > .01f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(stepAsideDir), dt * (bike || data.近战追踪 ? 300f : 220f));
+            var anim = GetComponentInChildren<Animator>();
+            if (anim && anim.runtimeAnimatorController) anim.SetFloat("Speed", moveSpeed);
+            transform.position += step;
+            if (bike && step.sqrMagnitude > .00001f)
+            {
+                float spin = step.magnitude * 210f;
+                if (wheelFront) wheelFront.Rotate(spin, 0, 0, Space.Self);
+                if (wheelRear) wheelRear.Rotate(spin, 0, 0, Space.Self);
+            }
+            if (fallSpeed <= 0f && TryRaycastGround(transform.position + Vector3.up * .5f, 4f, out var g, true))
+            {
+                float targetY = g.point.y + (bike ? 0f : flyingWorker ? 1.4f : .66f);
+                if (flyingWorker || transform.position.y <= targetY + 1.25f)
+                    transform.position = new Vector3(transform.position.x, targetY, transform.position.z);
+            }
+        }
+
         void TickGroundGravity()
         {
             if (!data || Major || flyingWorker || dummy || health <= 0) return;
@@ -375,10 +552,11 @@ if(DevDebugController.FrozenAI)return;
             transform.position += Vector3.down * (fallSpeed * Time.deltaTime);
         }
         void Shoot(Shot kind,int color,float speed,float damage,Vector3? mount=null,float turn=120){
-            if(!player)return;
+            if(!player || (IsManta && kind==Shot.机械鼠))return;
             if(P15){FurnaceShot(kind,color,speed,damage,turn);return;}
             var target=player.transform.position+Vector3.up*(kind==Shot.机械鼠?.1f:1.1f);
             var p=mount??(transform.position+Vector3.up*(Major?1.5f:.55f));
+            if(IsManta && eyes.Count>0)p=eyes[0].transform.position;
             Vector3 spawnPos;
             if(kind==Shot.机械鼠)
             {
@@ -454,9 +632,10 @@ debugPulse>=0?debugPulse:
 index==0?Random.Range(0,2):1-warningColor;
             float delay=tower?data.共鸣预警[Mathf.Min(2,PhaseIndex)]:phase.预警;
             cue=(tower?"断层共鸣 "+(index+1):"领域冲击")+"  "+(warningColor==0?"红":"蓝")+"  ·  "+(tower?"换层或用同色盾":"面向柱身举同色盾");
-            Glow(true,warningColor);var ring=Effects.Ring(transform,Effects.Polar(warningColor),.22f);
+            Glow(true,warningColor);var ring=new GameObject("断层共鸣 · 扫层波前");
+            ring.transform.SetParent(transform,false);
             ring.transform.position=new Vector3(transform.position.x,tower?LockedHeight+.65f:transform.position.y+.3f,transform.position.z);
-            ring.useWorldSpace=false;ring.transform.rotation=Quaternion.identity;ring.transform.localScale=new Vector3(1/transform.lossyScale.x,1/transform.lossyScale.y,1/transform.lossyScale.z);var shock=ring.gameObject.AddComponent<ResonanceWave>();shock.Configure(ring,Effects.Polar(warningColor));float until=AIClock+delay,next=0;
+            ring.transform.rotation=Quaternion.identity;ring.transform.localScale=new Vector3(1/transform.lossyScale.x,1/transform.lossyScale.y,1/transform.lossyScale.z);var shock=ring.gameObject.AddComponent<ResonanceWave>();shock.Configure(Effects.Polar(warningColor));float until=AIClock+delay,next=0;
             while(AIClock<until){shock.Radius(1.83f+.08f*Mathf.Sin(AIClock*7));cue=(tower?"断层共鸣 "+(index+1)+" / "+data.共鸣次数[Mathf.Min(2,PhaseIndex)]:"领域冲击")+"　"+(warningColor==0?"红环":"蓝环")+"　"+(until-AIClock).ToString("0.0")+" 秒　·　"+(tower?"换层或面向塔举同色盾":"面向柱身举同色盾");if(AIClock>=next){player.Sound("S_PillarAlarm",1.2f);next=AIClock+Mathf.Clamp((until-AIClock)*.35f,.18f,.85f);}yield return null;}
             cue=(warningColor==0?"红色":"蓝色")+"冲击环正在扫层";float radius=0;bool resolved=false;
             while(radius<22){radius+=Time.deltaTime*(tower?data.共鸣速度:12);shock.Radius(radius);
@@ -528,7 +707,7 @@ if(DevDebugController.ColorLock==2)return false;
             return hp;
         }
         float StageBase(int index)=>HasStages ? MaxLife*(Remaining(index+1)/Remaining(0)) : 0;
-        public float StageHP => Mathf.Max(0,health-StageBase(PhaseIndex));
+        public float StageHP => overloading ? 0 : Mathf.Max(0,health-StageBase(PhaseIndex));
         public float StageMax => P15Final ? 1 : HasStages ? (PhaseIndex==0 ? MaxLife : StageBase(PhaseIndex-1))-StageBase(PhaseIndex) : MaxLife;
         public string StageTitle => P15Final ? "终焉 · 炉心" : HasStages ? data.阶段[PhaseIndex].阶段名 : "";
         internal void KillByHazard()
@@ -537,7 +716,7 @@ if(DevDebugController.ColorLock==2)return false;
         }
         void ApplyHealthDamage(float damage)
         {
-            if(FurnacePlaying || P15Final || summoning || (threshold && HasStages))return;
+            if(health<=0 || FurnacePlaying || P15Final || summoning || (threshold && HasStages))return;
             float next=health-damage;
             if(HasStages && PhaseIndex+1<data.阶段.Length && next<=StageBase(PhaseIndex))
             {
@@ -545,8 +724,16 @@ if(DevDebugController.ColorLock==2)return false;
                 PhaseIndex++; threshold=true;
                 if(P15 && PhaseIndex==2)SaveFurnaceCheckpoint(true);
             }
-            if(P15 && next<=0){EnterFurnaceFinal();return;}
-            health=Mathf.Max(0,next);if(health<=0){CleanupSummons();if(data.种类==Family.射击敌人)arena.teamKills++;gameObject.SetActive(false);Destroy(gameObject);}
+            if(P15 && next<=0){StartOverload();return;}
+            health=Mathf.Max(0,next);
+            if(health>0)return;
+            CleanupSummons();
+            // 叹息之石沿用首领的弱点逻辑，但属于普通怪。
+            if(!dummy && (!Major || data.种类==Family.叹息之石))
+                DeathBlast.Play(transform.position + Vector3.up * (IsManta || flyingWorker ? 0 : .7f), false);
+            if(data.种类==Family.射击敌人)arena.teamKills++;
+            gameObject.SetActive(false);
+            Destroy(gameObject);
         }
     }
 }

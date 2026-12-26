@@ -226,12 +226,7 @@ namespace DarkWoods
             deadAt = Time.time;
 
             Vector3 blastCenter = transform.position + Vector3.up * 1.1f;
-            Color polar = Effects.Polar(极性);
-            CombatVfx.Burst(blastCenter, new Color(1f, .46f, .08f), 28, .22f);
-            CombatVfx.Burst(blastCenter + Vector3.up * .4f, polar, 22, .16f);
-
-            var sfx = Resources.Load<AudioClip>("FieldAudio/Impact") ?? Resources.Load<AudioClip>("FieldAudio/Head");
-            if (sfx && audioSrc) { audioSrc.pitch = .58f; audioSrc.PlayOneShot(sfx, 1f); }
+            DeathBlast.Play(blastCenter, false, 1.4f);
 
             // 焦黑残骸外观
             if (bodyMat)

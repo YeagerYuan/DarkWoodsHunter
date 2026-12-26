@@ -10,6 +10,7 @@ namespace DarkWoods
         public static EnemyBolt Fire(Monster source,Shot type,int color,Vector3 position,Vector3 target,float velocity,float hit,float turnRate=120)
         {
             var bolt=Spawn(source ? source.transform : null, type, color, position, target, velocity, hit, turnRate, source && source.P15);
+            if(source && source.hatchOwner)source.hatchOwner.TrackHatchShot(bolt);
             if(source && source.data && source.data.种类==Family.叹息之柱 && type==Shot.空中追踪)
             {
                 bolt.plumeUntil=Time.time+(bolt.furnace?.42f:.28f);

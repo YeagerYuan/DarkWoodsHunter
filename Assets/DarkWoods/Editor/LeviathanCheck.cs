@@ -18,7 +18,10 @@ namespace DarkWoods.EditorTools
         static int frames,errors;
         static Leviathan w;
         static Hunter h;
-        static bool attacked,fired,immune,shots,broken,defeated;
+        static bool reflectedPhoto,restarting,blocked,missed;
+        static float killed;
+        static int deaths;
+        static bool attacked,fired,immune,hatched,broken,defeated;
         static Monster unit;
         static float life;
         static Stage previous;
@@ -58,10 +61,10 @@ namespace DarkWoods.EditorTools
         }
         static T Read<T>(string key)=>(T)typeof(Leviathan).GetField(key,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(w);
         static bool Strike(Collider c,int gun,float damage)=>(bool)typeof(Leviathan).GetMethod("Strike",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(w,new object[]{c,gun,damage});
-        static void Capture(string name)
+        static void Capture(string name)=>CaptureFrame(h.eye,"Levi"+name);
+        internal static void CaptureFrame(Camera cam,string name)
         {
             if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
-            var cam=h.eye;
             var target=RenderTexture.GetTemporary(960,540,24);
             var old=cam.targetTexture;
             var active=RenderTexture.active;
@@ -73,7 +76,7 @@ namespace DarkWoods.EditorTools
                 RenderTexture.active=target;
                 texture.ReadPixels(new Rect(0,0,960,540),0,0);
                 texture.Apply();
-                File.WriteAllBytes("Logs/Levi"+name+".png",texture.EncodeToPNG());
+                File.WriteAllBytes("Logs/"+name+".png",texture.EncodeToPNG());
             }
             finally
             {
@@ -90,6 +93,16 @@ namespace DarkWoods.EditorTools
                 if(EditorApplication.timeSinceStartup>deadline)throw new Exception("timeout "+w?.State);
                 if(frames==Time.frameCount || Time.frameCount<6)return;
                 frames=Time.frameCount;
+                if(restarting)
+                {
+                    if(h.health<=0 || h.Frozen)return;
+                    Check(h.Deaths==deaths+1,$"single respawn {deaths} -> {h.Deaths}");
+                    Check(Time.unscaledTime-killed<2,$"short death with no printer elapsed={Time.unscaledTime-killed:F2}");
+                    Check(w.Alive && w.PhaseIndex==0 && w.CurrentPhase.核心生命==w.Life,"standalone death resets to phase one");
+                    Check(errors==0,"no runtime errors");
+                    EditorApplication.Exit(0);
+                    return;
+                }
                 if(!h)
                 {
                     h=Hunter.Current;
@@ -98,13 +111,16 @@ namespace DarkWoods.EditorTools
                     Check(Physics.Raycast(h.transform.position+Vector3.up,Vector3.down,out var floor,2) && floor.collider.name=="主甲板","deck");
                     Check(h.arena.GetComponents<AudioSource>().Any(a=>a.clip && a.clip.name=="monomyth-the-fury"),"boss score");
                     w.配置=Object.Instantiate(w.配置);
-                    w.配置.预警线最大纵向偏移=0;
-                    w.配置.入场等待=.1f;
-                    w.配置.水柱波数=1;
-                    w.配置.激光预警=1;
-                    w.配置.水柱伤害=1;
-                    w.配置.拦截时间=1;
-                    w.配置.轮间休息=.2f;
+                    Check(w.配置.Count>=2 && w.配置!=h.arena.library.港区利维坦,"standalone settings");
+                    // 本项单测保留两轮横线反射、结算及复活。完整三阶段另由 LeviathanSweepCheck 覆盖。
+                    w.配置.阶段=new[]{w.CurrentPhase};
+                    w.CurrentPhase.预警线最大纵向偏移=0;
+                    w.CurrentPhase.入场等待=.1f;
+                    w.CurrentPhase.水柱波数=1;
+                    w.CurrentPhase.激光预警=1;
+                    w.CurrentPhase.水柱伤害=1;
+                    w.CurrentPhase.拦截时间=1;
+                    w.CurrentPhase.轮间休息=.2f;
                     unit=h.arena.Spawn(h.arena.library.Get("重装巡逻机器人"),h.transform.position+Vector3.forward*9);
                     unit.startingColor=0;
                     unit.forcedShot=Shot.直线;
@@ -143,22 +159,27 @@ namespace DarkWoods.EditorTools
                     previous=w.State;
                     if(w.State==Stage.喷发)life=h.health;
                     if(w.State==Stage.水圈 && cycles==0)Capture("Deck");
-                    if(w.State==Stage.激光 && cycles==0)Capture("Warning");
+                    if(w.State==Stage.预警 && cycles==0)Capture("Warning");
                     if(w.State==Stage.间隔)Check(h.health<life,"jet hit");
                     if(w.State==Stage.拦截)
                     {
                         var targets=Read<Dictionary<Collider,float>>("buoys");
+                        var points=targets.Keys.Select(c=>c.transform.localPosition).ToArray();
+                        Check(points.Max(p=>p.y)-points.Min(p=>p.y)>.25f && points.Max(p=>p.y)<=w.CurrentPhase.浮标高度+.001f,"varied buoy heights");
+                        Check(points.All(p=>p.x>0 || Mathf.Abs(p.z)>4+w.CurrentPhase.浮标半径),"clear approach");
                         var b=targets.First(p=>p.Value>0).Key;
-                        Check(targets.Count==w.配置.浮标总数 && !Strike(b,0,100) && Strike(b,1,100),"blue buoy");
+                        Check(targets.Count==w.CurrentPhase.浮标总数 && !Strike(b,0,100) && Strike(b,1,100),"blue buoy");
                         Check(!Strike(targets.First(p=>p.Value==0).Key,1,100),"white decoy");
                     }
                     if(w.State==Stage.上浮)
                     {
-                        shots=Read<List<EnemyBolt>>("missiles").Count==w.配置.蓝光数量-1;
-                        Check(shots,"surviving buoys fire");
-                        foreach(var b in Read<List<EnemyBolt>>("missiles"))if(b)Object.Destroy(b.gameObject);
+                        var units=Read<List<Monster>>("hatchlings");
+                        hatched=units.Count==w.CurrentPhase.蓝光数量-1 && units.All(m=>m.data.飞行蝠鲼);
+                        Check(hatched && Read<List<EnemyBolt>>("missiles").Count==0,"surviving buoys hatch");
+                        foreach(var m in units)Object.Destroy(m.gameObject);
                     }
-                    if(w.State==Stage.预警)
+                    if(w.State==Stage.预警){h.slot=1;h.guard=true;h.stamina=62;}
+                    if(w.State==Stage.激光)
                     {
                         Check(!Strike(Read<GameObject>("eye").GetComponent<Collider>(),0,99),"shield blocks gun");
                         h.slot=1;h.guard=true;h.stamina=62;
@@ -174,10 +195,10 @@ namespace DarkWoods.EditorTools
                             cam.LookAt(Read<GameObject>("eye").transform.position + Vector3.up*3 + cam.right*6);
                             Capture("Whale");
                             var root=Read<Transform>("whale");
-                            var hull=root.Find("鲸躯");
+                            var hull=root.Find("LV01 · 分节装甲/LV01/01");
                             var core=Read<GameObject>("eye").GetComponent<SphereCollider>();
-                            var hullBounds=hull.Find("头舱").GetComponent<Renderer>().bounds;
-                            Check(Mathf.Abs(hullBounds.size.z-24*w.配置.鲸体倍率)<.1f,"head width "+hullBounds.size.z);
+                            var hullBounds=hull.GetComponent<Renderer>().bounds;
+                            Check(hullBounds.size.z>6*w.配置.鲸体倍率 && hull.Find("02L"),"head width "+hullBounds.size.z);
                             Check(Mathf.Abs(core.bounds.extents.x-w.配置.核心半径)<.01f,"core radius "+core.bounds.extents.x);
                             Check(root.GetComponentsInChildren<MeshRenderer>().All(m=>m.bounds.max.y-Read<float>("diveDepth")<-3),"full submersion");
                             cam.LookAt(root.position + Vector3.up*9 + cam.right*29);
@@ -191,16 +212,18 @@ namespace DarkWoods.EditorTools
                             h.transform.position+=Vector3.forward*4;
                             float hp=h.health;
                             method.Invoke(w,new object[]{.1f});
-                            Check(hp==h.health && w.Shield==w.配置.破盾所需累计反射秒数,"outside line");
+                            Capture("Incoming");
+                            Check(hp==h.health && w.Shield==w.CurrentPhase.破盾所需累计反射秒数,"outside line");
                             h.transform.position=pos;
                             h.slot=0;
                             h.health=100;
                             method.Invoke(w,new object[]{.1f});
-                            Check(h.health==100-w.配置.激光伤害,"red guard fails");
+                            Check(h.health==100-w.CurrentPhase.激光伤害,"red guard fails");
+                            typeof(Leviathan).GetMethod("StopBeam",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(w,null);
                             h.health=hp;
                             h.slot=1;
                         }
-                        if(cycles>0)Check(w.Shield>0 && w.Shield<w.配置.破盾所需累计反射秒数,"partial shield retained");
+                        if(cycles>0)Check(w.Shield>0 && w.Shield<w.CurrentPhase.破盾所需累计反射秒数,"partial shield retained");
                     }
                     if(w.State==Stage.下潜 && w.Alive)cycles++;
                     if(w.State==Stage.僵直)
@@ -217,7 +240,7 @@ namespace DarkWoods.EditorTools
                     }
                     if(w.State==Stage.击破)
                     {
-                        Check(attacked && fired && immune && shots && broken && defeated && errors==0,"complete");
+                        Check(attacked && fired && immune && hatched && broken && defeated && errors==0,"complete");
                         paint=new Monster[5];
                         for(int i=0;i<paint.Length;i++)
                         {
@@ -253,12 +276,53 @@ namespace DarkWoods.EditorTools
                     Check(Pick()=="uprising","Babbage score");
                     typeof(Monster).GetProperty("P15Final").SetValue(probe,true);
                     Check(Pick()=="goliath","Babbage finale score");
-                    Check(errors==0,"no runtime errors");
-                    EditorApplication.Exit(0);
+                    foreach(var bot in paint)Object.Destroy(bot.gameObject);
+                    w.配置.阶段=new[]{w.CurrentPhase,new LeviathanPhase{核心生命=23}};
+                    typeof(Leviathan).GetMethod("BeginPhase",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(w,new object[]{1});
+                    Check(w.Life==23,"temporary standalone phase");
+                    h.balance.死亡故障时长=.15f;
+                    h.enabled=true;
+                    restarting=true;
+                    killed=Time.unscaledTime;
+                    deaths=h.Deaths;
+                    h.Kill();
+                    Check(h.health<=0,$"death started hp={h.health}");
                     return;
                 }
+                if(w.State==Stage.预警)h.eye.transform.LookAt(Read<GameObject>("eye").transform);
+                if(w.State==Stage.预警 && cycles==0 && Read<float>("left")<.45f && !blocked)
+                {
+                    float previousStamina=h.stamina;
+                    h.Hit(1,1,Shot.直线,-h.eye.transform.forward);
+                    Check(h.absorbed && h.stamina<previousStamina,"ordinary projectile blocked");
+                    h.stamina=previousStamina;
+                    blocked=true;
+                }
+                if(w.State==Stage.预警 && cycles==0 && blocked && Time.time-h.defenseTime is >.18f and <.25f)Capture("Block");
+                if(w.State==Stage.激光 && cycles==0 && w.Shield<2 && !reflectedPhoto)
+                {
+                    var impact=w.transform.Find("鲸盾 · 冲击扩散");
+                    Check(impact && impact.gameObject.activeInHierarchy,"impact enabled on aimed reflection");
+                    Capture("Reflect");
+                    var camera=h.eye.transform;
+                    var oldPoint=camera.position;
+                    var oldAngle=camera.rotation;
+                    var pos=Read<GameObject>("eye").transform.position;
+                    camera.position+=Vector3.forward*23+Vector3.up*6;
+                    camera.LookAt(pos*.64f+oldPoint*.36f);
+                    Capture("BeamView");
+                    camera.SetPositionAndRotation(oldPoint,oldAngle);
+                    reflectedPhoto=true;
+                }
                 if(w.State==Stage.激光 && cycles==0 && w.Shield<1.7f)
+                {
+                    if(!missed && h.eye.transform.forward.z>.99f)
+                    {
+                        Check(!w.transform.Find("鲸盾 · 冲击扩散").gameObject.activeSelf,"impact clears on miss");
+                        missed=true;
+                    }
                     h.eye.transform.rotation=Quaternion.LookRotation(Vector3.forward);
+                }
             }
             catch(Exception ex){Debug.LogError("LEVI FAIL "+ex);EditorApplication.Exit(1);}
         }

@@ -125,6 +125,7 @@ namespace DarkWoods.Studio
             props.SetVector(Phase,energy>.075f ? new Vector4(seconds,open,cellDensity,
                 Mathf.Tan(.5f*KV2Rig.VerticalFov*Mathf.Deg2Rad)):Vector4.zero);
             props.SetVector(Source,new Vector4(emitter.x,emitter.y,emitter.z,energy));
+            if(Hunter.Current)Hunter.Current.GuardWaves(props);
         }
 
         public void Follow(MaterialPropertyBlock props,float energy,float frame,float seconds)

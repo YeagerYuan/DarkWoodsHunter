@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee6ef009f06140846c09dec5d87583e5, type: 3}
+  m_Name: TitleArtwork
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.TitleArtwork
+  "\u4E2D\u6587\u6807\u9898": "\u7EC8\u7109\u4E4B\u5170"
+  "\u82F1\u6587\u6807\u9898": ENDFLOWER
+  "\u6E2F\u533A\u53D6\u666F": {fileID: 0}
+  "\u6B65\u901F": 0.82
+  "\u98DE\u884C\u5E45\u5EA6": 1

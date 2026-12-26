@@ -8,6 +8,11 @@ namespace DarkWoods
     {
         public const string FieldWarning="巴贝奇会释放逻辑强力场，必须使用相同颜色的力场抵挡！";
         public const string CoreWarning="巴贝奇的炉顶核心已经濒临崩溃了，上去给它最后一击吧，兰！";
+        [Serializable] public sealed class LineClip
+        {
+            public string 台词;
+            public AudioClip 录音;
+        }
         [Serializable] public sealed class Take
         {
             public string 名称;
@@ -21,9 +26,32 @@ namespace DarkWoods
             public AudioClip 逻辑强力场;
             [Tooltip("巴贝奇进入终结阶段时的提示。留空使用当前音色生成。")]
             public AudioClip 炉顶核心;
+            [Tooltip("按纯文本台词匹配的整句配音（用于日语等全配音版本）。匹配成功直接播放对应录音。")]
+            public LineClip[] 按句配音 = Array.Empty<LineClip>();
             [Range(.55f,1.55f)] public float 音高 = 1;
             [Range(0,1)] public float 音量 = .64f;
             [HideInInspector] public float 教学电子音高 = 1, 教学音量 = .37f;
+
+            static string Normalize(string text)
+            {
+                if (string.IsNullOrWhiteSpace(text)) return "";
+                return new SonnyLine(text).Plain.Trim();
+            }
+
+            internal AudioClip FindClip(string text)
+            {
+                if (按句配音 == null || 按句配音.Length == 0 || string.IsNullOrWhiteSpace(text)) return null;
+                string key = Normalize(text);
+                if (key.Length == 0) return null;
+                for (int i = 0; i < 按句配音.Length; i++)
+                {
+                    var entry = 按句配音[i];
+                    if (entry == null || !entry.录音 || string.IsNullOrWhiteSpace(entry.台词)) continue;
+                    if (string.Equals(Normalize(entry.台词), key, StringComparison.Ordinal))
+                        return entry.录音;
+                }
+                return null;
+            }
 
             // Rephrase dry grains instead of playing a whole unrelated line as dialogue.
             internal AudioClip Render(SonnyLine line)
@@ -91,6 +119,7 @@ namespace DarkWoods
                 case Sample.Core: line=CoreWarning; clip=v.炉顶核心; break;
                 default: line="兰，听得见吗？是我，Sonny。"; clip=null; break;
             }
+            if(!clip) clip=v.FindClip(line);
             bool recorded=clip;
             if(!recorded)
             {

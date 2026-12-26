@@ -14,7 +14,7 @@ namespace DarkWoods.EditorTools
         static readonly string[] ReservedLevels=
         {
             "新手教程关","新手教程关_巨构版","修普诺斯港","修普诺斯港（原版）","修普诺斯港_雨后遗城","零号摄影棚",
-            "灰潮港","交通中心","交通中枢","Boss_PillarOfLament","MainMenu","GameScene","Persistents",
+            "灰潮港","交通中心","交通中枢","Boss_PillarOfLament","开始界面","MainMenu","GameScene","Persistents",
             "GameResourcesSubScene","SpawnPointsSubScene"
         };
 

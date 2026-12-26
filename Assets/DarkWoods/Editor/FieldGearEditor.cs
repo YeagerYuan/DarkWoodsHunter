@@ -10,7 +10,7 @@ namespace DarkWoods.EditorTools
         public static void Open()=>GetWindow<FieldGearEditor>("道具数值编辑器");
         void OnEnable()
         {
-            minSize=new Vector2(385,465);
+            minSize=new Vector2(425,520);
             player=AssetDatabase.LoadAssetAtPath<PlayerBalance>("Assets/DarkWoods/Game/Data/玩家全局数值.asset");
         }
         void OnGUI()
@@ -53,6 +53,10 @@ namespace DarkWoods.EditorTools
                 EditorGUILayout.LabelField("放置在 Scene 视野中心",EditorStyles.boldLabel);
                 foreach(var item in new[]{Item.无限弹药装置,Item.跳跃型装置,Item.急救包,Item.红色步枪,Item.蓝色步枪})
                     if(GUILayout.Button(item.Label()))Place(item);
+                EditorGUILayout.LabelField("直接摆放信物 · 首领掉落点在关卡编辑器调整");
+                using(new EditorGUILayout.HorizontalScope())
+                    foreach(var token in new[]{Item.巴贝奇的工业核心,Item.利维坦的守卫核心,Item.赫尔墨斯的通讯核心})
+                        if(GUILayout.Button(TokenAccess.Kind(token).ToString()))Place(token);
             }
         }
         static void Place(Item kind)

@@ -10,7 +10,7 @@ namespace DarkWoods.EditorTools
     {
         int editing=-1;
         static BabbageEditor active;
-        GameLibrary library;
+        static GameLibrary library;
 
         internal void StopEditing(){if(active==this)Edit(-1);}
 
@@ -97,7 +97,7 @@ namespace DarkWoods.EditorTools
             if(unit && count.intValue<1)count.intValue=1;
         }
 
-        void DrawGuards(SerializedProperty groups)
+        internal static void DrawGuards(SerializedProperty groups)
         {
             if(!library)library=AssetDatabase.LoadAssetAtPath<GameLibrary>("Assets/DarkWoods/Game/游戏资源.asset");
             var choices=new List<MonsterData>{null};
@@ -155,6 +155,19 @@ namespace DarkWoods.EditorTools
 
         public override void OnInspectorGUI()
         {
+            if(((MonsterData)target).飞行蝠鲼)
+            {
+                serializedObject.Update();
+                EditorGUILayout.LabelField("机械蝠鲼 · 飞行与巡逻",EditorStyles.boldLabel);
+                foreach(var key in new[]{"名称","外观","力场位移","出生僵直时间","飞行高度","升降速度","浮动幅度","环绕距离","固定极性","生命","移速","弹速","伤害","开火间隔","预警","连发间隔","换色间隔","连发","核心挂点"})
+                    EditorGUILayout.PropertyField(serializedObject.FindProperty(key),true);
+                var shots=serializedObject.FindProperty("弹种");
+                for(int i=0;i<Mathf.Min(2,shots.arraySize);i++)
+                    EditorGUILayout.PropertyField(shots.GetArrayElementAtIndex(i),new GUIContent(i==0?"直线弹":"空中追踪弹"),true);
+                EditorGUILayout.HelpBox("从浮标位置起飞。飞行高度相对甲板计算，飞行中不发射机械鼠。",MessageType.Info);
+                serializedObject.ApplyModifiedProperties();
+                return;
+            }
             if (((MonsterData)target).种类==Family.工蜂)
             {
                 serializedObject.Update();

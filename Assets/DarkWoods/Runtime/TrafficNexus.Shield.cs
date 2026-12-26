@@ -220,17 +220,7 @@ namespace DarkWoods
                 a.mark=new GameObject("反弹车道");
                 a.mark.transform.SetParent(transform,false);
                 var color=Effects.Polar(a.color);
-                var ring=Effects.Ring(a.mark.transform,color,.12f);
-                Effects.Radius(ring,1.15f);
-                for(int i=0;i<2;i++)
-                {
-                    var l=Effects.Ring(a.mark.transform,color,.14f);
-                    l.loop=false;l.positionCount=3;
-                    float z=i*.7f;
-                    l.SetPosition(0,new Vector3(-.65f,0,z-.62f));
-                    l.SetPosition(1,new Vector3(0,0,z));
-                    l.SetPosition(2,new Vector3(.65f,0,z-.62f));
-                }
+                DeckPaint.Stamp(a.mark.transform,DeckPaint.Pattern.Return,Vector3.zero,1.15f,1.15f,color);
             }
             a.mark.transform.SetPositionAndRotation(p+Vector3.up*.078f,Quaternion.LookRotation(-a.direction));
             a.signal=true;

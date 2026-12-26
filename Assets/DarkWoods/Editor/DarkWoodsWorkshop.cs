@@ -68,6 +68,7 @@ namespace DarkWoods.EditorTools
                 CustomLevelRow(name=="交通中心"?"交通中心  ·  旧关卡":name,path);
             }
         }
+        int whaleMode;
         void MonsterWorkshop()
         {
             if(editingNexus)
@@ -83,12 +84,14 @@ namespace DarkWoods.EditorTools
             if(editingWhale)
             {
                 if(GUILayout.Button("返回怪物列表")){editingWhale=false;scroll=Vector2.zero;GUIUtility.ExitGUI();}
-                SceneButton("打开利维坦白盒",Root+"/Scenes/利维坦.unity");
-                var asset=AssetDatabase.LoadAssetAtPath<LeviathanSettings>(Root+"/Data/利维坦.asset");
+                whaleMode=GUILayout.Toolbar(whaleMode,new[]{"独立关 · 试做","修普诺斯港"});
+                if(whaleMode==0)SceneButton("打开利维坦白盒",Root+"/Scenes/利维坦.unity");
+                var asset=whaleMode==0 ? AssetDatabase.LoadAssetAtPath<LeviathanSettings>(LeviathanEditor.StandalonePath) : db.港区利维坦;
                 if(asset)EditorOf(asset);
+                else EditorGUILayout.HelpBox("利维坦配置未找到",MessageType.Warning);
                 return;
             }
-            if(GUILayout.Button("利维坦  ·  水柱、浮标与激光反射")){editingWhale=true;scroll=Vector2.zero;GUIUtility.ExitGUI();}
+            if(GUILayout.Button("利维坦  ·  浮标孵化与跃起扫射")){editingWhale=true;whaleMode=0;scroll=Vector2.zero;GUIUtility.ExitGUI();}
             if(GUILayout.Button("交通中枢怪  ·  车流、阶段与护罩")){OpenNexus();GUIUtility.ExitGUI();}
             chosen=(MonsterData)EditorGUILayout.ObjectField("怪物原型",chosen,typeof(MonsterData),false);
             foreach(var m in db.怪物)if(GUILayout.Button(m.名称))chosen=m;
@@ -125,6 +128,8 @@ namespace DarkWoods.EditorTools
                     FoundrySettings(arena);
                 if(SceneManager.GetActiveScene().name==TutorialName && GUILayout.Button("新手引导  /  定位与绑定触发区"))
                     ShowTab(TutorialTab);
+                TitleArtTools.Panel();
+                TokenPanel();
                 GateLocations();
                 Levels();
                 if(arena){EditorGUILayout.Space();EditorGUILayout.LabelField("摆放物体",EditorStyles.boldLabel);

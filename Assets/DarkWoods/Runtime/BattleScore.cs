@@ -28,6 +28,12 @@ namespace DarkWoods
             port=FindFirstObjectByType<HypnosPort>();
             current=Channel();previous=Channel();
         }
+        // 两路都可能正在播放，选择期间保留切歌时的交叉淡化。
+        internal void AllowDuringReply(bool allow)
+        {
+            if(!current || current.ignoreListenerPause==allow)return;
+            current.ignoreListenerPause=previous.ignoreListenerPause=allow;
+        }
         string Pick()
         {
             if(arena.Whale && arena.Whale.Alive)return "monomyth-the-fury";

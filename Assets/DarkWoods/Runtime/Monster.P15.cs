@@ -259,6 +259,47 @@ namespace DarkWoods
             }
         }
 
+        bool overloading;
+        void StartOverload()
+        {
+            StopAllCoroutines();
+            ClearFurnaceBolts();
+            if(field)field.Hide();
+            overloading=threshold=holdRotor=true;
+            Vulnerable=Pulsing=false;
+            // The active eye is still known here. For lethal armour damage use the nearest lens.
+            int lens=real;
+            if(lens<0)
+            {
+                lens=0;
+                for(int i=1;i<eyes.Count;i++)
+                    if((eyes[i].transform.position-player.transform.position).sqrMagnitude <
+                       (eyes[lens].transform.position-player.transform.position).sqrMagnitude)lens=i;
+            }
+            for(int i=0;i<eyes.Count;i++)if(i!=lens)P15.SetEye(i,false,Color.black);
+            StartCoroutine(Overload(lens));
+        }
+
+        IEnumerator Overload(int lens)
+        {
+            var color=Effects.Polar(polarity);
+            bool struck=false;
+            for(float t=0;t<1.36f;t+=Time.deltaTime)
+            {
+                float fade=1-Mathf.SmoothStep(0,1,t/.63f);
+                float surge=Mathf.SmoothStep(0,1,(t-.94f)/.09f);
+                P15.SetEye(lens,true,color*fade+Color.Lerp(color,Color.white,.58f)*(surge*1.9f));
+                if(!struck && surge>.4f)
+                {
+                    struck=true;
+                    player.FieldSound("Impact",.86f,.73f);
+                    CombatVfx.Burst(eyes[lens].transform.position,color,32);
+                }
+                yield return null;
+            }
+            EnterFurnaceFinal();
+        }
+
         void EnterFurnaceFinal()
         {
             if(P15Final || health<=0)return;
@@ -271,6 +312,7 @@ namespace DarkWoods
             CleanupSummons();
             summoning=false;
             health = 1;
+            overloading=holdRotor=false;
             P15Final = true;
             threshold = true;
             Pulsing = false;
@@ -290,7 +332,7 @@ namespace DarkWoods
             player.pack.Add(Item.红弹, 12, true);
             player.Sound("S_PillarAlarm", .8f);
             player.Notice(hoist ? "登上金色升降台，从高处用红枪击中岩浆" : "沿悬浮的碎石和钢筋跳到高处，用红枪射进烟囱内的岩浆");
-            if(player.TryGetComponent<HunterHUD>(out var hud))hud.WarnFurnaceCore();
+            // The final cue is played after the camera returns to the player.
         }
 
         string FinalObjective=>hoist ? "炉心失稳 · 前往金色升降台" : "炉心失稳 · 跳上平台，用红枪射击炉心";
@@ -454,6 +496,7 @@ namespace DarkWoods
             if(field)field.Hide();
             summoning=false;
             CloseFurnace();
+            overloading=false;
             P15Final = false;
             holdRotor = false;
             if (hoist) Destroy(hoist.gameObject);

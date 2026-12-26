@@ -12,8 +12,62 @@ namespace DarkWoods
         public Renderer 屏幕;
         static readonly List<MemoryTerminal> terminals = new();
 
-        void OnEnable() => terminals.Add(this);
-        void OnDisable() => terminals.Remove(this);
+        MolecularPrinter printer;
+        internal MolecularPrinter Printer=>printer ? printer : printer=MolecularPrinter.Place(this);
+        DeviceRig crt;
+        void Awake()
+        {
+            crt = GetComponentInChildren<DeviceRig>(true);
+            if (!crt)
+            {
+                // 港区旧补给站与单独的物资预制体并存。只替换终端本身，保留补给台和复活点。
+                crt = DeviceRig.Create(transform, "CRT");
+                if (!crt) return;
+                foreach (string part in new[] { "服务柱", "记忆屏", "读卡台", "壁灯", "底座", "支架", "终端机箱", "屏幕", "面板" })
+                {
+                    var old = transform.Find(part);
+                    if (old) old.gameObject.SetActive(false);
+                }
+                if (!TryGetComponent<BoxCollider>(out _))
+                {
+                    var box = gameObject.AddComponent<BoxCollider>();
+                    box.size = new Vector3(.72f, 1.32f, .52f);
+                    box.center = Vector3.up * .66f;
+                }
+            }
+            屏幕 = crt.transform.Find("Phosphor").GetComponent<Renderer>();
+        }
+        void Start(){if(!printer)printer=MolecularPrinter.Place(this);}
+
+        System.Collections.IEnumerator Scan()
+        {
+            for (float t = 0; t < crt.motion.length; t += Time.deltaTime)
+            {
+                crt.Frame(1 + t * crt.motion.frameRate);
+                yield return null;
+            }
+            crt.Frame(42);
+        }
+        void OnDestroy(){if(printer)Destroy(printer.gameObject);}
+        void OnEnable()
+        {
+            terminals.Add(this);
+            if(printer)printer.gameObject.SetActive(true);
+        }
+        void OnDisable()
+        {
+            terminals.Remove(this);
+            if (crt && Uploaded) crt.Frame(42);
+            if(printer)printer.gameObject.SetActive(false);
+        }
+
+        internal static MemoryTerminal AtCheckpoint(Hunter owner,Vector3 point)
+        {
+            foreach(var terminal in terminals)
+                if(terminal && terminal.复活位置 && HarbourWorld.SameWorld(terminal.gameObject,owner.gameObject) &&
+                   (terminal.复活位置.position-point).sqrMagnitude<.04f)return terminal;
+            return null;
+        }
 
         internal static MemoryTerminal Nearby(Hunter player)
         {
@@ -56,9 +110,13 @@ namespace DarkWoods
                     if (total < 18 && player.pack.Add((Item)c, 18 - total, true) > 0) topped = true;
                 }
             }
-            player.SetCheckpoint(point,rotation);
+            player.SetCheckpoint(point,rotation,this);
             player.SaveSupplies();
-            if (屏幕) CombatVfx.Emission(屏幕, new Color(.13f, .95f, .6f), 1.7f);
+            if (crt)
+            {
+                StopAllCoroutines();
+                StartCoroutine(Scan());
+            }
             player.Notice(topped ? "记忆体上传成功（已补充应急弹药）" : "记忆体上传成功");
         }
     }

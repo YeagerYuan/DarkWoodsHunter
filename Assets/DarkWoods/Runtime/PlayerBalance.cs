@@ -21,6 +21,9 @@ namespace DarkWoods
     [CreateAssetMenu(menuName="极性/玩家与战斗数值")]
     public class PlayerBalance : ScriptableObject
     {
+        [Header("死亡与复活")]
+        [Min(0), Tooltip("最后一击到开始淡出之间的灰白故障画面时间，单位为秒。")]
+        public float 死亡故障时长=4;
         // 枚举值与背包物品编号一致，两个下拉框只列出本色可用的枪械。
         public enum RedGun
         {

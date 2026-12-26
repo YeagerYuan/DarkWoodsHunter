@@ -144,6 +144,7 @@ namespace DarkWoods
 #endif
             if(hero.TryGetComponent<HunterHUD>(out var hud))hud.JoinPort();
             HypnosTransit.Restore(this,hero);
+            RestoreTokens();
             SetUpBossRoute();
             hero.eye.clearFlags=CameraClearFlags.Skybox;
             hero.eye.farClipPlane=505f;
@@ -200,6 +201,7 @@ namespace DarkWoods
         internal void Finish(string id)
         {
             if(!done.Add(id))return;
+            RevealToken(id);
             if(TryGetComponent<PortDistrict>(out var district))district.OnCompleted(id);
             Sync();
         }
@@ -295,6 +297,9 @@ namespace DarkWoods
         string[] ids;
         void Awake()
         {
+            PrepareToken(ref 工业核心掉落点, Item.巴贝奇的工业核心);
+            PrepareToken(ref 守卫核心掉落点, Item.利维坦的守卫核心);
+            PrepareToken(ref 通讯核心掉落点, Item.赫尔墨斯的通讯核心);
             ids=new string[一次物件.Length];
             for(int i=0;i<ids.Length;i++)ids[i]=一次物件[i]?一次物件[i].name:i.ToString();
         }

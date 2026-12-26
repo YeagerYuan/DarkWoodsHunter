@@ -10,6 +10,31 @@ namespace DarkWoods
     {
         internal static readonly string[] BossNames={"巴贝奇","利维坦","交通中枢"};
 
+        bool BuildWhalePhases(VisualElement area)
+        {
+            var whale=h.arena.Whale;
+            if(!whale || whale.PortDeck || !whale.isActiveAndEnabled || !whale.配置)return false;
+            var hud=h.GetComponent<HunterHUD>();
+            area.Add(new Label(whale.Alive ? $"利维坦　·　当前第 {whale.PhaseIndex+1} 阶段" : "利维坦　·　已击破"));
+            for(int i=0;i<Mathf.Min(LeviathanSettings.StandalonePhaseCount,whale.配置.Count);i++)
+            {
+                int index=i;
+                var phase=whale.配置.阶段[i];
+                string attack=!phase.跃起扫射?"横线激光":phase.跨船跃击?"跨船跃击":"同侧扫射";
+                string action=whale.Alive && whale.PhaseIndex==i?"重开":"进入";
+                var button=new Button(()=>{
+                    if(!whale || whale.PortDeck || h.health<=0 || h.Reconstructing)return;
+                    h.tuning=false;
+                    hud.DevStopSpeech();
+                    hud.ResetBossSpeech();
+                    whale.BeginPhase(index);
+                }){name=$"leviathan-phase-{i+1}",text=$"{action}第 {i+1} 阶段　·　{attack}",focusable=false};
+                button.SetEnabled(h.health>0 && !h.Reconstructing);
+                area.Add(button);
+            }
+            return true;
+        }
+
         void BuildEncounterPage(VisualElement area)
         {
             void Heading(string text)
@@ -28,13 +53,14 @@ namespace DarkWoods
             var hud=h.GetComponent<HunterHUD>();
             Heading("游戏已暂停　·　I 或 Esc 继续");
             ActionButton("跳过对话　·　停在下一组选项或操作提示",hud.DevSkipDialogue,hud.CanSkipDialogue);
+            if(BuildWhalePhases(area))return;
             var boss=CurrentBoss;
             var junction=Junction;
             int battle=ActiveFight;
             bool fighting=battle>=0 || boss || junction;
             string status="当前未进入首领战";
             bool last=false;
-            if(battle==1 && Port.UsesWhale){last=true;status="利维坦";}
+            if(battle==1 && Port.UsesWhale){var w=h.arena.Whale;last=!w || !w.HasNext;status=w ? $"利维坦 · 第 {w.PhaseIndex+1} 阶段" : "利维坦";}
             else if(battle==1)
             {
                 var gate=Port.DevShip.波次;

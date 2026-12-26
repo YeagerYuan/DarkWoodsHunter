@@ -254,6 +254,103 @@ namespace DarkWoods.EditorTools
                 Check(boss.TryGrant() && boss.Chest && !boss.TryGrant(), id + " once");
             }
             Check(Object.FindObjectsByType<LootContainer>(FindObjectsSortMode.None).Length == 3, "exact chest count");
+
+            // 验证同波次同点位依次出怪：前一只移开让位后再刷下一只，避免模型重叠。
+            var drone = AssetDatabase.LoadAssetAtPath<MonsterData>("Assets/DarkWoods/Game/Data/标准巡逻机器人.asset");
+            Check(drone != null, "standard patrol drone asset loaded");
+            var seqGate = Door(null, "同点序出测试门", 14);
+            seqGate.遭遇启动条件.条件 = EncounterSignal.外部调用;
+            seqGate.同点让位距离 = 2.0f;
+            seqGate.同点最长等待 = 3.0f;
+            var sharedPoint = Node("同点出生位", seqGate.transform, new(0, 0.7f, -4)).gameObject.AddComponent<EncounterSpawnPoint>();
+            // 第1波：单组数量=2 + 同点另一组数量=1（共3只共享同一出生点）
+            seqGate.波次.Add(new GateWave
+            {
+                名称 = "同点三连",
+                怪物清单 =
+                {
+                    new GateGroup { 怪物 = drone, 数量 = 2, 出生位置 = sharedPoint.transform, 出生僵直覆写 = 1.5f },
+                    new GateGroup { 怪物 = drone, 数量 = 1, 出生位置 = sharedPoint.transform, 出生僵直覆写 = 1.5f }
+                }
+            });
+            // 第2波：验证提前击杀第一只时不会误判清波，后续排队怪仍会正常刷出
+            seqGate.波次.Add(new GateWave
+            {
+                名称 = "提前击杀补刷",
+                怪物清单 =
+                {
+                    new GateGroup { 怪物 = drone, 数量 = 2, 出生位置 = sharedPoint.transform, 出生僵直覆写 = 1.5f }
+                }
+            });
+            yield return null;
+            seqGate.Activate();
+            yield return null;
+            var firstAlive = Living();
+            Check(seqGate.WavesStarted == 1 && firstAlive.Length == 1 && seqGate.PendingSpawnCount == 2 && firstAlive[0].SteppingAside,
+                "same-point wave spawns only first unit immediately and starts stepping aside");
+
+            float minPairDist = float.PositiveInfinity;
+            bool sawTwo = false;
+            for (int tick = 0; tick < 180 && (seqGate.HasPendingSpawns || Living().Length < 3); tick++)
+            {
+                var cur = Living();
+                if (cur.Length == 2) sawTwo = true;
+                for (int a = 0; a < cur.Length; a++)
+                    for (int b = a + 1; b < cur.Length; b++)
+                    {
+                        Vector3 d = cur[a].transform.position - cur[b].transform.position;
+                        d.y = 0f;
+                        if (d.magnitude < minPairDist) minPairDist = d.magnitude;
+                    }
+                yield return null;
+            }
+            var wave1Units = Living();
+            Check(sawTwo && !seqGate.HasPendingSpawns && wave1Units.Length == 3, "same-point wave spawns 1 -> 2 -> 3 sequentially");
+            Check(minPairDist >= 1.25f, "sequential units never overlap (minDist=" + minPairDist.ToString("F2") + ")");
+
+            // 清完第1波进入第2波后立刻击杀第1只，确认不会误判通关且第2只随后刷出
+            foreach (var m in wave1Units) { m.health = 0; m.gameObject.SetActive(false); Object.Destroy(m.gameObject); }
+            for (int tick = 0; tick < 12 && seqGate.WavesStarted < 2; tick++) yield return null;
+            var w2First = Living();
+            Check(seqGate.WavesStarted == 2 && w2First.Length == 1 && seqGate.PendingSpawnCount == 1, "wave2 starts with 1 live + 1 pending");
+            w2First[0].health = 0; w2First[0].gameObject.SetActive(false); Object.Destroy(w2First[0].gameObject);
+            yield return null;
+            yield return null;
+            var w2Second = Living();
+            Check(!seqGate.Unlocked && !seqGate.HasPendingSpawns && w2Second.Length == 1, "early kill spawns queued unit instead of skipping wave");
+
+            // 重置遭遇时清空排队队列，不再漏刷怪物
+            seqGate.ResetEncounter();
+            yield return null;
+            Check(!seqGate.HasPendingSpawns && Living().Length == 0 && seqGate.WavesStarted == 0, "reset clears pending spawn queue");
+            CheckTokenDoors(h);
+        }
+
+        static void CheckTokenDoors(Hunter player)
+        {
+            PassageDoor CreateDoor()
+            {
+                var root = Node("信物测试门", null, player.transform.position + Vector3.forward);
+                var door = root.gameObject.AddComponent<PassageDoor>();
+                door.左扇 = Node("左扇", root, Vector3.left);
+                door.右扇 = Node("右扇", root, Vector3.right);
+                door.信物门禁.所需信物 = BossTokens.工业核心 | BossTokens.守卫核心;
+                return door;
+            }
+            var keep = CreateDoor();
+            var spend = CreateDoor();
+            spend.信物门禁.提交后扣除 = true;
+            var pack = player.pack;
+            const Item first = Item.巴贝奇的工业核心, second = Item.利维坦的守卫核心;
+            Check(pack.Add(first, 1, false, true) == 1, "store token in backpack");
+            spend.RestoreOpen();
+            Check(!spend.Opening && spend.Prompt == "缺少通过的信物" && !spend.TryOpen(player) &&
+                pack.CountStorage(first) == 1, "missing token blocks auto-open without partial payment");
+            Check(pack.Add(second, 1, true, true) == 1, "store token in tactical grid");
+            Check(keep.TryOpen(player) && pack.CountStorage(first) == 1 && pack.Count(second) == 1,
+                "verify both compartments and keep tokens by default");
+            Check(spend.TryOpen(player) && spend.Opening && spend.信物门禁.Submitted &&
+                pack.CountStorage(first) == 0 && pack.Count(second) == 0, "consume one of each required token");
         }
     }
 }

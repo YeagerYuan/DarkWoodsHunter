@@ -54,6 +54,9 @@ namespace DarkWoods
         {
             if(fighting)CancelPit(h);
             if(路口 && 路口.Active)路口.End(false);
+#if UNITY_EDITOR
+            EndTerminalTest(h);
+#endif
         }
 
         internal void DevPit(Hunter h)
@@ -94,7 +97,7 @@ namespace DarkWoods
         internal bool DevOnShip=>active?.编号=="P2W" || (Met("P2W") && !Met("P2") && shipStage!=0);
         internal void DevShipAdvance(bool end)
         {
-            if(whale){EndWhale(true);return;}
+            if(whale){if(!end && whale.HasNext)whale.BeginPhase(whale.PhaseIndex+1);else EndWhale(true);return;}
             if(active?.编号=="P2W")
             {
                 var gate=active.波次;

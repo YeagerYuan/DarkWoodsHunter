@@ -152,10 +152,11 @@ namespace DarkWoods.EditorTools
             for(int w=1;w<=g.TotalWaves;w++)
             {
                 for(int i=0;i<100&&g.WavesStarted<w;i++)yield return null;
+                for(int i=0;i<360&&g.HasPendingSpawns;i++)yield return null;
                 for(int i=0;i<6;i++)yield return null;
                 var alive=Object.FindObjectsByType<Monster>(FindObjectsSortMode.None).Where(m=>m.health>0).ToArray();
                 var count=g.波次[w-1].怪物清单.Where(m=>m.怪物).Sum(m=>m.数量);
-                Check(g.WavesStarted==w&&alive.Length==count,key+" wave "+w+" alive "+alive.Length+" expected "+count);
+                Check(g.WavesStarted==w&&!g.HasPendingSpawns&&alive.Length==count,key+" wave "+w+" alive "+alive.Length+" expected "+count);
                 if(w==1 && key.StartsWith("FAC",StringComparison.Ordinal))CaptureFrame(key,pos+new Vector3(-10,2,1));
                 if(key=="E1"&&w==1)CaptureFrame("E1",new Vector3(-65,1.4f,57));
                 if(key=="E2"&&w==1)CaptureFrame("E2",new Vector3(-5,7.2f,42));
@@ -225,8 +226,12 @@ namespace DarkWoods.EditorTools
                 for(int i=0;i<400 && hero.cinematic;i++)yield return null;
                 var boss=hero.arena.Boss;
                 Check(boss && boss.P15,"P1 model");
-                room=boss.GetComponentInParent<PortFoundry>();
                 const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
+                var uiRoot=(UnityEngine.UIElements.VisualElement)typeof(HunterHUD).GetField("battle",flags).GetValue(hero.GetComponent<HunterHUD>());
+                string BossTitle()=>UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.Label>(uiRoot,"bossTitle").text;
+                for(int i=0;i<8;i++)yield return null;
+                Check(BossTitle()=="查尔斯·巴贝奇——自动化工厂的管理者","P1 manager title");
+                room=boss.GetComponentInParent<PortFoundry>();
                 // Exercise the real field and shutter sequence on the retried furnace.
                 typeof(Monster).GetMethod("DevPillar",flags).Invoke(boss,new object[]{-1,3});
                 for(int i=0;i<10 && !boss.Pulsing;i++)yield return null;
@@ -243,8 +248,19 @@ namespace DarkWoods.EditorTools
                     Vector3.Distance(eye.transform.position,origin)<.01f,"P1 only the source eye opens as the blue weak point");
                 float before=boss.health;
                 Check(!boss.Hit(eye.GetComponent<SphereCollider>(),0,1,1) && boss.health==before,"P1 wrong colour rejected");
-                typeof(Monster).GetMethod("EnterFurnaceFinal",flags).Invoke(boss,null);
+                typeof(Monster).GetProperty("PhaseIndex").SetValue(boss,boss.data.阶段.Length-1);
+                Check(boss.Hit(eye.GetComponent<SphereCollider>(),1,999999,1) && boss.StageHP==0 && !hero.cinematic,"P1 last hit drains bar before film");
+                float overload=Time.time;
+                while(Time.time-overload<.78f)yield return null;
+                Check(!eye.GetComponentInChildren<Light>().enabled && !hero.cinematic,"P1 dim last eye");
+                while(Time.time-overload<1.14f)yield return null;
+                Check(eye.GetComponentInChildren<Light>().enabled && !hero.cinematic,"P1 last eye flares before camera");
+                CaptureFrame("P1Flare",eye.transform.position);
+                for(int i=0;i<40 && !hero.cinematic;i++)yield return null;
+                Check(hero.cinematic && boss.P15Final,"P1 collapse follows flare");
                 for(int i=0;i<400 && hero.cinematic;i++)yield return null;
+                for(int i=0;i<8;i++)yield return null;
+                Check(BossTitle()=="查尔斯·巴贝奇——崩坏的热炉核心","P1 core title");
                 Check(!boss.P15Lift && room.Shared.platforms.gameObject.activeInHierarchy,"P1 same fourth-stage route");
                 var platforms=room.Shared.platforms.GetComponentsInChildren<Collider>().Where(c=>c.enabled).OrderByDescending(c=>c.bounds.max.y).ToArray();
                 Check(platforms.Length>0 && platforms[0].bounds.max.y>12.4f,"P1 platforms "+platforms.Length);
@@ -412,6 +428,9 @@ namespace DarkWoods.EditorTools
             }
         }
         static void Companion(string stage) {
+            var ui=hero.GetComponent<HunterHUD>();
+            const BindingFlags info=BindingFlags.Instance|BindingFlags.NonPublic;
+            Log($"Sonny {stage} · hp={hero.health} frozen={hero.Frozen} cinematic={hero.cinematic} deaths={hero.Deaths} phase={typeof(HunterHUD).GetField("spokenPhase",info).GetValue(ui)} speech={typeof(HunterHUD).GetField("spokenText",info).GetValue(ui)}");
             try{SonnyChecks.Check(stage,hero);Check(true,"Sonny "+stage);}
             catch(Exception e){failed++;Log("FAIL "+e);}
         }
@@ -541,6 +560,14 @@ namespace DarkWoods.EditorTools
             for(int i=0;i<60;i++)yield return null;
             port=Object.FindFirstObjectByType<HypnosPort>();
             Check(port&&hero&&hero.arena.UsesMonsterGates,"port boot");
+            var drops=new[]{port.工业核心掉落点,port.守卫核心掉落点,port.通讯核心掉落点};
+            var items=new[]{Item.巴贝奇的工业核心,Item.利维坦的守卫核心,Item.赫尔墨斯的通讯核心};
+            void VerifyDrops(int completed)
+            {
+                Check(drops.Select((drop,i)=>drop && drop.类型==Role.散落物资 && drop.LooseKind==items[i] &&
+                    drop.gameObject.activeInHierarchy==(i<completed)).All(ok=>ok),$"首领信物按结算顺序出现 {completed}/3");
+            }
+            VerifyDrops(0);
             walkedGates.Clear();
             var listedGates=DarkWoodsWorkshop.GateLocationsIn(port.gameObject.scene)
                 .Where(entry=>entry.room!=null).Select(entry=>entry.gate).ToArray();
@@ -590,6 +617,7 @@ namespace DarkWoods.EditorTools
                 Chest(room.波次.Reward,key);
             }
             foreach(var _ in Boss("P1"))yield return null;
+            VerifyDrops(1);
             for(int i=0;i<50;i++)yield return null;
             var shutter=Object.FindFirstObjectByType<PortFoundry>().内闸;
             Check(shutter.activeSelf && shutter.GetComponent<PassageDoor>().FullyOpen && shutter.transform.localPosition.y>4.8f,"P1 战时闸上滑");
@@ -611,6 +639,7 @@ namespace DarkWoods.EditorTools
             typeof(HypnosPort).GetMethod("DevShipAdvance",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(port,new object[]{true});
             for(int j=0;j<6;j++)yield return null;
             Check(Flag("P2W") && Flag("P2") && !whale,"Leviathan route clear");
+            VerifyDrops(2);
             foreach(var _ in Encounter("E3",new Vector3(52,.1f,54)))yield return null;
             foreach(var _ in Encounter("E5",new Vector3(103,.09f,70)))yield return null;
             foreach(var _ in Encounter("E4",new Vector3(52,.1f,96)))yield return null;
@@ -620,6 +649,7 @@ namespace DarkWoods.EditorTools
                 foreach(var _ in Training(rd))yield return null;
             Check(Flag("RD01")&&Flag("RD02")&&Flag("RD03"),"三段训练达成");
             foreach(var _ in Boss("P3"))yield return null;
+            VerifyDrops(3);
             Chest(district.中枢奖励,"P3");
             Check(Flag("P1")&&Flag("P2")&&Flag("E5")&&Flag("B2"),"carry flags");
             foreach(var _ in Encounter("E6",new Vector3(-104,.08f,210)))yield return null;

@@ -95,6 +95,8 @@ namespace DarkWoods
         }
         void LateUpdate()
         {
+            // 回复期间仍允许玩家单独打开暂停菜单或调试面板。
+            if(replyScore)replyScore.AllowDuringReply(!MenuOpen && !h.tuning);
             if(root==null||!h.arena||h.pack==null||MenuOpen)return;
             if(h.tuning){
                 if(!wasTuning){
@@ -119,8 +121,9 @@ namespace DarkWoods
             bool storyModal=StoryTick();
             bool hidden=h.Frozen || h.wheel;
             if(h.portHUD)PortTick(hidden);
+            TickBossSpeech(hidden);
             sonny?.Tick(hidden);
-            if(h.FurnaceCamera){Show(battle,false);Show(wheel,false);return;}
+            if(h.FurnaceCamera || h.Reconstructing){Show(battle,false);Show(wheel,false);return;}
             if(storyModal)return;
             if(DriveUi())return;
             CrosswalkDisplay();
@@ -146,17 +149,20 @@ namespace DarkWoods
             if(h.bag||h.tuning||h.map||studioHud!=null)return;
             guardAmount=Mathf.MoveTowards(guardAmount,h.guard?1:0,Time.deltaTime*8);
             ink.MarkDirtyRepaint();
-            var door = PassageDoor.Nearby(h);
             string heli=SonnySignals.HelicopterPrompt(h);
             var terminal=MemoryTerminal.Nearby(h);
-            bool direct=heli.Length>0 || terminal || (door && !door.Locked);
-            var aimedLoot=!direct && (h.arena.IsPolarity || h.Classic) ? h.arena.Nearby(h) : null;
+            PassageDoor door = null;
+            ColorGate signalDoor = null;
+            ArenaObject aimedLoot = null;
+            if(heli.Length==0 && !terminal) h.InteractionTargets(out door,out signalDoor,out aimedLoot,h.arena.IsPolarity || h.Classic);
             if(heli.Length>0)
                 InteractionTag(SonnySignals.BoardingPoint.position+Vector3.up*1.45f,heli.StartsWith("[F]")?"登上直升机":"", "F");
             else if(terminal)
                 InteractionTag(terminal.屏幕?terminal.屏幕.bounds.center:terminal.transform.position+Vector3.up*1.25f,"上传记忆体","F");
+            else if(signalDoor)
+                InteractionTag(signalDoor.TokenAnchor,signalDoor.信物门禁.Prompt(h),"F");
             else if(door && !door.Locked)
-                InteractionTag(door.transform.position+Vector3.up*1.35f,door.Prompt.Replace("[F]","").TrimStart('F',' '),"F");
+                InteractionTag(door.PromptAnchor,door.Prompt.Replace("[F]","").TrimStart('F',' '),"F");
             else if(aimedLoot)
                 InteractionTag(aimedLoot.Focus,aimedLoot.类型==Role.弹药桌?"搜索补给台":aimedLoot.ActionText,h.PickupBinding);
             else if(lootTag!=null)Show(lootTag,false);
@@ -176,12 +182,14 @@ namespace DarkWoods
             }
             Show(root.Q("loadout"),polarity||h.Classic);Show(root.Q("condition"),polarity||h.arena.mode==Arena.Mode.恐怖||h.arena.mode==Arena.Mode.射击);
             if(whale){
-                Write("bossTitle",whale.Alive ? $"利维坦　{whale.Life:0} / {whale.配置.核心生命:0}　护盾 {whale.Shield/whale.配置.破盾所需累计反射秒数:P0}" : "利维坦　已击破");
-                Bar("bossLife",whale.Life/whale.配置.核心生命);
+                Write("bossTitle",whale.Alive ? $"利维坦　{(whale.配置.Count>1?whale.CurrentPhase.阶段名+"　":"")}{whale.Life:0} / {whale.CurrentPhase.核心生命:0}　护盾 {whale.Shield/whale.CurrentPhase.破盾所需累计反射秒数:P0}" : "利维坦　已击破");
+                Bar("bossLife",whale.Life/whale.CurrentPhase.核心生命);
             }
             else if(boss)
             {
-                Write("bossTitle",$"{boss.data.名称}　／　{boss.StageTitle}　　{boss.StageHP:0.#} / {boss.StageMax:0.#}");
+                Write("bossTitle",boss.P15
+                    ? (boss.P15Final ? "查尔斯·巴贝奇——崩坏的热炉核心" : "查尔斯·巴贝奇——自动化工厂的管理者")
+                    : $"{boss.data.名称}　／　{boss.StageTitle}　　{boss.StageHP:0} / {boss.StageMax:0}");
                 Bar("bossLife",boss.StageHP/boss.StageMax);
             }
             Write("title",polarity?("黑暗森林　／　"+(boss || whale?"首领战":"极性训练")):ArenaNames.Display(gameObject.scene.name));

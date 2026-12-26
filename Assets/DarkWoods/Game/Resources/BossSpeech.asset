@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbc16d0079483134bb2f920497369d81, type: 3}
+  m_Name: BossSpeech
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.BossSpeech
+  巴贝奇:
+    各阶段:
+    - 台词: "兰，等眼罩滑开，盯住最亮的那只眼，用同色的枪打它。"
+      录音: {fileID: 0}
+    - 台词: ""
+      录音: {fileID: 0}
+    - 台词: ""
+      录音: {fileID: 0}
+    - 台词: "巴贝奇的炉顶核心已经濒临崩溃了，上去给它最后一击吧，兰！"
+      录音: {fileID: 0}
+    击败:
+      台词: "炉心停下来了。兰，我们走吧。"
+      录音: {fileID: 0}
+  利维坦:
+    各阶段:
+    - 台词: "兰，站进蓝线，举蓝盾把激光反射到那只眼睛上。破盾后换红枪！"
+      录音: {fileID: 0}
+    - 台词: ""
+      录音: {fileID: 0}
+    - 台词: ""
+      录音: {fileID: 0}
+    击败:
+      台词: "声呐信号消失了。兰，可以回岸上了。"
+      录音: {fileID: 0}
+  交通中枢:
+    各阶段:
+    - 台词: "站到斑马线上，用红枪打亮起的红灯。碰上护盾，就用同色盾把车弹回去。"
+      录音: {fileID: 0}
+    - 台词: ""
+      录音: {fileID: 0}
+    - 台词: ""
+      录音: {fileID: 0}
+    击败:
+      台词: "交通中枢离线了。路口可以通行了。"
+      录音: {fileID: 0}
+  逻辑强力场:
+    台词: "巴贝奇会释放逻辑强力场，必须使用相同颜色的力场抵挡！"
+    录音: {fileID: 0}
+  出舱:
+    台词: "你...还是兰，是吧？"
+    录音: {fileID: 0}

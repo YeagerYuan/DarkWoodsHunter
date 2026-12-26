@@ -118,6 +118,12 @@ namespace DarkWoods
                     }
                     row.Add(cell);
                     if(hidden){cell.style.opacity=.5f;continue;}
+                    if(stack!=null && TokenAccess.Kind(stack.kind)!=BossTokens.无)
+                    {
+                        cell.text=TokenAccess.Kind(stack.kind).ToString();
+                        cell.tooltip=stack.kind.Label()+" · 靠近门按 F 提交，装备区和仓储均可使用";
+                        cell.style.color=mint;
+                    }
                     if(stack?.kind==Item.无限弹药装置)
                     {
                         cell.tooltip="装备区生效 · 无限备弹，仍需换弹";

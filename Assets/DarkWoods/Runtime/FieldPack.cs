@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace DarkWoods
 {
-    public enum Item { 红弹, 蓝弹, 急救包, 红枪, 蓝枪, 刀, 壹之反转, 零之顺转, 沙漠之蝎红, 沙漠之蝎蓝, 红狙, 蓝狙, 红色步枪, 蓝色步枪, 跳跃型装置, 无限弹药装置 }
+    public enum Item { 红弹, 蓝弹, 急救包, 红枪, 蓝枪, 刀, 壹之反转, 零之顺转, 沙漠之蝎红, 沙漠之蝎蓝, 红狙, 蓝狙, 红色步枪, 蓝色步枪, 跳跃型装置, 无限弹药装置,
+        巴贝奇的工业核心, 利维坦的守卫核心, 赫尔墨斯的通讯核心 }
     public static class LootItems
     {
         public static int Slot(this Item kind) => kind switch

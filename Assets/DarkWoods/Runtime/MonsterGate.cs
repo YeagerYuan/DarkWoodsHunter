@@ -47,8 +47,8 @@ namespace DarkWoods
     {
         public MonsterData 怪物;
         [Min(1)] public int 数量 = 1;
-        [Tooltip("可拖入空物体指定站位，留空时使用门前默认位置。")] public Transform 出生位置;
-        public Vector3 每只间距 = new Vector3(1.3f, 0, 0);
+        [Tooltip("可拖入空物体指定站位，留空时使用门前默认位置。同波次同一点位多个可移动怪会自动依次生成并让位。")] public Transform 出生位置;
+        [Tooltip("可移动怪同点多只时会依次生成并自动让位；仅当固定不动怪同组多只时按此间距错开。")] public Vector3 每只间距 = new Vector3(1.3f, 0, 0);
     }
 
     [Serializable]
@@ -79,6 +79,10 @@ namespace DarkWoods
 
         public WaveCondition 遭遇启动条件 = new();
         [HideInInspector] public List<EncounterSpawnPoint> 绑定的出生点 = new();
+        [Min(.5f), Tooltip("同一波次同一点位依次出怪时，前一只离开出生点至少该距离（米）后再生成下一只，避免模型重叠。")]
+        public float 同点让位距离 = 2.0f;
+        [Min(.5f), Tooltip("前一只被地形或玩家挡住无法移开时的最长等待秒数，超时后在附近无重叠空位生成下一只。")]
+        public float 同点最长等待 = 3.0f;
         [Tooltip("主门按这里的顺序和条件生成怪物。清空后不生成任何波次。")]
         public List<GateWave> 波次 = new();
         public GameObject 骷髅标志;
@@ -86,12 +90,42 @@ namespace DarkWoods
         public bool Unlocked => IsPrimary ? cleared : Primary && 主门.cleared;
         public int WavesStarted { get; private set; }
         public int TotalWaves => IsPrimary ? 波次.Count : Primary ? 主门.TotalWaves : 0;
-        public string Status => !IsPrimary ? (Primary ? 主门.Status : "请检查主门绑定") : !started ? "战斗门已锁定" : living.Exists(Alive) ? $"清除第 {WavesStarted}/{Mathf.Max(1, TotalWaves)} 波敌人" : 等待外部达成 && !externalMet && WavesStarted >= TotalWaves ? "等待训练达成" : "等待波次触发";
+        public bool HasPendingSpawns => spawnQueues.Exists(q => q.pending.Count > 0);
+        public int PendingSpawnCount
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < spawnQueues.Count; i++) count += spawnQueues[i].pending.Count;
+                return count;
+            }
+        }
+        public string Status => !IsPrimary ? (Primary ? 主门.Status : "请检查主门绑定") : !started ? "战斗门已锁定" : (living.Exists(Alive) || HasPendingSpawns) ? $"清除第 {WavesStarted}/{Mathf.Max(1, TotalWaves)} 波敌人" : 等待外部达成 && !externalMet && WavesStarted >= TotalWaves ? "等待训练达成" : "等待波次触发";
         readonly List<Monster> living = new();
+        readonly List<SpawnQueue> spawnQueues = new();
         Arena arena;
         bool started, initialized, nextSignaled;
         WaveCondition waiting;
         static bool Alive(Monster monster) => monster && monster.health > 0;
+
+        sealed class SpawnEntry
+        {
+            public GateGroup group;
+            public Quaternion rotation;
+            public Vector3 position;
+        }
+
+        sealed class SpawnQueue
+        {
+            public Vector3 origin;
+            public Quaternion rotation;
+            public readonly Queue<SpawnEntry> pending = new();
+            public Monster lastSpawned;
+            public MonsterData lastData;
+            public Vector3 lastSpawnPos;
+            public float waitElapsed;
+            public int spawnedCount;
+        }
 
         // 只接受直接指向同场景主门的绑定。检查链时绝不递归访问 Primary。
         public string BindingError()
@@ -205,6 +239,7 @@ namespace DarkWoods
         void StopWaves()
         {
             externalMet = false;
+            spawnQueues.Clear();
             foreach (var m in living)
                 if (m) { m.CleanupSummons(); m.health = 0; m.gameObject.SetActive(false); Destroy(m.gameObject); }
             living.Clear();
@@ -246,6 +281,11 @@ namespace DarkWoods
             Reward?.Restore(state);
         }
 
+        internal void OpenSubmittedGroup()
+        {
+            if (IsPrimary && Unlocked) OpenGroup(false);
+        }
+
         void OpenGroup(bool restoring)
         {
             bool auto = 通关自动开门 || restoring;
@@ -277,7 +317,9 @@ namespace DarkWoods
         void Update()
         {
             if(Time.timeScale<=0)return;
-            if (!IsPrimary || !initialized || !started || cleared || living.Exists(Alive)) return;
+            if (!IsPrimary || !initialized || !started || cleared) return;
+            TickSpawnQueues();
+            if (living.Exists(Alive) || HasPendingSpawns) return;
             if (!arena && !等待外部达成) return;
             if (WavesStarted >= TotalWaves)
             {
@@ -294,6 +336,278 @@ namespace DarkWoods
             }
         }
 
+        static bool CanStepAside(GateGroup group)
+        {
+            if (group == null || !group.怪物) return false;
+            if (!group.允许移动 || group.移速倍率 <= .01f || group.怪物.移速 <= .01f) return false;
+            if (group.怪物.name.Contains("Dummy")) return false;
+            return group.怪物.种类 is Family.工蜂 or Family.射击敌人 or Family.共享单车;
+        }
+
+        static float BodyRadius(MonsterData data)
+        {
+            if (!data) return .58f;
+            return data.种类 switch
+            {
+                Family.共享单车 => .95f,
+                Family.叹息之柱 or Family.叹息之塔 => 2.2f,
+                Family.叹息之石 or Family.蜂王 => 1.15f,
+                _ => .58f
+            };
+        }
+
+        static float FlatDistance(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x, dz = a.z - b.z;
+            return Mathf.Sqrt(dx * dx + dz * dz);
+        }
+
+        bool IsSpotOccupied(Vector3 pos, MonsterData incoming, Monster ignore = null)
+        {
+            float incomingR = BodyRadius(incoming);
+            void CheckList(IReadOnlyList<Monster> list, ref bool occupied)
+            {
+                if (occupied || list == null) return;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var m = list[i];
+                    if (!Alive(m) || m == ignore) continue;
+                    if (Mathf.Abs(m.transform.position.y - pos.y) > 1.8f) continue;
+                    float minGap = incomingR + BodyRadius(m.data) + .18f;
+                    if (FlatDistance(m.transform.position, pos) < minGap)
+                    {
+                        occupied = true;
+                        return;
+                    }
+                }
+            }
+            bool hit = false;
+            CheckList(living, ref hit);
+            if (!hit && arena) CheckList(arena.Monsters, ref hit);
+            return hit;
+        }
+
+        bool IsDirectionClear(Vector3 origin, Vector3 dir, float distance, MonsterData data, out float clearDist, Monster ignore = null)
+        {
+            bool bike = data && data.种类 == Family.共享单车;
+            bool flying = data && data.近战追踪;
+            float radius = bike ? .36f : .30f;
+            Vector3 castStart = origin + Vector3.up * (bike ? .68f : .42f);
+            clearDist = distance;
+            var hits = Physics.SphereCastAll(castStart, radius, dir, distance, -1, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                var h = hits[i];
+                if (!h.collider || (ignore && h.transform.IsChildOf(ignore.transform))
+                    || h.collider.GetComponentInParent<Hunter>() || h.collider.GetComponentInParent<EnemyBolt>())
+                    continue;
+                if (h.distance > 0f && h.normal.y > .45f && h.point.y <= origin.y + (bike ? .42f : .35f))
+                    continue;
+                if (h.distance < clearDist) clearDist = h.distance;
+            }
+            if (!flying && clearDist > .35f)
+            {
+                int samples = Mathf.Max(2, Mathf.CeilToInt(clearDist / .75f));
+                for (int s = 1; s <= samples; s++)
+                {
+                    float d = clearDist * s / samples;
+                    Vector3 p = origin + dir * d + Vector3.up * .9f;
+                    bool hasFloor = false;
+                    var floorHits = Physics.RaycastAll(p, Vector3.down, bike ? 2.15f : 2.75f, -1, QueryTriggerInteraction.Ignore);
+                    for (int k = 0; k < floorHits.Length; k++)
+                    {
+                        var fh = floorHits[k];
+                        if (!fh.collider || fh.normal.y <= .45f || fh.collider.GetComponentInParent<Monster>()
+                            || fh.collider.GetComponentInParent<Hunter>() || fh.collider.GetComponentInParent<EnemyBolt>())
+                            continue;
+                        hasFloor = true;
+                        break;
+                    }
+                    if (!hasFloor)
+                    {
+                        clearDist = Mathf.Max(0f, d - .75f);
+                        break;
+                    }
+                }
+            }
+            return clearDist >= distance - .05f;
+        }
+
+        float NearestMonsterDistance(Vector3 point, Monster ignore = null)
+        {
+            float best = float.PositiveInfinity;
+            void Scan(IReadOnlyList<Monster> list)
+            {
+                if (list == null) return;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var m = list[i];
+                    if (!Alive(m) || m == ignore) continue;
+                    if (Mathf.Abs(m.transform.position.y - point.y) > 2.2f) continue;
+                    float d = FlatDistance(m.transform.position, point);
+                    if (d < best) best = d;
+                }
+            }
+            Scan(living);
+            if (arena) Scan(arena.Monsters);
+            return best;
+        }
+
+        Vector3 PickStepAsideDirection(SpawnQueue queue, MonsterData data, float targetDist, Monster ignore = null)
+        {
+            Vector3 fwd = queue.rotation * Vector3.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+            fwd.Normalize();
+
+            // 奇偶次交替优先右/左扇形散开，避免同点怪物全部挤向同一侧。
+            float sign = (queue.spawnedCount % 2 == 0) ? 1f : -1f;
+            float[] baseAngles = { 90f, 60f, -90f, -60f, 120f, -120f, 30f, -30f, 0f, 150f, -150f, 180f };
+
+            Vector3 bestDir = Quaternion.Euler(0f, 90f * sign, 0f) * fwd;
+            float bestScore = float.NegativeInfinity;
+            float minCrowding = BodyRadius(data) * 2f + .35f;
+
+            for (int i = 0; i < baseAngles.Length; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, baseAngles[i] * sign, 0f) * fwd;
+                dir.y = 0f;
+                dir.Normalize();
+                bool full = IsDirectionClear(queue.origin, dir, targetDist, data, out float clearDist, ignore);
+                Vector3 dest = queue.origin + dir * Mathf.Max(.4f, clearDist);
+                float crowdDist = NearestMonsterDistance(dest, ignore);
+                // 优先完全无阻挡且落点远离已存在怪物的方向，并略微偏好左右横移（索引靠前）。
+                float crowdScore = Mathf.Min(crowdDist, targetDist * 1.4f);
+                float score = (full ? 100f : clearDist * 20f) + crowdScore * 12f - i * .35f;
+                if (crowdDist < minCrowding) score -= 35f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestDir = dir;
+                }
+                if (full && crowdDist >= minCrowding + .6f && i <= 3)
+                    return dir;
+            }
+            return bestDir;
+        }
+
+        Vector3 FindClearNearbyPosition(Vector3 origin, Quaternion rotation, MonsterData data)
+        {
+            if (!IsSpotOccupied(origin, data)) return origin;
+            Vector3 fwd = rotation * Vector3.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+            fwd.Normalize();
+
+            float baseRadius = Mathf.Max(BodyRadius(data) * 2f + .35f, 1.4f);
+            float[] rings = { baseRadius, baseRadius * 1.45f, baseRadius * 1.95f };
+            float[] angles = { 90f, -90f, 45f, -45f, 135f, -135f, 0f, 180f };
+            for (int r = 0; r < rings.Length; r++)
+            {
+                for (int a = 0; a < angles.Length; a++)
+                {
+                    Vector3 dir = Quaternion.Euler(0f, angles[a], 0f) * fwd;
+                    if (!IsDirectionClear(origin, dir, rings[r], data, out _)) continue;
+                    Vector3 candidate = origin + dir * rings[r];
+                    if (!IsSpotOccupied(candidate, data)) return candidate;
+                }
+            }
+            return origin + (rotation * Vector3.right) * baseRadius;
+        }
+
+        Monster SpawnUnit(GateGroup group, Vector3 position, Quaternion rotation)
+        {
+            var unit = arena.Spawn(group.怪物, position);
+            if (!unit) return null;
+            unit.transform.rotation = rotation;
+            unit.spawnSettings = group;
+            if (group.初始颜色 == SpawnPolarity.红色) unit.startingColor = 0;
+            if (group.初始颜色 == SpawnPolarity.蓝色) unit.startingColor = 1;
+            unit.health *= Mathf.Max(.01f, group.生命倍率);
+            living.Add(unit);
+            return unit;
+        }
+
+        void TickSpawnQueues()
+        {
+            if (!arena || spawnQueues.Count == 0) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (DevDebugController.FrozenAI) return;
+#endif
+            float dt = Time.deltaTime;
+            float configuredClear = Mathf.Max(.5f, 同点让位距离);
+            float maxWait = Mathf.Max(.5f, 同点最长等待);
+
+            for (int i = 0; i < spawnQueues.Count; i++)
+            {
+                var q = spawnQueues[i];
+                if (q.pending.Count == 0) continue;
+
+                var next = q.pending.Peek();
+                bool ready = q.spawnedCount == 0;
+                Vector3 spawnPos = next.position;
+
+                if (ready && q.spawnedCount == 0 && IsSpotOccupied(spawnPos, next.group.怪物))
+                    spawnPos = FindClearNearbyPosition(spawnPos, next.rotation, next.group.怪物);
+
+                if (!ready)
+                {
+                    q.waitElapsed += dt;
+                    float minBodyGap = BodyRadius(q.lastData) + BodyRadius(next.group.怪物) + .18f;
+                    float requiredClear = Mathf.Max(configuredClear, minBodyGap);
+                    bool prevCleared = !Alive(q.lastSpawned)
+                        || FlatDistance(q.lastSpawned.transform.position, q.lastSpawnPos) >= requiredClear;
+
+                    if (prevCleared && !IsSpotOccupied(spawnPos, next.group.怪物))
+                    {
+                        ready = true;
+                    }
+                    else if (q.waitElapsed >= maxWait)
+                    {
+                        // 超时兜底：若出生点仍被占据，在附近找无重叠空位，既不卡死波次也不叠模。
+                        spawnPos = FindClearNearbyPosition(spawnPos, next.rotation, next.group.怪物);
+                        ready = true;
+                    }
+                }
+
+                if (!ready) continue;
+
+                q.pending.Dequeue();
+                var unit = SpawnUnit(next.group, spawnPos, next.rotation);
+                q.lastSpawned = unit;
+                q.lastData = next.group.怪物;
+                q.lastSpawnPos = spawnPos;
+                q.waitElapsed = 0f;
+
+                if (unit && q.pending.Count > 0 && CanStepAside(next.group))
+                {
+                    var upcoming = q.pending.Peek().group.怪物;
+                    float minBodyGap = BodyRadius(next.group.怪物) + BodyRadius(upcoming) + .18f;
+                    float targetStep = Mathf.Max(configuredClear, minBodyGap) + .35f;
+                    Vector3 dir = PickStepAsideDirection(q, next.group.怪物, targetStep, unit);
+                    unit.BeginSpawnStepAside(spawnPos, dir, targetStep, Mathf.Max(1.2f, maxWait * .85f));
+                }
+
+                q.spawnedCount++;
+            }
+
+            spawnQueues.RemoveAll(q => q.pending.Count == 0);
+        }
+
+        SpawnQueue FindOrCreateQueue(Vector3 position, Quaternion rotation, MonsterData data)
+        {
+            float mergeRadius = Mathf.Max(1.15f, BodyRadius(data) * 2f + .15f);
+            for (int i = 0; i < spawnQueues.Count; i++)
+            {
+                var q = spawnQueues[i];
+                if (Mathf.Abs(q.origin.y - position.y) <= 1.8f && FlatDistance(q.origin, position) <= mergeRadius)
+                    return q;
+            }
+            var created = new SpawnQueue { origin = position, rotation = rotation };
+            spawnQueues.Add(created);
+            return created;
+        }
+
         void BeginWave(List<GateGroup> preview = null)
         {
             int total = TotalWaves;
@@ -301,25 +615,41 @@ namespace DarkWoods
             nextSignaled = false;
             int waveNumber = ++WavesStarted;
             living.Clear();
+            spawnQueues.Clear();
 
             foreach (var group in preview ?? 波次[waveNumber-1].怪物清单)
             {
-                if (group == null || !group.怪物) continue;
+                if (group == null || !group.怪物 || group.数量 <= 0) continue;
                 var anchor = group.出生位置 ? group.出生位置 : transform;
                 var origin = group.出生位置 ? anchor.position : transform.TransformPoint(new Vector3(0,.7f,-4));
+                var basePosition = origin + anchor.rotation * group.局部偏移;
+                bool sequential = CanStepAside(group);
+
                 for(int i=0;i<group.数量;i++)
                 {
-                    var position=origin + anchor.rotation * (group.局部偏移 + group.每只间距*i);
-                    var unit=arena.Spawn(group.怪物,position);
-                    if (!unit) continue;
-                    unit.transform.rotation=anchor.rotation;
-                    unit.spawnSettings=group;
-                    if(group.初始颜色==SpawnPolarity.红色)unit.startingColor=0;
-                    if(group.初始颜色==SpawnPolarity.蓝色)unit.startingColor=1;
-                    unit.health*=Mathf.Max(.01f,group.生命倍率);
-                    living.Add(unit);
+                    if (sequential)
+                    {
+                        var queue = FindOrCreateQueue(basePosition, anchor.rotation, group.怪物);
+                        queue.pending.Enqueue(new SpawnEntry
+                        {
+                            group = group,
+                            rotation = anchor.rotation,
+                            position = basePosition
+                        });
+                    }
+                    else
+                    {
+                        Vector3 spacing = group.每只间距.sqrMagnitude > .01f ? group.每只间距 : new Vector3(1.5f, 0, 0);
+                        var position = basePosition + anchor.rotation * (spacing * i);
+                        if (IsSpotOccupied(position, group.怪物))
+                            position = FindClearNearbyPosition(position, anchor.rotation, group.怪物);
+                        SpawnUnit(group, position, anchor.rotation);
+                    }
                 }
             }
+
+            // 首只立即可见，同点后续怪物在各自前一只移开后依次出现。
+            TickSpawnQueues();
 
             arena.wave = WavesStarted;
             Hunter.Current?.WaveChanged(WavesStarted);

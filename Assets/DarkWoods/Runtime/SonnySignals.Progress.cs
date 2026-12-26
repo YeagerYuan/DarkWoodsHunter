@@ -25,7 +25,7 @@ namespace DarkWoods
                 .OrderBy(b=>b.transform.position.z).ToArray();
             threshold=black.FirstOrDefault();
             upper=black.LastOrDefault();
-            if(first)MolecularPrinter.Place(first);
+
         }
         bool InZone(string name)
         {

@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections;
 
 using System.IO;
 using System.Linq;
@@ -12,7 +13,7 @@ using Object=UnityEngine.Object;
 
 namespace DarkWoods.EditorTools
 {
-    // Read-only observations inside HypnosRouteCheck, after the frame's normal HUD update.
+    // 路线观察和隔离 PlayMode 的阶段台词检查。
     public static class SonnyChecks
     {
         const string LogFile="Library/SonnyPlay.txt";
@@ -26,6 +27,79 @@ namespace DarkWoods.EditorTools
             object value=f!=null?f.GetValue(owner):type.GetProperty(member,Fields)?.GetValue(owner);
             if(value is T result)return result;
             throw new InvalidOperationException(type.Name+"."+member+" missing/null");
+        }
+
+        internal static IEnumerable WhaleDialogue(Hunter hero,Leviathan whale,Action<bool,string> check)
+        {
+            var hud=hero.GetComponent<HunterHUD>();
+            var root=Read<VisualElement>(hud,"root");
+            // 即便用户把第一阶段也留空，仍用临时对白检查切段打断。
+            hud.SpeakSonny("切段前测试");
+            yield return null;
+            var speaker=Read<object>(hud,"sonny");
+            var bot=Read<Transform>(speaker,"bot");
+            var paper=Read<RectTransform>(speaker,"paper");
+            var bank=BossSpeech.Load();
+            var saved=bank.利维坦;
+            check(saved.各阶段.Length==3,"three editable Leviathan lines");
+            // 只替换内存中的脚本，以便台词栏在用户填词后仍可回归测试。
+            var script=new BossSpeech.Script{各阶段=new[]{saved.各阶段[0],new BossSpeech.Line(),new BossSpeech.Line()}};
+            IEnumerable Select(int phase,bool bossTab=false)
+            {
+                hero.tuning=true;
+                yield return null;
+                if(bossTab)
+                {
+                    var tab=root.Q("tabs").Query<Button>().ToList().Single(b=>b.text=="极性与 Boss 调试");
+                    using var open=NavigationSubmitEvent.GetPooled();
+                    open.target=tab;
+                    tab.SendEvent(open);
+                    check(tab.ClassListContains("selected"),"standalone switcher on boss debug tab");
+                }
+                var area=root.Q<ScrollView>("options");
+                var button=area.Q<Button>("leviathan-phase-"+phase);
+                check(Time.timeScale==0 && button!=null && button.enabledInHierarchy &&
+                    area.Query<Button>().ToList().Count(b=>b.name?.StartsWith("leviathan-phase-")==true)==3,
+                    "three standalone phase buttons, selecting "+phase);
+                using(var submit=NavigationSubmitEvent.GetPooled()){submit.target=button;button.SendEvent(submit);}
+                yield return null;
+                check(!hero.tuning && Time.timeScale>0 && whale.PhaseIndex==phase-1 && whale.Life==whale.CurrentPhase.核心生命 &&
+                    whale.Shield==whale.CurrentPhase.破盾所需累计反射秒数,"phase button resets combat "+phase);
+            }
+            try
+            {
+                bank.利维坦=script;
+                foreach(var step in Select(3))yield return step;
+                for(int i=0;i<10;i++)yield return null;
+                check(!bot.gameObject.activeSelf && !paper.gameObject.activeInHierarchy && !Read<bool>(speaker,"Speaking"),
+                    "empty stage silences previous line and stows Sonny");
+                script.各阶段[1].台词="二阶段测试";
+                script.各阶段[2].台词="三阶段测试";
+                foreach(var step in Select(2))yield return step;
+                float startDepth=hero.eye.WorldToViewportPoint(bot.position).z;
+                check(bot.gameObject.activeSelf && paper.gameObject.activeInHierarchy && Read<string>(hud,"spokenText")==script.各阶段[1].台词,
+                    "new phase two line launches Sonny");
+                for(int i=0;i<4;i++)yield return null;
+                LeviathanCheck.CaptureFrame(hero.eye,"SonnyLift");
+                for(int i=0;i<6;i++)yield return null;
+                var view=hero.eye.WorldToViewportPoint(bot.position);
+                check(view.z>startDepth+.4f && view.x>0 && view.x<.35f && view.y>0 && view.y<1,"shoulder to clear speaking position");
+                LeviathanCheck.CaptureFrame(hero.eye,"SonnyTalk");
+                while(Read<bool>(speaker,"Speaking"))yield return null;
+                for(int i=0;i<2;i++)yield return null;
+                check(!paper.gameObject.activeInHierarchy && bot.gameObject.activeSelf &&
+                    hero.eye.WorldToViewportPoint(bot.position).z<view.z,"return flight after final subtitle");
+                LeviathanCheck.CaptureFrame(hero.eye,"SonnyReturn");
+                for(int i=0;i<8;i++)yield return null;
+                check(!bot.gameObject.activeSelf,"speaker hidden after return");
+                LeviathanCheck.CaptureFrame(hero.eye,"SonnyIdle");
+                foreach(var step in Select(2))yield return step;
+                check(Read<bool>(speaker,"Speaking"),"restart replays phase line");
+                foreach(var step in Select(3))yield return step;
+                check(Read<string>(hud,"spokenText")==script.各阶段[2].台词,"phase three uses its own words");
+                foreach(var step in Select(1,true))yield return step;
+            }
+            finally{bank.利维坦=saved;}
         }
 
         public static void Check(string encounter,Hunter hero)
@@ -51,9 +125,11 @@ namespace DarkWoods.EditorTools
                 Require(!Read<bool>(hud,"modal"),"modal took over input");
                 var speaker=Read<object>(hud,"sonny");
                 var bot=Read<Transform>(speaker,"bot");
-                Require(bot && bot.gameObject.scene==scene && bot.gameObject.activeInHierarchy,"no scene-local Sonny");
+                bool speaking=Read<bool>(speaker,"Speaking");
+                bool airborne=speaking || Read<float>(speaker,"flight")>0;
+                Require(bot && bot.gameObject.scene==scene && bot.gameObject.activeInHierarchy==airborne,"Sonny flight lifetime");
                 var rigs=bot.GetComponentsInChildren<SonnyFlightVisual>(true);
-                Require(rigs.Length==1 && rigs[0].isActiveAndEnabled && rigs[0].name=="Sonny01B","wrong flight visual");
+                Require(rigs.Length==1 && rigs[0].isActiveAndEnabled==airborne && rigs[0].name=="Sonny01B","wrong flight visual");
                 var rig=rigs[0];
                 var nodes=rig.GetComponentsInChildren<Transform>(true);
                 Transform Part(string name)=>nodes.FirstOrDefault(n=>n.name==name);
@@ -83,16 +159,24 @@ namespace DarkWoods.EditorTools
                 Require(clip && clip.samples>0 && voice && voice.clip==clip && voice.volume>0,"syllable track missing");
                 Require(!Read<bool>(speaker,"Choosing") && paper.IsChildOf(bot) && canvas &&
                     canvas.renderMode==RenderMode.WorldSpace && canvas.worldCamera==hero.eye,"not a world-space companion line");
-                bool speaking=Read<bool>(speaker,"Speaking");
+                Require(paper.gameObject.activeInHierarchy==speaking,"caption lifetime");
                 Require(!Read<bool>(hud,"introPending"),"arrival repeated");
                 var arrival=script==SonnyVoiceBank.Load().入港台词.Replace("**","");
                 var approved=(string[])typeof(HunterHUD).GetField("PortWords",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
-                Require(arrival || (encounter!="start" && System.Array.IndexOf(approved,script)>=0),"unexpected route advice: "+script);
+                var bank=BossSpeech.Load();
+                bool configured=false;
+                if(bank)
+                {
+                    foreach(var sceneScript in new[]{bank.巴贝奇,bank.利维坦,bank.交通中枢})
+                        configured|=script==sceneScript.击败.台词 || System.Array.Exists(sceneScript.各阶段,l=>l.台词==script);
+                    configured|=script==bank.逻辑强力场.台词 || script==bank.出舱.台词;
+                }
+                Require(arrival || (encounter!="start" && (configured || System.Array.IndexOf(approved,script)>=0)),"unexpected route advice: "+script);
                 if(encounter=="P1Field")
-                    Require(hero.arena.Boss.Pulsing && speaking && script==SonnyVoiceBank.FieldWarning,"missing first field warning");
+                    Require(hero.arena.Boss.Pulsing && speaking && script==bank.逻辑强力场.台词,"missing first field warning");
                 if(encounter=="start")
                     Require(speaking && paper.gameObject.activeInHierarchy && speech.isActiveAndEnabled,"no arrival line: "+script);
-                if(encounter=="end")Require(!speaking,"unexpected advice at vault");
+                if(encounter=="end")Require(!airborne && shown==0,"Sonny must return to shoulder at vault");
                 if(speaking)Require(!string.IsNullOrWhiteSpace(speech.text) && script.Contains(speech.text),"page differs from active utterance");
                 var battle=Read<VisualElement>(hud,"battle");
                 foreach(var name in new[]{"feedback","healTrack","notice","nearby","shieldHint","hints","bindings","shortcuts","bossCue"})

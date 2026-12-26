@@ -55,7 +55,7 @@ namespace DarkWoods
     {
         Hunter audience;
         internal Vector3? FurnaceImpact { private get; set; }
-        internal bool FurnacePlaying=>audience;
+        internal bool FurnacePlaying=>audience || overloading;
         internal bool EnteringFurnace;
         P15RoomTemplate SharedPit=>portFoundry ? portFoundry.Shared : null;
         P15Fragments fragments;
@@ -310,6 +310,7 @@ namespace DarkWoods
                 yield return null;
             }
             EndFurnaceShot(!portFoundry || SharedPit);
+            BossSpeech.Defeated(BossSpeaker.巴贝奇);
             Destroy(gameObject);
         }
     }

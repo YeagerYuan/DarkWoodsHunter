@@ -36,8 +36,11 @@ namespace DarkWoods.EditorTools
             scroll=EditorGUILayout.BeginScrollView(scroll);
             EditorGUILayout.HelpBox("在战前记忆体旁出生，走入战区开始挑战。每个首领的配置单独保存在本机。",MessageType.Info);
             EditorGUI.BeginChangeCheck();
-            profile.health=EditorGUILayout.IntSlider("初始生命",profile.health,1,Mathf.RoundToInt(balance.生命上限));
-            if(Stages[boss]>1)profile.phase=EditorGUILayout.IntSlider("起始阶段",profile.phase,1,Stages[boss]);
+            profile.health=EditorGUILayout.IntSlider("初始生命",profile.health,1,BossTestLoadout.MaxInitialHealth);
+            if(profile.health>balance.生命上限)
+                EditorGUILayout.HelpBox($"本次试战生命上限临时提高到 {profile.health}，记忆体回血和复活均按此值恢复。",MessageType.Info);
+            int stages=Stages[boss];
+            profile.phase=stages>1 ? EditorGUILayout.IntSlider("起始阶段",profile.phase,1,stages) : 1;
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("枪械槽位    /    近战刀始终保留",EditorStyles.boldLabel);
             for(int i=0;i<6;i+=2)

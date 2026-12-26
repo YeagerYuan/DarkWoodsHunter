@@ -17,22 +17,18 @@ namespace DarkWoods
             SonnyVoiceBank.CoreWarning
         };
         // Field timing belongs to each boss instance, independent of the port's once-per-map cues.
-        internal void WarnFurnaceField()
-        {
-            var clip=SonnyVoiceBank.Load()?.Current?.逻辑强力场;
-            Say(SonnyVoiceBank.FieldWarning,false,clip!=null,clip);
-        }
-        internal void WarnFurnaceCore()
-        {
-            var clip=SonnyVoiceBank.Load()?.Current?.炉顶核心;
-            Say(SonnyVoiceBank.CoreWarning,false,clip!=null,clip);
-        }
+        internal void WarnFurnaceField()=>PlayLine(BossSpeech.Load()?.逻辑强力场);
         readonly System.Collections.Generic.HashSet<string> heard=new();
         readonly System.Collections.Generic.Queue<PortCue> waitingCues=new();
         internal void Cue(PortCue cue,string key)
         {
             if(!h || h.health<=0 || !heard.Add(key))return;
-            if(cue==PortCue.Furnace || cue==PortCue.Deck || cue==PortCue.Signal){
+            if(cue==PortCue.Furnace || cue==PortCue.Signal || (cue==PortCue.Deck && port && port.UsesWhale))
+            {
+                waitingCues.Clear();
+                return;
+            }
+            if(cue==PortCue.Deck){
                 // A first battle takes priority over a short acknowledgment.
                 waitingCues.Clear();
                 if(!introPending){sonny.Stop();voice.Stop();}

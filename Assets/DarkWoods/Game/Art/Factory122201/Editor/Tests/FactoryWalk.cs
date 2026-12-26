@@ -273,6 +273,7 @@ namespace DarkWoods
                 Check(!gate.Unlocked && door.Locked && !factory.Opening,key+" before clear");
                 for(int wave=1;wave<=2;wave++)
                 {
+                    for(int j=0;j<240&&gate.HasPendingSpawns;j++)yield return null;
                     var enemies=Alive();
                     Check(gate.WavesStarted==wave && enemies.Length==gate.波次[wave-1].怪物清单.Where(g=>g.怪物).Sum(g=>g.数量),key+" wave "+wave);
                     foreach(var m in enemies)

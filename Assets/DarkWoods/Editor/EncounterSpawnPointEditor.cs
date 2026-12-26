@@ -50,7 +50,7 @@ namespace DarkWoods.EditorTools
                     EditorGUILayout.PropertyField(condition.FindPropertyRelative("颜色门")); break;
             }
             so.ApplyModifiedProperties();
-            Fields(so, "通关自动开门", "等待外部达成", "战区中心", "波次", "骷髅标志");
+            Fields(so, "通关自动开门", "等待外部达成", "战区中心", "同点让位距离", "同点最长等待", "波次", "骷髅标志");
 
             if (gate.等待外部达成)
                 EditorGUILayout.HelpBox("末波清空后还需等待训练达成。空波也会等待。", MessageType.Info);

@@ -44,8 +44,8 @@ namespace DarkWoods
         TrafficNexusSettings.Phase phase;
         Crossing crossing;
         readonly List<GameObject> parked=new();
-        readonly List<LineRenderer> zones=new();
-        readonly List<LineRenderer> arrows=new();
+        readonly List<MeshRenderer> zones=new();
+        readonly List<MeshRenderer> arrows=new();
         static readonly Color Go=new(.14f,1,.54f), Wait=new(1,.62f,.04f);
         float X=>layout.northSouth.Half;
         float Z=>layout.eastWest.Half;
@@ -166,14 +166,34 @@ namespace DarkWoods
             }
             if(Green)ReleaseCars();
             MoveHazards(h);
-            for(int i=0;i<arrows.Count;i++)
-                arrows[i].widthMultiplier=.055f+.11f*Mathf.Pow(Mathf.Max(0,Mathf.Cos(Time.time*6-i*1.1f)),2);
+            AlignArrows();
+        }
+        void AlignArrows()
+        {
+            // A return point has priority over the through-route paint.
+            foreach(var arrow in arrows)
+            {
+                if(!arrow.gameObject.activeSelf)continue;
+                bool covered=false;
+                foreach(var a in moving)
+                    if(a.signal && a.mark && a.mark.activeSelf &&
+                       (arrow.transform.position-a.mark.transform.position).sqrMagnitude<3.61f)
+                    {covered=true;break;}
+                arrow.enabled=!covered;
+            }
         }
         void Begin(Hunter h)
         {
-            if(配置.SelectPhase(配置.最大生命)<0){armed=false;return;}
+            float initial=配置.最大生命;
+#if UNITY_EDITOR
+            // 试战直接从指定阶段的首次黄灯开始，保留从南侧入口走到斑马线的准备时间。
+            if(街区战 && h.arena.TryGetComponent<PortDistrict>(out var district) && district.路口==this &&
+                district.testBoss==2 && 配置.阶段 is {Length:>0})
+                initial=配置.Remaining(Mathf.Min(district.testStage,配置.阶段.Length-1));
+#endif
+            if(配置.SelectPhase(initial)<0){armed=false;return;}
             HarbourMapUI.ForceClose();
-            Active=true;armed=false;Safe=0;Round=0;Health=配置.最大生命;
+            Active=true;armed=false;Safe=0;Round=0;Health=initial;
             nextShot=0;lastPhase=-1;outsideTimer=0;
             if(!街区战)h.DeployAtCrossing(Corner(0));
             // Temporarily park unrelated traffic. Never take over or destroy an exploration vehicle.
@@ -290,7 +310,7 @@ namespace DarkWoods
             int previousPhase=PhaseIndex;
             PhaseIndex=配置.SelectPhase(Health);
             h.RecordNexusHit(dealt,true,hitPoint);
-            if(Health<=0){h.kills++;End(true);}
+            if(Health<=0){h.kills++;End(true);BossSpeech.Defeated(BossSpeaker.交通中枢);}
             else if(PhaseIndex!=previousPhase){ClearTraffic(true);ResetShell(true);Yellow(false);}
         }
         internal bool ApplyFusionExplosion(Vector3 center, float radius, float damage, Hunter h)
@@ -309,33 +329,28 @@ namespace DarkWoods
         {
             if(zones.Count==0)for(int i=0;i<4;i++)
             {
-                var line=Effects.Ring(transform,Color.white,.1f);
-                line.positionCount=4;
-                for(int j=0;j<4;j++)
-                    line.SetPosition(j,Corner(i)+new Vector3(j<2?-2.30f:2.30f,.065f,(j==0||j==3)?-2.30f:2.30f));
-                zones.Add(line);
+                zones.Add(DeckPaint.Stamp(transform,DeckPaint.Pattern.Corner,transform.InverseTransformPoint(Corner(i)+Vector3.up*.065f),2.3f,2.3f,Color.white));
             }
             for(int i=0;i<4;i++)
             {
                 Color c=i==Target?Go:i==Safe?Wait:new Color(.46f,.73f,.86f);
-                zones[i].startColor=zones[i].endColor=c;
-                zones[i].widthMultiplier=i==Target?.14f:.052f;
+                DeckPaint.Set(zones[i],DeckPaint.Pattern.Corner,c);
             }
             Vector3 path=Corner(Target)-Corner(Safe);
-            Vector3 f=path.normalized, r=Vector3.Cross(Vector3.up,f);
+            Vector3 f=path.normalized;
             int count=Mathf.Max(1,(int)((path.magnitude-4.6f)/3.7f));
             while(arrows.Count<count)
             {
-                var l=Effects.Ring(transform,Go,.13f);
-                l.loop=false;l.positionCount=3;arrows.Add(l);
+                arrows.Add(DeckPaint.Stamp(transform,DeckPaint.Pattern.Chevron,Vector3.zero,.89f,.57f,Go));
             }
             for(int i=0;i<arrows.Count;i++)
             {
-                var l=arrows[i];l.enabled=i<count;
+                var l=arrows[i];l.gameObject.SetActive(i<count);l.enabled=i<count;
                 if(i>=count)continue;
                 var c=Corner(Safe)+f*(2.32f+(path.magnitude-4.64f)*(i+.5f)/count);
-                c.y=Origin.y+.08f;l.startColor=l.endColor=Green?Go:Wait;
-                l.SetPosition(0,c-r*.43f-f*.28f);l.SetPosition(1,c+f*.28f);l.SetPosition(2,c+r*.43f-f*.28f);
+                c.y=Origin.y+.08f;
+                l.transform.SetPositionAndRotation(c,Quaternion.LookRotation(f));
+                DeckPaint.Set(l,DeckPaint.Pattern.Chevron,Green?new Color(.04f,1,.31f):Wait,i*1.1f,1);
             }
         }
         public void End(bool won)

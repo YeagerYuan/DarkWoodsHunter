@@ -18,7 +18,7 @@ namespace DarkWoods
             && Physics.Raycast(transform.position + Vector3.up * .08f, Vector3.down, out var groundHit, .20f, -1, QueryTriggerInteraction.Ignore)
             && (Vector3.Angle(groundHit.normal, Vector3.up) <= motor.slopeLimit || groundHit.collider.GetComponentInParent<SlideSurface>())));
         internal HunterHUD playerMenu;
-        public bool Frozen=>(playerMenu && playerMenu.MenuOpen)||StoryLocked||bag||tuning||map||cinematic||health<=0||framingPanel!=null||HarbourWorld.Loading;
+        public bool Frozen=>Reconstructing||(playerMenu && playerMenu.MenuOpen)||StoryLocked||bag||tuning||map||cinematic||health<=0||framingPanel!=null||HarbourWorld.Loading;
         // 全屏地图打开、特殊区域过场播放时冻结角色操作。
         public bool map,cinematic;
         public bool Armed => !arena.IsPolarity || pack.Equipped(slot)!=null;
@@ -178,7 +178,11 @@ namespace DarkWoods
             Lock(false);
         }
         Pose? checkpoint;
-        internal void SetCheckpoint(Vector3 position, Quaternion rotation) => checkpoint = new Pose(position, rotation);
+        internal void SetCheckpoint(Vector3 position, Quaternion rotation, MemoryTerminal terminal=null)
+        {
+            checkpoint=new Pose(position,rotation);
+            savedTerminal=terminal ? terminal : MemoryTerminal.AtCheckpoint(this,position);
+        }
 
         void CloseAllModalsForDeath()
         {
@@ -191,12 +195,12 @@ namespace DarkWoods
 
         public void Kill(string reason = null)
         {
-            if (health <= 0) return;
+            if (health <= 0 || Reconstructing) return;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (dev && dev.God) return;
 #endif
             if (!string.IsNullOrEmpty(reason)) Feedback(reason, new Color(1f, .18f, .08f));
-            health = 0; CloseAllModalsForDeath(); respawnAt = Time.unscaledTime + .75f;
+            health = 0; BeginRecovery();
             Sound("S_Hit");
         }
         public void ApplyKnockback(Vector3 direction, float speed, float duration = .22f)
@@ -385,7 +389,7 @@ namespace DarkWoods
 #endif
 
         }
-        void OnDestroy(){bayonet.Release();if(Current==this)Current=null;if(balance)Destroy(balance);if(controls){controls.Disable();Destroy(controls);}RestoreFlight();}
+        void OnDestroy(){EndRecovery();bayonet.Release();if(Current==this)Current=null;if(balance)Destroy(balance);if(controls){controls.Disable();Destroy(controls);}RestoreFlight();}
         public void Lock(bool value){Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;}
         public void Sound(string name,float speed=1)=>arena.library.Sound(name,Mathf.Approximately(speed,1f)?audioOut:NextSfxSource(speed),speed);
         // Set only by the local port or its active battle transfer. Never shared across scenes.
@@ -578,17 +582,19 @@ if(dev && dev.InputTick()){guard=false;return;}
             bool interactF = A("Inspect").WasPressedThisFrame() || A("Use").WasPressedThisFrame();
             bool boardedHeli = interactF && SonnySignals.TryBoardHelicopter(this);
             var computer = !boardedHeli && interactF ? MemoryTerminal.Nearby(this) : null;
-            var door = !boardedHeli && interactF && !computer ? PassageDoor.Nearby(this) : null;
-            var aimedLoot = !boardedHeli && interactF && !computer && (!door || door.Locked) ? arena.Nearby(this) : null;
-            if (aimedLoot) door = null;
+            PassageDoor door = null;
+            ColorGate signalDoor = null;
+            ArenaObject aimedLoot = null;
+            if (!boardedHeli && interactF && !computer) InteractionTargets(out door, out signalDoor, out aimedLoot);
             if (boardedHeli) { }
             else if (computer) computer.Upload(this);
+            else if (signalDoor) signalDoor.Submit(this);
             else if (door) door.TryOpen(this);
             else if (interactF && !aimedLoot && CanInspectUTL && Time.time>=inspecting && Time.time>=NextShotTime(slot))
                 inspecting=Time.time+bayonet.InspectDuration;
             if(arena.mode==Arena.Mode.经典靶场){
                 if(mouse!=null&&mouse.scroll.ReadValue().y!=0)Select((slot+(mouse.scroll.ReadValue().y>0?2:1))%3);
-                if(interactF && !door && !computer && !aimedLoot && !bayonet.UsesCharacter)inspecting=Time.time+1.4f;
+                if(interactF && !door && !computer && !signalDoor && !aimedLoot && !bayonet.UsesCharacter)inspecting=Time.time+1.4f;
                 if(A("Guard").WasPressedThisFrame()&&Time.time>=equipEnd){if(slot==1){suppressed=!suppressed;equipEnd=Time.time+1.1f;equipStart=Time.time;WeaponSound("S_Draw");}else if(slot==2)Fire(true);}
             }
             if(A("NextWave").WasPressedThisFrame()&&arena.IsPolarity)arena.NextWave();if(A("Reload").WasPressedThisFrame())Reload();if(
@@ -873,7 +879,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
         }
         public void Hit(float damage,int color,Shot shot,Vector3 dir)
         {
-            if(tuning || FurnaceCamera || health<=0)return;
+            if(tuning || FurnaceCamera || Reconstructing || health<=0)return;
             incoming++;incomingDir=dir;defenseTime=Time.time;defenseColor=shot==Shot.空中追踪||shot==Shot.直线||color<0?Color.white:Effects.Polar(color);absorbed=false;
             Vector3 flatIn=new Vector3(-dir.x,0f,-dir.z);
             float halfArc=balance.正面防护角度*.5f;
@@ -891,7 +897,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
                 if(stamina<=0){broken=Time.time+balance.破盾时长;guard=false;}
                 if(match&&(shot!=Shot.领域||enough)){blocks++;absorbed=true;
                     Feedback(Broken?"护盾耗尽":"已格挡",defenseColor);
-                    CombatVfx.Burst(eye.transform.position+eye.transform.forward*.66f,defenseColor,12,.05f);ShieldParryAudio();return;}
+                    GuardRipple(dir);ShieldParryAudio();return;}
             }
             if(shot==Shot.领域)Sound("S_FieldOverload");
             string hitFeedback=shot==Shot.领域?"力场过载"
@@ -904,9 +910,10 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
 #endif
             health=Mathf.Max(0,health-damage);if(Healing&&damage>balance.打断伤害)CancelHeal();
             if(shot==Shot.领域){stamina=0;guard=false;stagger=Time.time+1.5f;broken=Time.time+balance.破盾时长;Scope=0;if(wheel){wheel=false;selectedKit=null;if(!Frozen)Lock(true);}}
-            Sound("S_Hit");if(health==0){CloseAllModalsForDeath();respawnAt=Time.unscaledTime+.75f;Feedback("生命耗尽 · 正在重建",new Color(1f,.18f,.08f));}
+            Sound("S_Hit");if(health==0)BeginRecovery();
         }
         void Update(){
+            if(health<=0 || Reconstructing){AdvanceRecovery();return;}
             RetrySupplies();
             if(playerMenu && playerMenu.MenuInput())return;
             if(DebugPanelInput())return;
@@ -916,11 +923,6 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             if(StoryLocked){knifeContactAt = -1f;return;}
             bool editingView = FramingInput();
             if(!editingView && DriveTick()){knifeContactAt = -1f;return;}
-            if(health<=0){
-                if(respawnAt<0f)respawnAt=Time.unscaledTime+.75f;
-                if(Time.unscaledTime>=respawnAt)Respawn();
-                else return;
-            }
             if(bag||tuning||map)CancelModalActions();
             if(reloadEnd>0&&Time.time>=reloadEnd){
                 int added=0;

@@ -12,6 +12,41 @@ namespace DarkWoods
         [Min(.01f)] public float 关门用时 = .75f;
         public bool 限时门;
         [Min(0)] public float 全开停留秒数 = 3;
+        public TokenAccess 信物门禁 = new();
+        bool pendingSignal;
+        internal Vector3 TokenAnchor => hasClosedBounds ? transform.TransformPoint(closedBounds.center)
+            : transform.position + Vector3.up * 1.35f;
+
+        const float SubmitRange = 2.6f;
+        float SubmissionDistanceSquared(Hunter player)
+        {
+            if (!pendingSignal || !player || !isActiveAndEnabled || !移动门体 || !信物门禁.Required ||
+                !HarbourWorld.SameWorld(gameObject, player.gameObject)) return float.PositiveInfinity;
+            var chest = player.transform.position + Vector3.up;
+            var point = hasClosedBounds ? transform.TransformPoint(closedBounds.ClosestPoint(transform.InverseTransformPoint(chest))) : TokenAnchor;
+            return (chest - point).sqrMagnitude;
+        }
+
+        internal static ColorGate NearbySubmission(Hunter player)
+        {
+            ColorGate nearest = null;
+            float best = SubmitRange * SubmitRange;
+            foreach (var gate in timedGates)
+            {
+                if (!gate || !gate.pendingSignal) continue;
+                float distance = gate.SubmissionDistanceSquared(player);
+                if (distance <= best) { nearest = gate; best = distance; }
+            }
+            return nearest;
+        }
+
+        internal bool Submit(Hunter player)
+        {
+            if (SubmissionDistanceSquared(player) > SubmitRange * SubmitRange || 开门路径 == null ||
+                开门路径.Length == 0 || !信物门禁.Submit(player, this)) return false;
+            pendingSignal = false;
+            return TryOpen(颜色);
+        }
 
         public event System.Action Opened, FullyOpened;
         public bool HasOpened { get; private set; }
@@ -113,6 +148,8 @@ namespace DarkWoods
         public bool TryOpen(GateColor signal)
         {
             if (!isActiveAndEnabled || signal != 颜色 || !移动门体 || 开门路径 == null || 开门路径.Length == 0) return false;
+            // Latch the correct switch signal. Start a timed gate's countdown only after F.
+            if (信物门禁.Required) { pendingSignal = true; return true; }
             if (限时门)
             {
                 requested = true;

@@ -124,7 +124,7 @@ namespace DarkWoods
             float damageAge=Time.time-h.defenseTime;
             if(damageAge<.42f){
                 float t=1-damageAge/.42f;
-                if(h.absorbed){Polygon(p,c,32+damageAge*100,6,Alpha(h.defenseColor,t),3);return;}
+                if(h.absorbed)return;
                 var v=h.transform.InverseTransformDirection(-h.incomingDir);
                 Vector2 flat=new Vector2(v.x,-v.z);
                 bool hasDir=flat.sqrMagnitude>1e-4f;

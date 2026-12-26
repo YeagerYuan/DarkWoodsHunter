@@ -6,6 +6,8 @@ using UnityEditor;
 using UnityEngine.UIElements;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using Object=UnityEngine.Object;
 
 namespace DarkWoods.EditorTools
@@ -22,6 +24,18 @@ namespace DarkWoods.EditorTools
         {
             if(!ok)throw new Exception(name);
             Debug.Log("PORT PASS "+name);
+        }
+        public static void RunWhale()
+        {
+            SessionState.SetBool(Pending+".WhaleOnly",true);
+            Run();
+        }
+        public static void RunNexus()
+        {
+            if(!Application.isBatchMode)throw new Exception("仅在隔离批处理工程运行");
+            SessionState.SetBool(Pending,true);
+            SessionState.SetBool(Pending+".Nexus",true);
+            EditorApplication.delayCall+=()=>GateDebugLaunch.TestBoss(2,new BossTestLoadout{health=5000,phase=3});
         }
         public static void Run()
         {
@@ -47,7 +61,8 @@ namespace DarkWoods.EditorTools
                 Time.captureDeltaTime=1f/30;
                 deadline=EditorApplication.timeSinceStartup+160;
                 Application.logMessageReceived+=(m,s,t)=>{if(t==LogType.Exception||t==LogType.Error)errors++;};
-                script=Steps();
+                script=SessionState.GetBool(Pending+".Nexus",false)?NexusFromTerminal():Steps();
+                SessionState.EraseBool(Pending+".Nexus");
                 EditorApplication.update+=Step;
             };
         }
@@ -73,8 +88,91 @@ namespace DarkWoods.EditorTools
             H.Kill();
             Debug.Log($"PORT killed at {Time.unscaledTime}");
         }
+        static IEnumerable WalkToNexus(TrafficNexus nexus,int stage)
+        {
+            var start=H.transform.position;
+            Require(nexus && !nexus.Active && !nexus.InJunction(start),"south terminal outside battle");
+            var controls=(InputActionAsset)typeof(Hunter).GetField("controls",Private).GetValue(H);
+            var devices=controls.devices;
+            var settings=InputSystem.settings;
+            var focus=settings.editorInputBehaviorInPlayMode;
+            var background=settings.backgroundBehavior;
+            if(EditorUtility.IsPersistent(settings))InputSystem.settings=Object.Instantiate(settings);
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keys=InputSystem.AddDevice<Keyboard>();
+            var move=controls["Player/Move"];
+            float axis=0;
+            void Forward()
+            {
+                if(InputState.currentUpdateType!=InputUpdateType.Dynamic)return;
+                keys.MakeCurrent();
+                InputState.Change(keys,new KeyboardState(Key.W),InputUpdateType.Dynamic);
+                axis=move.ReadValue<Vector2>().y;
+            }
+            try
+            {
+                controls.devices=new InputDevice[]{keys};
+                InputSystem.onAfterUpdate+=Forward;
+                for(int i=0;i<10 && axis<.9f;i++)yield return null;
+                Require(axis>.9f && !H.Frozen,$"W reaches live movement controls axis={axis} enabled={move.enabled} frozen={H.Frozen}");
+                for(int i=0;i<300 && !nexus.Active && Vector3.Distance(start,H.transform.position)<36;i++)yield return null;
+            }
+            finally
+            {
+                InputSystem.onAfterUpdate-=Forward;
+                controls.devices=devices;
+                InputSystem.RemoveDevice(keys);
+                if(InputSystem.settings!=settings)InputSystem.settings=settings;
+                else
+                {
+                    settings.backgroundBehavior=background;
+                    settings.editorInputBehaviorInPlayMode=focus;
+                }
+            }
+            yield return null;
+            var end=H.transform.position;
+            Require(Vector3.Distance(start,end)>5 && nexus.Active && nexus.PhaseIndex==stage-1,
+                $"walk forward from {start} to {end}, active={nexus.Active} phase={nexus.PhaseIndex+1} expected={stage}");
+        }
+
+        static IEnumerator NexusFromTerminal()
+        {
+            for(int i=0;i<35;i++)yield return null;
+            var district=H.arena.GetComponent<PortDistrict>();
+            var terminal=(MemoryTerminal)typeof(MemoryTerminal).GetMethod("Nearby",Private|BindingFlags.Static).Invoke(null,new object[]{H});
+            Require(terminal && terminal.name=="战前记忆体 · 交通中枢","player test launched at traffic terminal");
+            var nexus=Object.FindFirstObjectByType<TrafficNexus>();
+            Debug.Log($"PORT terminal HP {H.health}/{H.balance.生命上限}, linked={district.路口==nexus}, nexus={nexus.transform.position}");
+            LeviathanCheck.CaptureFrame(H.eye,"TerminalStart");
+            float initial=H.health;
+            H.health=2500;
+            for(int i=0;i<5;i++)yield return null;
+            var battle=(VisualElement)typeof(HunterHUD).GetField("battle",Private).GetValue(H.GetComponent<HunterHUD>());
+            float bar=battle.Q("lifeBar").style.width.value.value;
+            typeof(MemoryTerminal).GetMethod("Upload",Private).Invoke(terminal,new object[]{H});
+            float restored=H.health;
+            foreach(var step in WalkToNexus(nexus,3))yield return step;
+            Require(district.路口==nexus && district.中枢奖励.战区中心==nexus.transform,"district and P3 reward point at the same boss");
+            Require(initial==5000 && H.balance.生命上限==5000 && restored==5000 && Mathf.Approximately(bar,50),
+                $"test HP {initial}, half bar {bar}%, upload restores {restored}");
+            LeviathanCheck.CaptureFrame(H.eye,"TerminalActive");
+            H.Kill();
+            while(H.health<=0 || H.Frozen)yield return null;
+            Require(H.health==5000 && !nexus.Active,"respawn at test maximum before junction");
+            foreach(var step in WalkToNexus(nexus,3))yield return step;
+            var dev=H.GetComponent<DevDebugController>();
+            Require(dev.TestAtTerminal(2,new BossTestLoadout{health=42,phase=1}),"change test profile");
+            var source=H.arena.balance?H.arena.balance:H.arena.library.玩家;
+            Require(H.health==42 && H.balance.生命上限==source.生命上限 && source.生命上限<5000,"ordinary profile restores original cap");
+            for(int i=0;i<5;i++)yield return null;
+            foreach(var step in WalkToNexus(nexus,1))yield return step;
+            Require(errors==0,"no errors in terminal launch and retry");
+        }
         static IEnumerator Steps()
         {
+            bool whaleOnly=SessionState.GetBool(Pending+".WhaleOnly",false);
+            SessionState.EraseBool(Pending+".WhaleOnly");
             for(int i=0;i<35;i++)yield return null;
             var dev=H.GetComponent<DevDebugController>();
             var port=H.arena.GetComponent<HypnosPort>();
@@ -84,7 +182,7 @@ namespace DarkWoods.EditorTools
             Require(port.ReadyForTest,"three stations");
             var cfg=new BossTestLoadout{health=42,phase=2,unlimited=true,kits=1,red=45,blue=66};
             cfg.guns[2]=Item.红狙;cfg.guns[4]=Item.红色步枪;
-            foreach(int id in new[]{0,2,1})
+            foreach(int id in whaleOnly ? new[]{1} : new[]{0,2,1})
             {
                 Require(dev.TestAtTerminal(id,cfg),"spawn "+id);
                 for(int i=0;i<5;i++)yield return null;
@@ -104,9 +202,7 @@ namespace DarkWoods.EditorTools
                 }
                 if(id==2)
                 {
-                    Move(district.路口.Corner(0));
-                    for(int i=0;i<8;i++)yield return null;
-                    Require(district.路口.Active && district.路口.PhaseIndex==1,"traffic stage 2");
+                    foreach(var step in WalkToNexus(district.路口,2))yield return step;
                     var limit=typeof(TrafficNexus).GetMethod("LimitPlayer",Private);
                     var delta=(Vector3)limit.Invoke(district.路口,new object[]{H.transform.position,Vector3.back*120});
                     Require(delta.z> -100,"traffic boundary");
@@ -143,29 +239,83 @@ namespace DarkWoods.EditorTools
                 Require(battle.Q("bossLife")!=null && battle.Q<Label>("bossTitle").text.Contains("利维坦"),"boss health and title");
                 Require(battle.Q("healTrack")==null && battle.Q("healBar")==null && battle.Q("bossCue")==null &&
                     battle.Q("hints")==null && battle.Q("bindings")==null && battle.Q("shortcuts")==null,"no center bar, boss tips or shortcuts");
+                LeviathanCheck.CaptureFrame(H.eye,"BeforeDeath");
                 H.StartCoroutine(FatalHit());
                 for(int i=0;i<5 && H.health>0;i++)yield return null;
                 Require(H.health<=0,"fatal hit");
-                double until=EditorApplication.timeSinceStartup+8;
-                while(H.health<=0 && EditorApplication.timeSinceStartup<until)yield return null;
+                double until=EditorApplication.timeSinceStartup+45;
+                float fatal=Time.unscaledTime;
+                bool glitch=false,closed=false,opening=false;
+                while((H.health<=0 || H.Frozen) && EditorApplication.timeSinceStartup<until)
+                {
+                    float dt=Time.unscaledTime-fatal;
+                    if(!glitch && dt>.25f){LeviathanCheck.CaptureFrame(H.eye,"Glitch");glitch=true;}
+                    if(H.health>0 && !closed && dt>H.balance.死亡故障时长+1.04f)
+                    {
+                        Require(dt>=H.balance.死亡故障时长,"death interval");
+                        LeviathanCheck.CaptureFrame(H.eye,"Closed");
+                        closed=true;
+                    }
+                    if(closed && !opening && dt>H.balance.死亡故障时长+1.53f)
+                    {
+                        LeviathanCheck.CaptureFrame(H.eye,"Opening");
+                        opening=true;
+                    }
+                    yield return null;
+                }
+                Require(glitch && closed && opening && !H.Frozen,"recovery timeline");
+                LeviathanCheck.CaptureFrame(H.eye,"Open");
+                Require((string)typeof(HunterHUD).GetField("spokenText",Private).GetValue(hud)==BossSpeech.Load().出舱.台词,"Sonny after door opens");
                 yield return null;
                 Debug.Log($"PORT respawn t={Time.unscaledTime} deaths={H.Deaths} health={H.health} pos={H.transform.position} target={terminal.复活位置.position} whale={whale} wall={GameObject.Find("首领战 · 封锁来路")} scale={Time.timeScale}");
                 Require(H.health>0 && !whale && !GameObject.Find("首领战 · 封锁来路") && Vector3.Distance(H.transform.position,terminal.复活位置.position)<1,"death and return");
                 Require(pack.Count(Item.红弹)==45 && pack.Count(Item.急救包)==1 && pack.Count(Item.跳跃型装置)==1 && H.magazine[0]==3,"consumables and permanent gear");
+                var speaker=typeof(HunterHUD).GetField("sonny",Private).GetValue(hud);
+                var bot=(Transform)speaker.GetType().GetField("bot",Private).GetValue(speaker);
+                var paper=(RectTransform)speaker.GetType().GetField("paper",Private).GetValue(speaker);
+                for(int i=0;i<14;i++)yield return null;
+                Require(bot.gameObject.activeInHierarchy && paper.gameObject.activeInHierarchy,"Sonny joins port revival speech");
+                LeviathanCheck.CaptureFrame(H.eye,"PortSonnyTalk");
+                for(int i=0;i<420 && bot.gameObject.activeSelf;i++)yield return null;
+                Require(!bot.gameObject.activeSelf && !paper.gameObject.activeInHierarchy,"Sonny hidden when port goes quiet");
+                LeviathanCheck.CaptureFrame(H.eye,"PortSonnyIdle");
                 Move(new Vector3(111,.12f,1));
                 for(int i=0;i<10;i++)yield return null;
                 whale=Object.FindFirstObjectByType<Leviathan>();
-                Require(whale && whale.Alive,"retry");
+                Require(whale && whale.Alive && whale.PhaseIndex==0,"retry from first phase");
+                var authored=H.arena.library.港区利维坦;
+                Require(whale.配置.Count==1 && whale.Life==authored.阶段[0].核心生命 &&
+                    JsonUtility.ToJson(whale.CurrentPhase)==JsonUtility.ToJson(authored.阶段[0]),"only authored opening phase in port");
+                H.tuning=true;
+                yield return null;
+                var options=battle.panel.visualTree.Q<ScrollView>("options");
+                Require(options!=null && !options.Query<Button>().ToList().Any(b=>b.name?.StartsWith("leviathan-phase-")==true),
+                    "no standalone stage buttons at the port");
+                H.tuning=false;
                 for(int i=0;i<160 && whale.State==Leviathan.Stage.潜航;i++)yield return null;
                 var rings=(System.Collections.Generic.List<GameObject>)typeof(Leviathan).GetField("marks",Private).GetValue(whale);
                 Require(rings.Count>0 && rings.All(r=>r.transform.position.x>95),"world space circles");
+                bool checkedBuoys=false;
                 for(int i=0;i<1300 && whale.State!=Leviathan.Stage.预警;i++)
                 {
+                    if(!checkedBuoys && whale.State==Leviathan.Stage.上浮)
+                    {
+                        var missiles=(System.Collections.IList)typeof(Leviathan).GetField("missiles",Private).GetValue(whale);
+                        var hatchlings=(System.Collections.IList)typeof(Leviathan).GetField("hatchlings",Private).GetValue(whale);
+                        Require(missiles.Count==whale.CurrentPhase.蓝光数量 && hatchlings.Count==0,"port keeps homing volleys");
+                        checkedBuoys=true;
+                    }
                     H.health=100;
                     yield return null;
                 }
-                Require(whale.State==Leviathan.Stage.预警,"port warning");
+                Require(checkedBuoys && whale.State==Leviathan.Stage.预警 && !whale.transform.Find("跃起扫射 · 航迹"),"port line warning");
                 float lane=(float)typeof(Leviathan).GetField("lane",Private).GetValue(whale);
+                for(int i=0;i<240 && whale.State==Leviathan.Stage.预警;i++)
+                {
+                    H.health=200;
+                    yield return null;
+                }
+                Require(whale.State==Leviathan.Stage.激光,$"port beam at emergence {whale.State} health={H.health}");
                 Move(new Vector3(123,.15f,lane));
                 yield return null;
                 var eye=(GameObject)typeof(Leviathan).GetField("eye",Private).GetValue(whale);
@@ -173,6 +323,41 @@ namespace DarkWoods.EditorTools
                 H.eye.transform.LookAt(eye.transform);
                 typeof(Leviathan).GetMethod("TickLaser",Private).Invoke(whale,new object[]{whale.Shield+.1f});
                 Require(whale.State==Leviathan.Stage.僵直,"port reflection");
+                // Only the transient clone gets a second phase.
+                whale.配置=Object.Instantiate(whale.配置);
+                var openingStage=whale.CurrentPhase;
+                whale.配置.阶段=new[]{openingStage,new LeviathanPhase{
+                    核心生命=81,入场等待=.12f,阶段名="测试",水柱数量=3,破盾所需累计反射秒数=4,
+                    开场召唤=new[]{new Group{怪物=H.arena.library.Get("标准巡逻机器人"),数量=2}},
+                    召唤点=new[]{new Vector3(7,0,8),new Vector3(-7,0,8)}}};
+                H.slot=0;H.guard=false;
+                typeof(Hunter).GetMethod("CastWeaponRay",Private).Invoke(H,new object[]{false,H.Weapon,2000f});
+                Require(whale.Alive && whale.State==Leviathan.Stage.下潜,"phase one health gate");
+                for(int i=0;i<300 && whale.PhaseIndex==0;i++)yield return null;
+                var units=(System.Collections.Generic.List<Monster>)typeof(Leviathan).GetField("guards",Private).GetValue(whale);
+                Require(whale.PhaseIndex==1 && whale.Shield==4 && whale.Life==81 && units.Count==2,"two summoned guards and phase stats");
+                Object.Destroy(units[0].gameObject);
+                for(int i=0;i<15;i++)yield return null;
+                Require(units.Count==1 && whale.State==Leviathan.Stage.护卫,"wait for last guard");
+                Object.Destroy(units[0].gameObject);
+                for(int i=0;i<40 && whale.State!=Leviathan.Stage.水圈;i++)yield return null;
+                Require(whale.State==Leviathan.Stage.水圈 && rings.Count==3,"phase two attacks after guards");
+                whale.CurrentPhase.水柱伤害=0;
+                whale.CurrentPhase.蓝光数量=0;
+                whale.CurrentPhase.预警线最大纵向偏移=0;
+                for(int i=0;i<1400 && whale.State!=Leviathan.Stage.预警;i++)yield return null;
+                Require(whale.State==Leviathan.Stage.预警,"phase two warning");
+                float secondLane=(float)typeof(Leviathan).GetField("lane",Private).GetValue(whale);
+                for(int i=0;i<240 && whale.State==Leviathan.Stage.预警;i++)
+                {
+                    H.health=200;
+                    yield return null;
+                }
+                Require(whale.State==Leviathan.Stage.激光,"second beam at emergence");
+                Move(new Vector3(123,.15f,secondLane));
+                yield return null;
+                H.slot=1;H.guard=true;H.eye.transform.LookAt(eye.transform);
+                typeof(Leviathan).GetMethod("TickLaser",Private).Invoke(whale,new object[]{whale.Shield+.1f});
                 H.slot=0;H.guard=false;
                 typeof(Hunter).GetMethod("CastWeaponRay",Private).Invoke(H,new object[]{false,H.Weapon,2000f});
                 Require(!whale.Alive,"port core defeated");
@@ -180,6 +365,7 @@ namespace DarkWoods.EditorTools
                 yield return null;
                 Require(!GameObject.Find("首领战 · 封锁来路") && !whale,"bridge reopens");
             }
+            if(whaleOnly){Require(errors==0,"no whale errors");yield break;}
             Move(new Vector3(111,.08f,1));
             for(int n=0;n<2;n++)
             {

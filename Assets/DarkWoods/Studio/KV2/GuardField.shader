@@ -15,6 +15,15 @@ Shader "DarkWoods/Studio/GuardField"
             struct Vertex { float4 vertex:POSITION; float3 normal:NORMAL; float2 texcoord:TEXCOORD0; };
             #include "GuardOptics.hlsl"
             float _RedChannel;
+            float4 _PulseA, _PulseB, _PulseC;
+            float _Reflect;
+            float wavefront(float2 p,float4 source)
+            {
+                float r=length(p-source.xy);
+                float d=r-source.z*2.73;
+                return source.w*(exp2(-abs(d)*34.)+.44*exp2(-abs(d+.105)*22.)+
+                    .19*exp2(-abs(d+.19)*12.))*exp2(-r*1.3);
+            }
 
 
             struct V {float4 p:SV_POSITION; float3 local:TEXCOORD0;};
@@ -115,17 +124,25 @@ Shader "DarkWoods/Studio/GuardField"
                 float bevel2=gain*(inner*marks+.42*glow(s.gap-.039,76.)*lit*tip);
 
                 // Every highlight belongs to a cell face, seam or junction.
-                float3 cobalt=lerp(float3(.013,.097,1.),float3(1.,.012,.026),_RedChannel);
-                float3 azure=lerp(float3(.018,.337,1.),float3(1.,.061,.024),_RedChannel);
-                float3 ice=lerp(float3(.205,.705,1.),float3(1.,.36,.21),_RedChannel);
+                float channel=_RedChannel*(1-_Reflect);
+                float3 cobalt=lerp(float3(.013,.097,1.),float3(1.,.012,.026),channel);
+                float3 azure=lerp(float3(.018,.337,1.),float3(1.,.061,.024),channel);
+                float3 ice=lerp(float3(.205,.705,1.),float3(1.,.36,.21),channel);
                 float pane=gain*(.091*facet+.44*fill);
                 float3 col=cobalt*(.081*gain+.25*pane+.88*micro+.12*bevel2+.16*gain*fill);
                 col+=azure*(.14*pane+.17*gain*shadow*gleam+.48*lines);
                 col+=azure*(1.14*conduit+1.03*node+.79*bevel2+.79*grazing+.085*gain*veil);
                 col+=ice*(.71*lines*edgeLight+1.87*node+2.4*sq(conduit)+1.19*grazing+.51*micro+.42*bevel2);
-                col+=lerp(float3(.62,.88,1.),float3(1.,.78,.63),_RedChannel)*(2.47*nodes*gain+2.17*node);
+                col+=lerp(float3(.62,.88,1.),float3(1.,.78,.63),channel)*(2.47*nodes*gain+2.17*node);
                 float alpha=gain*(.101+.16*facet+.27*shadow+.088*veil)+.41*pane;
                 alpha+=.66*grazing+.48*bevel2+.41*micro+.78*conduit+3.28*node+.6*lines;
+                float pulse=wavefront(p,_PulseA)+wavefront(p,_PulseB)+wavefront(p,_PulseC);
+                float d=length(p);
+                float ripple=frac(length(p-float2(.14,-.68))*2.75-t*3.6+.057*sin(t*12.+p.x*8.)+.09*roll);
+                float pressure=_Reflect*smoothstep(.16,.65,d)*(.048+.39*glow(ripple-.55,19.)+.16*glow(ripple-.4,13.));
+                float wave=(pulse+pressure)*(.48+1.85*seam+.48*bevel+.67*facet);
+                col+=wave*(ice*.68+azure*.62)+ice*wave*wave;
+                alpha+=.28*wave;
                 return float4(col*(.88+.28*burst),saturate(alpha))*cover;
             }
             ENDHLSL

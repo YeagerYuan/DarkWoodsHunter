@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0077f1df6702633439e70f9292bb9d89, type: 3}
+  m_Name: DeathBlast
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.BlastSettings
+  "\u666E\u901A\u602A": 0
+  "\u5B75\u5316\u4ED3": 5
+  "\u97F3\u91CF": 0.67
+  "\u5C3A\u5BF8": 1
+  sounds:
+  - {fileID: 8300000, guid: 892e4ee24ab587f45ba1474f82265d31, type: 3}
+  - {fileID: 8300000, guid: c003aca282b33ae4c83196f2821e24e3, type: 3}
+  - {fileID: 8300000, guid: 597d02194a610db4080e0976298b3905, type: 3}
+  - {fileID: 8300000, guid: dbaa9c2933bafa14c8d6a424da5a0a11, type: 3}
+  - {fileID: 8300000, guid: cb861e4f9547308428b049cc91f53743, type: 3}
+  - {fileID: 8300000, guid: c9dfe4197c02bc149a3bad1751e94e80, type: 3}
+  - {fileID: 8300000, guid: 51996b4cc511e5f4d89aa052892825e0, type: 3}
+  - {fileID: 8300000, guid: aa2af5f50023e154e91b95d83626b383, type: 3}
+  - {fileID: 8300000, guid: 5965be68f01f1834281148b2b5b15021, type: 3}
+  - {fileID: 8300000, guid: f1b7bc4f21351534b9ee1e1cafb99f58, type: 3}
+  sheets:
+  - {fileID: 2800000, guid: 545e21a645328874089f1b1f039d4a6e, type: 3}
+  - {fileID: 2800000, guid: ed15ae4bdfe3f8f499bfb4a50f57165d, type: 3}
+  - {fileID: 2800000, guid: aad347c1145054145b9acf4723fb22c3, type: 3}
+  - {fileID: 2800000, guid: 79d54a27be854d44391cae3e5dae5d49, type: 3}
+  - {fileID: 2800000, guid: 23386f6df98b57246be4a98420eca871, type: 3}
+  - {fileID: 2800000, guid: cbc8121fc9cfdc34da20c666d0705ae1, type: 3}
+  - {fileID: 2800000, guid: 68538f0ab1611864bab9e426111937e7, type: 3}
+  - {fileID: 2800000, guid: 812ad89af57bf5f40b07f555e1c15d91, type: 3}
+  - {fileID: 2800000, guid: 9fbc95601414161479f0e604138ad312, type: 3}
+  - {fileID: 2800000, guid: 1bd2659c6943f3a4daa0280f42d406ad, type: 3}
+  shader: {fileID: 4800000, guid: 83664736dc79d5141bd10abe91720322, type: 3}

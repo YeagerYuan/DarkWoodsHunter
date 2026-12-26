@@ -41,8 +41,14 @@ namespace DarkWoods
             obj.transform.SetParent(transform,false);
             obj.transform.position=deck;
             whale=obj.AddComponent<Leviathan>();
-            whale.PortDeck=true;
-            whale.配置=hero.arena.library.港区利维坦;
+            whale.BindPort(hero.arena.library.港区利维坦);
+#if UNITY_EDITOR
+            if(TryGetComponent<PortDistrict>(out var district) && district.testBoss==1)
+            {
+                whale.startPhase=district.testStage;
+                district.testStage=0;
+            }
+#endif
             whale.白模材质=hero.arena.library.利维坦白模;
             hero.arena.Whale=whale;
             bridgeWall=BossBoundary.Wall(transform,deck-Vector3.right*16.65f,Quaternion.identity,new Vector3(.45f,16,76));

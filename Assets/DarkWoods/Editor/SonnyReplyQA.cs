@@ -23,8 +23,10 @@ namespace DarkWoods.EditorTools
         const string Token="DarkWoods.SonnyReplyQA";
         const string Log="Library/SonnyReplyQA.txt";
         const BindingFlags Fields=BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        static readonly Key[] Keys={Key.Digit1,Key.Digit2,Key.Digit3,Key.Numpad1,Key.Numpad3};
+        static readonly Key[] Keys={Key.Digit1,Key.Digit2,Key.Digit3,Key.Numpad1,Key.Numpad2,Key.Numpad3};
         static int step,lastFrame,group,initialSlot;
+        static AudioSource music,otherMusic;
+        static int musicSample;
         static double started,after,deadline;
         static bool initialPause;
         static float scale,fov,initialAspect;
@@ -298,7 +300,7 @@ namespace DarkWoods.EditorTools
                     script=(string[])Read(hud,"script");
                     groups=Enumerable.Range(0,script.Length).Where(i=>script[i].StartsWith("?") &&
                         (i==0 || !script[i-1].StartsWith("?"))).ToArray();
-                    Check(groups.Length==5 && groups.All(i=>script.Skip(i).TakeWhile(q=>q.StartsWith("?")).Count()==3),"五组三选一");
+                    Check(groups.Length>=7 && groups.All(i=>script.Skip(i).TakeWhile(q=>q.StartsWith("?")).Count()==3),$"{groups.Length} 组三选一");
                     Check(!script.Any(s=>Regex.IsMatch(s,@"^[ABC]\.")),"对白资源没有字母选项");
                     Check(Resources.Load<TMP_Settings>("TMP Settings") && Shader.Find("TextMeshPro/Mobile/Distance Field"),"TMP 基础资源");
                     PrepareDevices(h);
@@ -332,7 +334,7 @@ namespace DarkWoods.EditorTools
                 }
                 if(step==2)
                 {
-                    eye.aspect=group==1 ? 4f/3 : 16f/9;
+                    eye.aspect=group==1 ? 4f/3 : group==2 ? 1.5f : 16f/9;
                     if(group==2)h.Select(0);
                     initialSlot=h.slot;
                     fov=eye.fieldOfView;
@@ -352,15 +354,28 @@ namespace DarkWoods.EditorTools
                         return;
                     }
                     Check(Time.timeScale==0 && AudioListener.pause,$"第 {group+1} 组暂停");
+                    var score=h.arena.GetComponent<BattleScore>();
+                    music=(AudioSource)Read(score,"current");
+                    otherMusic=(AudioSource)Read(score,"previous");
+                    Check(music.clip && music.ignoreListenerPause && otherMusic.ignoreListenerPause &&
+                        !((AudioSource)Read(hud,"voice")).ignoreListenerPause,"两路配乐继续，语音随战斗暂停");
+                    musicSample=music.timeSamples;
                     var bot=GameObject.Find("Sonny").transform;
                     var paper=bot.Find("悬浮对白");
                     Check(h.GetComponentsInChildren<Renderer>(true).All(r=>r.forceRenderingOff),"隐藏手部、装备与第三人称模型");
                     Check(!paper.Find("话音").gameObject.activeSelf && paper.Find("提问").gameObject.activeInHierarchy,
                         "提问与前句不重叠");
+                    float width=paper.Find("回应 1").GetComponent<RectTransform>().rect.width;
+                    Check(paper.Find("提问").GetComponent<TMP_Text>().fontSize==37,"保留提问字号");
                     for(int i=1;i<=3;i++)
                     {
-                        var key=paper.Find("回应 "+i);
+                        var key=(RectTransform)paper.Find("回应 "+i);
                         var body=key.Find("内容").GetComponent<TextMeshProUGUI>();
+                        body.ForceMeshUpdate();
+                        Check(body.fontSize==30 && !body.enableAutoSizing && key.rect.width==width &&
+                            body.textBounds.size.x<=body.rectTransform.rect.width+1 && body.textBounds.size.y<=key.rect.height &&
+                            Mathf.Abs(key.anchoredPosition.x)+width*.535f<Mathf.Max(900*eye.aspect,1180)*.5f,
+                            $"选项 {i} 字号统一，文字在框内，选中放大未越界，宽 {width} 行数 {body.textInfo.lineCount}");
                         Check(!key.GetComponent<UnityEngine.UI.Image>() && key.Find("键帽").GetComponent<UnityEngine.UI.Image>() &&
                             key.Find("键帽").GetComponent<RectTransform>().sizeDelta.x<90,"仅数字有底色");
                         var expected=script[groups[group]+i-1].Trim().Substring(1).Replace("**","");
@@ -373,6 +388,7 @@ namespace DarkWoods.EditorTools
                     paperRotation=paper.rotation;
                     facing=eye.transform.rotation;
                     if(group<=1)Capture(eye,group==0 ? "Reply" : "Reply-4x3");
+                    if(group==2)Capture(eye,"Reply-Long");
                     Send(h,180,Key.W,Key.Space);Next(4,.26);return;
                 }
                 if(step==4)
@@ -381,6 +397,7 @@ namespace DarkWoods.EditorTools
                     var paper=bot.Find("悬浮对白");
                     float turned=Quaternion.Angle(facing,eye.transform.rotation);
                     if(turned<160 && now-started<1.4)return;
+                    Check(music.timeSamples!=musicSample,$"选择期间 BGM 采样位置前进 {musicSample} -> {music.timeSamples}");
                     Report($"TURN {turned:F2} deg");
                     Check(turned>160,"鼠标输入可转身");
                     Check((playerPoint-h.transform.position).sqrMagnitude<.000001f,"W 与空格不移动角色");
@@ -394,23 +411,24 @@ namespace DarkWoods.EditorTools
                 if(step==5)
                 {
                     Check(!GameObject.Find("Sonny 方位") && Quaternion.Angle(facing,eye.transform.rotation)<5,"转回后收起方向提示");
-                    Send(h,0,Keys[group]);
+                    Send(h,0,Keys[group%Keys.Length]);
                     Next(6,.18);return;
                 }
                 if(step==6)
                 {
                     if(h.StoryLocked || (int)Read(hud,"line")==groups[group]+3)
                     {
-                        if(now-started>4)throw new TimeoutException("选择未生效 "+Keys[group]);
+                        if(now-started>4)throw new TimeoutException("选择未生效 "+Keys[group%Keys.Length]);
                         return;
                     }
                     Send(h,0);
-                    Check(Mathf.Approximately(Time.timeScale,scale) && AudioListener.pause==initialPause &&
+                    Check(!music.ignoreListenerPause && !otherMusic.ignoreListenerPause &&
+                        Mathf.Approximately(Time.timeScale,scale) && AudioListener.pause==initialPause &&
                         Mathf.Abs(eye.fieldOfView-fov)<.1f,"恢复时间、音频和视野");
                     Check(h.slot==initialSlot && h.eye.GetComponentsInChildren<Renderer>(true).Any(r=>!r.forceRenderingOff),
-                        Keys[group]+" 未误切装备且手持物恢复");
+                        Keys[group%Keys.Length]+" 未误切装备且手持物恢复");
                     Check((int)Read(hud,"line")==groups[group]+4 &&
-                        (string)Read(hud,"spokenText")==Regex.Replace(script[groups[group]+3].Replace("**",""),"<[^>]+>",""),
+                        (string)Read(hud,"spokenText")==Regex.Replace(script[groups[group]+3].Trim().Replace("**",""),"<[^>]+>",""),
                         "继续播放后续台词");
                     if(++group<groups.Length){Next(2,.1);return;}
                     eye.aspect=initialAspect;
@@ -426,8 +444,9 @@ namespace DarkWoods.EditorTools
                 if(step==8)
                 {
                     Check(!h.StoryLocked && Mathf.Approximately(Time.timeScale,scale) &&
-                        AudioListener.pause==initialPause && !GameObject.Find("Sonny"),"选择中销毁 HUD 后清理现场");
-                    Finish(true,"Sonny 五组回应");
+                        AudioListener.pause==initialPause && !music.ignoreListenerPause && !otherMusic.ignoreListenerPause &&
+                        !GameObject.Find("Sonny"),"选择中销毁 HUD 后清理现场");
+                    Finish(true,$"Sonny {groups.Length} 组回应");
                 }
             }
             catch(Exception e){Finish(false,$"step {step} group {group} {e}");}

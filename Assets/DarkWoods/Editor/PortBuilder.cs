@@ -47,7 +47,8 @@ namespace DarkWoods.EditorTools
         }
         public static void InstallBuildScenes(){
             var db=AssetDatabase.LoadAssetAtPath<GameLibrary>(Generated+"/游戏资源.asset");if(!db)throw new Exception("游戏资源尚未导入");
-            var paths=db.关卡.Select(s=>Generated+"/Scenes/"+s+".unity").ToArray();
+            var paths=db.关卡.Select(s=>Generated+"/Scenes/"+s+".unity")
+                .Prepend(DarkWoods.Opening.OpeningMenu.Path).Distinct().ToArray();
             EditorBuildSettings.scenes=paths.Select(s=>new EditorBuildSettingsScene(s,true)).Concat(EditorBuildSettings.scenes.Where(s=>!paths.Contains(s.path))).ToArray();
         }
         static void ReadMeshes(){

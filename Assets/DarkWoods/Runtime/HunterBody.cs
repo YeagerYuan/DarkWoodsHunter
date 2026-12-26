@@ -29,6 +29,17 @@ namespace DarkWoods
 
         public bool HasBody => bodyInstance != null;
 
+        MolecularPrinter platform;
+        internal void StandOnPrinter(MolecularPrinter printer) => platform = printer;
+
+        void LateUpdate()
+        {
+            if (ReferenceEquals(platform, null) || !bodyInstance) return;
+            float height = platform && platform.isActiveAndEnabled ? platform.FootHeight(transform.position) : 0;
+            bodyInstance.transform.localPosition = Vector3.up * height;
+            if (height <= 0) platform = null;
+        }
+
         public void Bind(Hunter owner)
         {
             if (hunter == owner && bodyInstance) return;

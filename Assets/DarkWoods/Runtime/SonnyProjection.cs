@@ -12,6 +12,7 @@ namespace DarkWoods
     {
         readonly Hunter hunter;
         readonly Camera camera;
+        readonly bool tutorial;
         readonly Transform bot;
         readonly RectTransform paper, pointer, arrow;
         readonly TextMeshProUGUI speech, prompt;
@@ -30,6 +31,7 @@ namespace DarkWoods
         int page=-1,chosen=-1;
         float choiceAt;
         internal const float ChoiceFeedback=.14f;
+        const float ReplyWidth=690, NumberSpace=96, ReplySize=30;
         float started, age, span, asked;
         Vector3 velocity, paperVelocity;
         Vector3 replyCenter;
@@ -44,6 +46,7 @@ namespace DarkWoods
         {
             hunter=player;
             camera=player.eye;
+            tutorial=player.Prologue || player.gameObject.scene.name=="新手教程关";
             bot=new GameObject("Sonny").transform;
             SonnyFlightVisual.Attach(bot);
 
@@ -79,24 +82,26 @@ namespace DarkWoods
             prompt.richText=false;
             for(int i=0;i<3;i++)
             {
-                var key=keys[i]=Rect(paper,"回应 "+(i+1),690,84);
+                var key=keys[i]=Rect(paper,"回应 "+(i+1),ReplyWidth,84);
                 opacity[i]=key.gameObject.AddComponent<CanvasGroup>();
                 var cap=Rect(key,"键帽",70,70);
-                cap.anchoredPosition=new Vector2(-304,0);
+                cap.anchorMin=cap.anchorMax=new Vector2(0,.5f);
+                cap.anchoredPosition=new Vector2(41,0);
                 var image=cap.gameObject.AddComponent<Image>();
                 image.raycastTarget=false;
                 image.material=ribbon;
                 var digit=Label(key,"编号",43,70,75,new Color32(22,27,31,255));
                 digit.fontSharedMaterial=numerals;
                 digit.text=(i+1).ToString();
-                digit.rectTransform.anchoredPosition=new Vector2(-304,1);
-                var answer=answers[i]=Label(key,"内容",30,594,78,Chalk);
+                digit.rectTransform.anchorMin=digit.rectTransform.anchorMax=cap.anchorMin;
+                digit.rectTransform.anchoredPosition=new Vector2(41,1);
+                var answer=answers[i]=Label(key,"内容",ReplySize,ReplyWidth-NumberSpace,78,Chalk);
                 answer.alignment=TextAlignmentOptions.MidlineLeft;
-                answer.rectTransform.anchoredPosition=new Vector2(48,0);
-                answer.textWrappingMode=TextWrappingModes.NoWrap;
-                answer.enableAutoSizing=true;
-                answer.fontSizeMin=21;
-                answer.fontSizeMax=30;
+                answer.rectTransform.anchorMin=new Vector2(0,.5f);
+                answer.rectTransform.anchorMax=new Vector2(1,.5f);
+                answer.rectTransform.sizeDelta=new Vector2(-NumberSpace,78);
+                answer.rectTransform.anchoredPosition=new Vector2(NumberSpace*.5f,0);
+                answer.enableAutoSizing=false;
             }
             pointer=CanvasAt("Sonny 方位",null);
             Label(pointer,"转回",23,170,42,Chalk).text="转向 Sonny";
@@ -106,6 +111,7 @@ namespace DarkWoods
             pointer.gameObject.SetActive(false);
             ShowReplies(false);
             paper.gameObject.SetActive(false);
+            if(!tutorial)bot.gameObject.SetActive(false);
         }
 
         static RectTransform Rect(Transform parent,string name,float w,float h)
@@ -306,17 +312,26 @@ namespace DarkWoods
             ShowReplies(true);
             var text=new SonnyLine(question);
             prompt.text=text.Page(text.Count-1);
+            float rowWidth=ReplyWidth;
             for(int i=0;i<3;i++)
-                answers[i].text=new SonnyLine(SonnyLine.Answer(script[index+i].Trim())).RichAnswer();
-            PinToWorld();
+            {
+                var answer=answers[i];
+                answer.text=new SonnyLine(SonnyLine.Answer(script[index+i].Trim())).RichAnswer();
+                rowWidth=Mathf.Max(rowWidth,NumberSpace+Mathf.Ceil(answer.preferredWidth)+10);
+            }
+            PinToWorld(rowWidth);
             paper.gameObject.SetActive(true);
             ReplyMotion();
         }
 
-        void PinToWorld()
+        void PinToWorld(float rowWidth)
         {
             // Capture this plane exactly once. Turning subsequently moves only the eye and arrow.
-            bool narrow=camera.aspect<1.43f;
+            // 侧排会挤到角色或屏幕边缘时，改用居中上下排布。
+            const float stagger=13, margin=30, peakScale=1.07f;
+            float sideShift=Width*.145f;
+            float maxWidth=(Width-2*margin)/peakScale;
+            bool narrow=camera.aspect<1.43f || rowWidth*peakScale+2*(sideShift+stagger+margin)>Width;
             var eye=camera.transform;
             Quaternion basis=eye.rotation;
             Vector3 offset=Vector3.zero;
@@ -346,9 +361,12 @@ namespace DarkWoods
             paper.SetPositionAndRotation(replyCenter,basis);
             paper.localScale=Vector3.one*(Frustum(depth)/Height);
             prompt.rectTransform.anchoredPosition=new Vector2(0,(narrow ? .365f : .268f)*Height);
+            // 整组点击区同步加宽。居中仍放不下的长句按原字号换行。
+            rowWidth=Mathf.Min(rowWidth,maxWidth);
             for(int i=0;i<3;i++)
             {
-                float x=narrow ? 0 : Width*(rightHanded ? -.145f : .145f)+(1-i)*13;
+                keys[i].SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,rowWidth);
+                float x=narrow ? 0 : (rightHanded ? -sideShift : sideShift)+(1-i)*stagger;
                 float y=(narrow ? -.13f : -.03f)*Height + (1-i)*106f;
                 keys[i].anchoredPosition=new Vector2(x,y);
             }
@@ -416,9 +434,9 @@ namespace DarkWoods
         public void Tick(bool hidden)
         {
             if(Choosing) {ReplyMotion();return;}
-            if(hidden){bot.gameObject.SetActive(false);placed=false;return;}
-            if(hunter.portHUD)FollowPort();
-            else Follow();
+            if(hidden){bot.gameObject.SetActive(false);placed=false;flight=0;return;}
+            if(tutorial)Follow();
+            else FollowSpeaker();
         }
 
         public void Dispose()

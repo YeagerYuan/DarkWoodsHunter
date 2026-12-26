@@ -29,6 +29,11 @@ namespace DarkWoods
     {
         public string 名称; public Family 种类; public GameObject 外观; public FieldResponse 力场位移;
         [HideInInspector] public bool 近战追踪;
+        [HideInInspector] public bool 飞行蝠鲼;
+        [HideInInspector,Min(1)] public float 飞行高度=4.5f;
+        [HideInInspector,Min(.1f)] public float 升降速度=5;
+        [HideInInspector,Min(0)] public float 浮动幅度=.45f;
+        [HideInInspector,Min(2)] public float 环绕距离=10;
         [HideInInspector] public PatrolSkin 巡逻涂装;
         [Min(0), Tooltip("刚出生后原地僵直、不行动的时间（秒），方便玩家反应。每个怪物可单独调整。")]
         public float 出生僵直时间 = 1f;
