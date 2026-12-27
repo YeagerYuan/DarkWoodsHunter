@@ -11,6 +11,8 @@ namespace DarkWoods
         public string cue; public bool Vulnerable {get;private set;}
         public int PhaseIndex {get;private set;}
         public bool Major=>data&&data.种类!=Family.工蜂&&data.种类!=Family.射击敌人&&data.种类!=Family.共享单车;
+        // 叹息之石沿用首领的弱点判定，但击破表现属于普通怪。
+        internal bool Ordinary => data && (!Major || data.种类 == Family.叹息之石);
         public bool SpawnStunned => AIClock < spawnStunEnd;
         public bool SteppingAside => steppingAside;
         float spawnStunEnd, nextMeleeTime, startY, nextEngageCheck, fallSpeed;
@@ -597,16 +599,44 @@ if(DevDebugController.FrozenAI)return;
                     int color=Random.Range(0,2);cue=P15?"扫地机器人 · 白烟追踪  第 "+(loop+1)+" 组":"普通齐射  "+(loop+1)+" / "+groups;Glow(true,color);
                     yield return WaitVolley(phase.预备);Glow(false,color);
                     if(P15 && threshold)break;
-                    var shots=new List<(float time,Emitter e,int color,float speed)>();float end=0,lastStart=0;
-                    foreach(var s in phase.序列){var e=System.Array.Find(data.发射器,x=>x.名称==s.发射器);if(e==null||e.弹种==Shot.领域)continue;
-                        float start=(s.并行?lastStart:end)+s.延迟;int n=s.数量>0?s.数量:e.数量;
-                        for(int i=0;i<n;i++)shots.Add((start+i*e.间隔,e,e.极性>=0?e.极性:e.弹种==Shot.机械鼠?color:1-color,e.速度*s.倍速));
-                        end=Mathf.Max(end,start+(n-1)*e.间隔);lastStart=start;}
-                    float began=AIClock;foreach(var shot in shots.OrderBy(s=>s.time)){
+                    var shots=new List<(float time,Emitter emitter,int color,float speed,Step summon)>();
+                    float end=0,lastStart=0;
+                    foreach(var step in phase.序列)
+                    {
+                        if(step==null)continue;
+                        float start=(step.并行?lastStart:end)+step.延迟;
+                        if(P15 && step.召唤敌人)
+                        {
+                            if(step.数量<=0 || !Phase.CanSummon(step.怪物))continue;
+                            // 召唤只占一个时间点，不中断已排好的弹幕，也不进入开场无敌状态。
+                            shots.Add((start,null,0,0,step));
+                            end=Mathf.Max(end,start);
+                        }
+                        else
+                        {
+                            var e=System.Array.Find(data.发射器,x=>x.名称==step.发射器);
+                            if(e==null || e.弹种==Shot.领域)continue;
+                            int n=step.数量>0?step.数量:e.数量;
+                            int tint=e.极性>=0?e.极性:e.弹种==Shot.机械鼠?color:1-color;
+                            for(int i=0;i<n;i++)shots.Add((start+i*e.间隔,e,tint,e.速度*step.倍速,null));
+                            end=Mathf.Max(end,start+(n-1)*e.间隔);
+                        }
+                        lastStart=start;
+                    }
+                    float began=AIClock;
+                    foreach(var shot in shots.OrderBy(s=>s.time))
+                    {
                         while(AIClock<began+shot.time && !(P15 && threshold))yield return null;
                         if(P15 && threshold)break;
-                        var e=shot.e;float k=data.种类==Family.叹息之石?.3f:1;
-                        Shoot(e.弹种,shot.color,shot.speed,e.弹种==Shot.机械鼠?22:18,transform.TransformPoint(e.挂点*k),e.转向);}
+                        if(shot.summon!=null)
+                        {
+                            SpawnFurnaceGroup(phase,shot.summon.怪物,shot.summon.数量);
+                            continue;
+                        }
+                        var e=shot.emitter;
+                        float k=data.种类==Family.叹息之石?.3f:1;
+                        Shoot(e.弹种,shot.color,shot.speed,e.弹种==Shot.机械鼠?22:18,transform.TransformPoint(e.挂点*k),e.转向);
+                    }
                     yield return WaitVolley(phase.休息);
                     if(P15 && threshold)break;
                 }
@@ -675,7 +705,7 @@ Random.Range(0,2);
                 if(eyes.Count>0)eyes[0].SetActive(false);for(int i=-1;i<=1;i++)EnemyBolt.Fire(this,Shot.直线,polarity,origin,origin+Quaternion.Euler(0,i*13,0)*(aim-origin),10*BoltSpeedScale,18*DamageScale);
             }
         }
-        public bool Hit(Collider hit,int gun,float damage,float multiplier){
+        public bool Hit(Collider hit,int gun,float damage,float multiplier,bool useImpact=false){
             
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 if(DevDebugController.ColorLock==2)return false;
@@ -696,7 +726,7 @@ if(DevDebugController.ColorLock==2)return false;
                 if (eye>=0 && !blade) damage*=multiplier;
             }
             if(!Major && damage>0)hitBar.Hit(health/MaxLife);
-            ApplyHealthDamage(damage);
+            ApplyHealthDamage(damage, useImpact);
             return eye>=0;
         }
         bool HasStages => Major && data.种类!=Family.叹息之石 && data.阶段.Length>0;
@@ -714,13 +744,14 @@ if(DevDebugController.ColorLock==2)return false;
         {
             if (health > 0) ApplyHealthDamage(health + 1f);
         }
-        void ApplyHealthDamage(float damage)
+        void ApplyHealthDamage(float damage, bool useImpact=false)
         {
             if(health<=0 || FurnacePlaying || P15Final || summoning || (threshold && HasStages))return;
             float next=health-damage;
             if(HasStages && PhaseIndex+1<data.阶段.Length && next<=StageBase(PhaseIndex))
             {
                 next=StageBase(PhaseIndex);
+                if(P15)BreakFurnaceStage(FurnaceLens());
                 PhaseIndex++; threshold=true;
                 if(P15 && PhaseIndex==2)SaveFurnaceCheckpoint(true);
             }
@@ -728,8 +759,8 @@ if(DevDebugController.ColorLock==2)return false;
             health=Mathf.Max(0,next);
             if(health>0)return;
             CleanupSummons();
-            // 叹息之石沿用首领的弱点逻辑，但属于普通怪。
-            if(!dummy && (!Major || data.种类==Family.叹息之石))
+            // 只有实际可拆解的巡逻机改用落地残骸，其他死因和怪物仍走击破配置。
+            if(!dummy && Ordinary && !(useImpact && StudioRange.CanWreck(this)))
                 DeathBlast.Play(transform.position + Vector3.up * (IsManta || flyingWorker ? 0 : .7f), false);
             if(data.种类==Family.射击敌人)arena.teamKills++;
             gameObject.SetActive(false);

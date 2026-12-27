@@ -16,6 +16,13 @@ MonoBehaviour:
   "\u79CD\u7C7B": 2
   "\u5916\u89C2": {fileID: 4765957564468629492, guid: bbf26fe4feffaf247a2e0878d8ced1ef, type: 3}
   "\u529B\u573A\u4F4D\u79FB": 0
+  "\u8FD1\u6218\u8FFD\u8E2A": 0
+  "\u98DE\u884C\u8760\u9CBC": 0
+  "\u98DE\u884C\u9AD8\u5EA6": 4.5
+  "\u5347\u964D\u901F\u5EA6": 5
+  "\u6D6E\u52A8\u5E45\u5EA6": 0.45
+  "\u73AF\u7ED5\u8DDD\u79BB": 10
+  "\u5DE1\u903B\u6D82\u88C5": 0
   "\u51FA\u751F\u50F5\u76F4\u65F6\u95F4": 1
   "\u56FA\u5B9A\u6781\u6027": -1
   "\u88C5\u7532\u62B5\u6297": 0.6
@@ -78,7 +85,7 @@ MonoBehaviour:
   "\u9636\u6BB5":
   - "\u8F6E\u6570": 2
     "\u9636\u6BB5\u540D": "\u9636\u6BB5\u4E00"
-    "\u9636\u6BB5\u751F\u547D": 600
+    "\u9636\u6BB5\u751F\u547D": 1000
     "\u9884\u5907": 0.8
     "\u4F11\u606F": 5
     "\u66B4\u9732": 8
@@ -89,33 +96,50 @@ MonoBehaviour:
       "\u5EF6\u8FDF": 0
       "\u500D\u901F": 1
       "\u6570\u91CF": 0
+      "\u53EC\u5524\u654C\u4EBA": 0
+      "\u602A\u7269": {fileID: 0}
     - "\u53D1\u5C04\u5668": Top_Chimney
       "\u5E76\u884C": 0
       "\u5EF6\u8FDF": 4
       "\u500D\u901F": 1
       "\u6570\u91CF": 0
+      "\u53EC\u5524\u654C\u4EBA": 0
+      "\u602A\u7269": {fileID: 0}
     "\u4EAE\u773C\u5F3A\u5EA6": 5
+    "\u5927\u62DB\u6269\u6563\u901F\u5EA6": 12
     "\u5F00\u573A\u53EC\u5524": []
     "\u53EC\u5524\u70B9": []
   - "\u8F6E\u6570": 2
     "\u9636\u6BB5\u540D": "\u9636\u6BB5\u4E8C"
-    "\u9636\u6BB5\u751F\u547D": 1200
+    "\u9636\u6BB5\u751F\u547D": 1500
     "\u9884\u5907": 0.7
     "\u4F11\u606F": 5
     "\u66B4\u9732": 4.8
-    "\u9884\u8B66": 2.2
+    "\u9884\u8B66": 2
     "\u5E8F\u5217":
     - "\u53D1\u5C04\u5668": Bottom_Gate
       "\u5E76\u884C": 0
       "\u5EF6\u8FDF": 0
       "\u500D\u901F": 1
       "\u6570\u91CF": 0
+      "\u53EC\u5524\u654C\u4EBA": 0
+      "\u602A\u7269": {fileID: 0}
     - "\u53D1\u5C04\u5668": Top_Chimney
       "\u5E76\u884C": 1
       "\u5EF6\u8FDF": 0
       "\u500D\u901F": 1
       "\u6570\u91CF": 0
+      "\u53EC\u5524\u654C\u4EBA": 0
+      "\u602A\u7269": {fileID: 0}
+    - "\u53D1\u5C04\u5668": 
+      "\u5E76\u884C": 0
+      "\u5EF6\u8FDF": 0
+      "\u500D\u901F": 1
+      "\u6570\u91CF": 2
+      "\u53EC\u5524\u654C\u4EBA": 1
+      "\u602A\u7269": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
     "\u4EAE\u773C\u5F3A\u5EA6": 4
+    "\u5927\u62DB\u6269\u6563\u901F\u5EA6": 15
     "\u5F00\u573A\u53EC\u5524":
     - "\u602A\u7269": {fileID: 11400000, guid: ef8a61df2520ef848aed8fd789c7a53f, type: 2}
       "\u6570\u91CF": 1
@@ -132,7 +156,7 @@ MonoBehaviour:
     - {x: 7.121399, y: 0.000000029802322, z: -0.11401312}
   - "\u8F6E\u6570": 3
     "\u9636\u6BB5\u540D": "\u9636\u6BB5\u4E09"
-    "\u9636\u6BB5\u751F\u547D": 1200
+    "\u9636\u6BB5\u751F\u547D": 2000
     "\u9884\u5907": 0.6
     "\u4F11\u606F": 5
     "\u66B4\u9732": 4
@@ -143,12 +167,24 @@ MonoBehaviour:
       "\u5EF6\u8FDF": 0
       "\u500D\u901F": 1
       "\u6570\u91CF": 0
+      "\u53EC\u5524\u654C\u4EBA": 0
+      "\u602A\u7269": {fileID: 0}
     - "\u53D1\u5C04\u5668": Top_Chimney
       "\u5E76\u884C": 1
       "\u5EF6\u8FDF": 0
       "\u500D\u901F": 1.25
       "\u6570\u91CF": 0
+      "\u53EC\u5524\u654C\u4EBA": 0
+      "\u602A\u7269": {fileID: 0}
+    - "\u53D1\u5C04\u5668": 
+      "\u5E76\u884C": 0
+      "\u5EF6\u8FDF": 1
+      "\u500D\u901F": 1
+      "\u6570\u91CF": 2
+      "\u53EC\u5524\u654C\u4EBA": 1
+      "\u602A\u7269": {fileID: 11400000, guid: 7283646db5543d543bc57f42e8b8b4cf, type: 2}
     "\u4EAE\u773C\u5F3A\u5EA6": 3
+    "\u5927\u62DB\u6269\u6563\u901F\u5EA6": 22
     "\u5F00\u573A\u53EC\u5524":
     - "\u602A\u7269": {fileID: 11400000, guid: 7283646db5543d543bc57f42e8b8b4cf, type: 2}
       "\u6570\u91CF": 1
@@ -163,6 +199,10 @@ MonoBehaviour:
     - {x: 4.697899, y: 0.000000029802322, z: 4.685807}
     - {x: -5.259422, y: 1.6449916, z: 5.2075624}
     - {x: -5.4289513, y: 1.325, z: -5.044199}
+  "\u7089\u9876\u5927\u62DB\u6269\u6563\u901F\u5EA6": 22
+  "\u7089\u9876\u5927\u62DB\u9884\u8B66": 1.8
+  "\u7089\u9876\u5927\u62DB\u6700\u77ED\u95F4\u9694": 4
+  "\u7089\u9876\u5927\u62DB\u6700\u957F\u95F4\u9694": 8
   "\u8702\u7FA4\u6570\u91CF": {x: 2, y: 3, z: 4}
   "\u5171\u9E23\u6B21\u6570": {x: 1, y: 2, z: 3}
   "\u5171\u9E23\u9884\u8B66": {x: 3.8, y: 3.3, z: 2.8}

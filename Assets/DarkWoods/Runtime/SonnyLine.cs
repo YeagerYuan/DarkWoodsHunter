@@ -11,6 +11,11 @@ namespace DarkWoods
     internal sealed class SonnyLine
     {
         [Flags] enum Accent { None=0, Gold=1, Big=2, Tilt=4, Shake=8, Glitch=16, Warn=32 }
+        // The per-glyph animation writes over TMP's base color. Keep tones legible on dark outlines.
+        static readonly Color32 Body=EndflowerUI.Ivory;
+        static readonly Color32 Emphasis=EndflowerUI.WarnAmber;
+        static readonly Color32 Warning=Color.Lerp(EndflowerUI.PolarRed,EndflowerUI.Ivory,.4f);
+        static readonly Color32 Interference=Color.Lerp(EndflowerUI.PolarBlue,EndflowerUI.Ivory,.5f);
         static readonly Regex Tags = new(@"\*\*|</?(?:big|gold|tilt|shake|glitch|warn|beat)>",RegexOptions.IgnoreCase);
         const string Stops = "，。？！；、：…,.!?; ";
         const int Limit = 20;
@@ -98,17 +103,25 @@ namespace DarkWoods
             return page;
         }
 
+        static Color32 Tone(Accent style) => (style & Accent.Warn)!=0 ? Warning :
+            (style & Accent.Gold)!=0 ? Emphasis : Body;
+
         public string RichAnswer()
         {
             var text = new StringBuilder();
-            bool gold=false;
+            Color32 current=Body;
             for(int i=0;i<Plain.Length;i++)
             {
-                bool next=(styles[i] & (Accent.Gold | Accent.Warn))!=0;
-                if(next!=gold){text.Append(next ? "<color=#FFDA65>" : "</color>");gold=next;}
+                var next=Tone(styles[i]);
+                if(!next.Equals(current))
+                {
+                    if(!current.Equals(Body))text.Append("</color>");
+                    if(!next.Equals(Body))text.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(next)).Append('>');
+                    current=next;
+                }
                 text.Append(Plain[i]);
             }
-            if(gold)text.Append("</color>");
+            if(!current.Equals(Body))text.Append("</color>");
             return text.ToString();
         }
 
@@ -127,14 +140,14 @@ namespace DarkWoods
                 float scale=(.81f+.19f*appear+.1f*Mathf.Sin(Mathf.PI*Mathf.Clamp01(t/.235f)))*
                     ((style & Accent.Big)!=0 ? 1.13f : 1);
                 Vector3 offset=Vector3.up*((appear-1)*11f+(1-fade)*7);
-                Color32 ink=(style & Accent.Warn)!=0 ? new Color32(255,157,104,255) :
-                    (style & Accent.Gold)!=0 ? new Color32(255,218,92,255) : new Color32(255,251,232,255);
+                Color32 ink=Tone(style);
                 if((style & Accent.Shake)!=0 && t<.55f)
                     offset+=new Vector3(Mathf.Sin(i*4+t*79),Mathf.Cos(i*3+t*101),0)*Mathf.Clamp01(1-t/.55f)*2.9f;
                 if((style & Accent.Glitch)!=0 && t<.34f && Mathf.Sin(i*7+Mathf.Floor(t*30)*11)>.15f)
                 {
                     offset.x+=Mathf.Sin(i*8+14*t)*6f;
-                    ink=new Color32(143,238,245,166);
+                    ink=Interference;
+                    ink.a=166;
                 }
                 ink.a=(byte)(ink.a*appear*fade);
                 int m=glyph.materialReferenceIndex, v=glyph.vertexIndex;

@@ -56,7 +56,7 @@ namespace DarkWoods
         {
             var settings = framing.Read();
             var owner = GetComponentInParent<Hunter>();
-            inStudio = owner && owner.InStudio;
+            inStudio = owner && (owner.InStudio || owner.CampaignFirstPerson);
             Preview(inStudio ? settings.studioKnifeHands == OrchidHandModel.Sleeves : settings.knifeSleeves);
             ApplyScheme(settings.knifeFpp);
         }

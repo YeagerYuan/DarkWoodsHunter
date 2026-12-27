@@ -6,6 +6,7 @@ namespace DarkWoods
         public Shot kind; public int polarity; public float damage;
         Vector3 direction;float speed,turn,expires,plumeUntil; Transform owner;
         bool furnace;
+        GroundDroneVisual model;
         const float DiscHeight=.095f;
         public static EnemyBolt Fire(Monster source,Shot type,int color,Vector3 position,Vector3 target,float velocity,float hit,float turnRate=120)
         {
@@ -79,12 +80,26 @@ namespace DarkWoods
                 var hitbox=root.AddComponent<BoxCollider>();
                 hitbox.size=new Vector3(.48f,.16f,.48f);
                 hitbox.isTrigger=true;
-                P15Rig.Sweeper(root.transform,color);
+                b.model=GroundDroneVisual.Mount(root.transform,true,color);
                 return b;
             }
-            var body=Effects.Shape("弹体",PrimitiveType.Sphere,root.transform,Vector3.zero,type==Shot.机械鼠?new Vector3(.29f,.22f,.48f):Vector3.one*.20f,tint,true);body.GetComponent<Collider>().isTrigger=true;
-            if(type==Shot.机械鼠){Effects.Shape("头",PrimitiveType.Sphere,root.transform,new Vector3(0,.02f,.23f),new Vector3(.19f,.16f,.23f),tint);foreach(int side in new[]{-1,1})Effects.Shape("耳",PrimitiveType.Sphere,root.transform,new Vector3(side*.085f,.12f,.18f),Vector3.one*.10f,tint);Effects.Shape("尾",PrimitiveType.Capsule,root.transform,new Vector3(0,0,-.32f),new Vector3(.035f,.17f,.035f),tint).transform.localRotation=Quaternion.Euler(82,0,0);}
-            CombatVfx.Bolt(root.transform,body.GetComponent<Renderer>(),tint,type==Shot.机械鼠);return b;
+            if(type==Shot.机械鼠)
+            {
+                // Preserve the original scaled sphere trigger independently of the new mesh.
+                var body=new GameObject("弹体");
+                body.transform.SetParent(root.transform,false);
+                body.transform.localScale=new Vector3(.29f,.22f,.48f);
+                var hitbox=body.AddComponent<SphereCollider>();
+                hitbox.radius=.5f;
+                hitbox.isTrigger=true;
+                b.model=GroundDroneVisual.Mount(root.transform,false,color);
+                CombatVfx.Bolt(root.transform,b.model.chassis,tint,true);
+                return b;
+            }
+            var orb=Effects.Shape("弹体",PrimitiveType.Sphere,root.transform,Vector3.zero,Vector3.one*.20f,tint,true);
+            orb.GetComponent<Collider>().isTrigger=true;
+            CombatVfx.Bolt(root.transform,orb.GetComponent<Renderer>(),tint,false);
+            return b;
         }
         static readonly RaycastHit[] castHits = new RaycastHit[16];
         public bool OwnedBy(Transform source) => owner==source;
@@ -178,6 +193,7 @@ namespace DarkWoods
                 }
                 transform.rotation=Quaternion.LookRotation(direction);
             }
+            if(model)model.Roll(step);
             var next=p+direction*step;
             if(climbed && RaycastGroundIgnoringOwner(next+Vector3.up*.6f,2f,out var nextGround) && nextGround.point.y<=p.y+0.55f)
                 next.y=nextGround.point.y+(furnace?DiscHeight:.13f);

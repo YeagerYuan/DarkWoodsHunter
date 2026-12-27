@@ -62,21 +62,23 @@ namespace DarkWoods.EditorTools
         static T Read<T>(string key)=>(T)typeof(Leviathan).GetField(key,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(w);
         static bool Strike(Collider c,int gun,float damage)=>(bool)typeof(Leviathan).GetMethod("Strike",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(w,new object[]{c,gun,damage});
         static void Capture(string name)=>CaptureFrame(h.eye,"Levi"+name);
-        internal static void CaptureFrame(Camera cam,string name)
+        internal static void CaptureFrame(Camera cam,string name,int width=960,int height=540)
         {
             if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
-            var target=RenderTexture.GetTemporary(960,540,24);
+            var target=RenderTexture.GetTemporary(width,height,24);
             var old=cam.targetTexture;
             var active=RenderTexture.active;
-            var texture=new Texture2D(960,540,TextureFormat.RGB24,false);
+            var texture=new Texture2D(width,height,TextureFormat.RGB24,false);
             try
             {
                 cam.targetTexture=target;
                 cam.Render();
                 RenderTexture.active=target;
-                texture.ReadPixels(new Rect(0,0,960,540),0,0);
+                texture.ReadPixels(new Rect(0,0,width,height),0,0);
                 texture.Apply();
-                File.WriteAllBytes("Logs/"+name+".png",texture.EncodeToPNG());
+                string path=Path.Combine("Logs",name+".png");
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllBytes(path,texture.EncodeToPNG());
             }
             finally
             {
@@ -108,10 +110,13 @@ namespace DarkWoods.EditorTools
                     h=Hunter.Current;
                     w=Object.FindFirstObjectByType<Leviathan>();
                     Check(h && w && w.Alive && h.health>0 && h.Armed,"player and live encounter");
+                    Check(!GameObject.Find("利维坦 · 海上风暴") && !Object.FindFirstObjectByType<LeviathanDeck>(),"standalone keeps its own sky and deck");
+                    var area=(Rect)typeof(Leviathan).GetMethod("WaterBounds",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(w,null);
+                    Check(Mathf.Abs(area.yMin+26.6f)<.05f && Mathf.Abs(area.yMax-34.1f)<.05f,"open weather deck "+area);
                     Check(Physics.Raycast(h.transform.position+Vector3.up,Vector3.down,out var floor,2) && floor.collider.name=="主甲板","deck");
                     Check(h.arena.GetComponents<AudioSource>().Any(a=>a.clip && a.clip.name=="monomyth-the-fury"),"boss score");
+                    Check(w.配置.Count>=2 && w.配置==h.arena.library.港区利维坦,"shared settings");
                     w.配置=Object.Instantiate(w.配置);
-                    Check(w.配置.Count>=2 && w.配置!=h.arena.library.港区利维坦,"standalone settings");
                     // 本项单测保留两轮横线反射、结算及复活。完整三阶段另由 LeviathanSweepCheck 覆盖。
                     w.配置.阶段=new[]{w.CurrentPhase};
                     w.CurrentPhase.预警线最大纵向偏移=0;
@@ -169,13 +174,14 @@ namespace DarkWoods.EditorTools
                         Check(points.All(p=>p.x>0 || Mathf.Abs(p.z)>4+w.CurrentPhase.浮标半径),"clear approach");
                         var b=targets.First(p=>p.Value>0).Key;
                         Check(targets.Count==w.CurrentPhase.浮标总数 && !Strike(b,0,100) && Strike(b,1,100),"blue buoy");
-                        Check(!Strike(targets.First(p=>p.Value==0).Key,1,100),"white decoy");
+                        var white=targets.First(p=>p.Value==0).Key;
+                        Check(!Strike(white,1,100) && !white.enabled && !targets.ContainsKey(white),"mistake opens white pod");
                     }
                     if(w.State==Stage.上浮)
                     {
                         var units=Read<List<Monster>>("hatchlings");
-                        hatched=units.Count==w.CurrentPhase.蓝光数量-1 && units.All(m=>m.data.飞行蝠鲼);
-                        Check(hatched && Read<List<EnemyBolt>>("missiles").Count==0,"surviving buoys hatch");
+                        hatched=units.Count==w.CurrentPhase.蓝光数量 && units.All(m=>m.data.飞行蝠鲼);
+                        Check(hatched,"blue survivors and misfired white pod hatch");
                         foreach(var m in units)Object.Destroy(m.gameObject);
                     }
                     if(w.State==Stage.预警){h.slot=1;h.guard=true;h.stamina=62;}

@@ -59,7 +59,7 @@ namespace DarkWoods.EditorTools
                 if(state!=PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Pending,false))return;
                 SessionState.EraseBool(Pending);
                 Time.captureDeltaTime=1f/30;
-                deadline=EditorApplication.timeSinceStartup+160;
+                deadline=EditorApplication.timeSinceStartup+300;
                 Application.logMessageReceived+=(m,s,t)=>{if(t==LogType.Exception||t==LogType.Error)errors++;};
                 script=SessionState.GetBool(Pending+".Nexus",false)?NexusFromTerminal():Steps();
                 SessionState.EraseBool(Pending+".Nexus");
@@ -154,6 +154,11 @@ namespace DarkWoods.EditorTools
             float restored=H.health;
             foreach(var step in WalkToNexus(nexus,3))yield return step;
             Require(district.路口==nexus && district.中枢奖励.战区中心==nexus.transform,"district and P3 reward point at the same boss");
+            for(int i=0;i<6;i++)yield return null;
+            var title=battle.Q<Label>("bossTitle").text;
+            Require(title.Contains("交通中枢") && !title.Contains("%") && !title.Contains("生命") &&
+                battle.Q("bossShieldWrap").resolvedStyle.display==DisplayStyle.None &&
+                !GameObject.Find("利维坦 · 海上风暴"),"traffic boss keeps its own HUD and weather");
             Require(initial==5000 && H.balance.生命上限==5000 && restored==5000 && Mathf.Approximately(bar,50),
                 $"test HP {initial}, half bar {bar}%, upload restores {restored}");
             LeviathanCheck.CaptureFrame(H.eye,"TerminalActive");
@@ -233,37 +238,63 @@ namespace DarkWoods.EditorTools
                 var whale=Object.FindFirstObjectByType<Leviathan>();
                 Require(whale && whale.Alive && port.甲板炮.All(g=>!g.enabled) && port.船上核心.All(c=>!c.gameObject.activeSelf),"port whale only");
                 Require(GameObject.Find("首领战 · 封锁来路"),"closed bridge");
+                Require(whale.State==Leviathan.Stage.入场 && H.cinematic,"boarding starts whale breach");
+                var clock=typeof(Leviathan).GetProperty("ArrivalTime",Private);
+                float[] beats={.9f,1.65f,2.42f,3.54f,4.5f,5.25f,5.9f,6.74f,7.99f,8.9f};
+                int beat=0;
+                float healthOnBoard=H.health;
+                while(whale && whale.State==Leviathan.Stage.入场)
+                {
+                    float t=(float)clock.GetValue(whale);
+                    if(beat<beats.Length && t>=beats[beat])
+                    {
+                        var sky=RenderSettings.skybox;
+                        float rain=sky && sky.HasProperty("_Squall") ? sky.GetFloat("_Squall") : -1;
+                        if(!H.cinematic || H.health!=healthOnBoard || t<5.35f && rain>0 || t>=7.65f && rain<.99f)
+                            throw new Exception($"arrival at {t} rain={rain} camera={H.cinematic} hp={H.health}");
+                        Debug.Log($"LV FRAME {beat} t={t} rain={rain}");
+                        LeviathanCheck.CaptureFrame(H.eye,"LVArrival"+beat++,1440,810);
+                    }
+                    yield return null;
+                }
+                Require(beat==beats.Length && whale && !H.cinematic && RenderSettings.skybox.GetFloat("_Squall")>.99f,
+                    "breach, plunge, storm, return control");
+                for(int i=0;i<5;i++)yield return null;
                 var battle=(VisualElement)typeof(HunterHUD).GetField("battle",Private).GetValue(hud);
                 double refreshDeadline=EditorApplication.timeSinceStartup+2;
                 while(!battle.Q<Label>("bossTitle").text.Contains("利维坦") && EditorApplication.timeSinceStartup<refreshDeadline)yield return null;
-                Require(battle.Q("bossLife")!=null && battle.Q<Label>("bossTitle").text.Contains("利维坦"),"boss health and title");
+                Require(battle.Q("bossLife")!=null && battle.Q<Label>("bossTitle").text.Contains("利维坦") &&
+                    !battle.Q<Label>("bossTitle").text.Contains("/") && !battle.Q<Label>("bossTitle").text.Contains("%"),"no numeric boss health");
+                Require(battle.Q("bossShieldWrap").resolvedStyle.display!=DisplayStyle.None && battle.Q("bossShieldBar").style.width.value.value>99,"blue shield visible");
                 Require(battle.Q("healTrack")==null && battle.Q("healBar")==null && battle.Q("bossCue")==null &&
                     battle.Q("hints")==null && battle.Q("bindings")==null && battle.Q("shortcuts")==null,"no center bar, boss tips or shortcuts");
                 LeviathanCheck.CaptureFrame(H.eye,"BeforeDeath");
+                var printer=(Component)typeof(MemoryTerminal).GetProperty("Printer",Private).GetValue(terminal);
+                var hatch=printer.GetComponentInChildren<DeviceRig>(true).transform.Find("Hatch");
+                float DoorAngle()=>Quaternion.Angle(hatch.localRotation,Quaternion.identity);
                 H.StartCoroutine(FatalHit());
                 for(int i=0;i<5 && H.health>0;i++)yield return null;
                 Require(H.health<=0,"fatal hit");
-                double until=EditorApplication.timeSinceStartup+45;
+                double until=EditorApplication.timeSinceStartup+90;
                 float fatal=Time.unscaledTime;
                 bool glitch=false,closed=false,opening=false;
                 while((H.health<=0 || H.Frozen) && EditorApplication.timeSinceStartup<until)
                 {
                     float dt=Time.unscaledTime-fatal;
                     if(!glitch && dt>.25f){LeviathanCheck.CaptureFrame(H.eye,"Glitch");glitch=true;}
-                    if(H.health>0 && !closed && dt>H.balance.死亡故障时长+1.04f)
+                    if(H.health>0 && !closed && DoorAngle()<1)
                     {
                         Require(dt>=H.balance.死亡故障时长,"death interval");
-                        LeviathanCheck.CaptureFrame(H.eye,"Closed");
+                        // 同步读回屏幕可能跳过整段开门动画，直接检查真实门轴。
                         closed=true;
                     }
-                    if(closed && !opening && dt>H.balance.死亡故障时长+1.53f)
+                    if(closed && !opening && DoorAngle()>5 && DoorAngle()<110)
                     {
-                        LeviathanCheck.CaptureFrame(H.eye,"Opening");
                         opening=true;
                     }
                     yield return null;
                 }
-                Require(glitch && closed && opening && !H.Frozen,"recovery timeline");
+                Require(glitch && closed && opening && !H.Frozen && DoorAngle()>110,$"recovery timeline glitch={glitch} closed={closed} opening={opening} frozen={H.Frozen} elapsed={Time.unscaledTime-fatal} hp={H.health}");
                 LeviathanCheck.CaptureFrame(H.eye,"Open");
                 Require((string)typeof(HunterHUD).GetField("spokenText",Private).GetValue(hud)==BossSpeech.Load().出舱.台词,"Sonny after door opens");
                 yield return null;
@@ -283,9 +314,10 @@ namespace DarkWoods.EditorTools
                 for(int i=0;i<10;i++)yield return null;
                 whale=Object.FindFirstObjectByType<Leviathan>();
                 Require(whale && whale.Alive && whale.PhaseIndex==0,"retry from first phase");
+                Require(whale.State!=Leviathan.Stage.入场 && !H.cinematic,"retry skips arrival");
                 var authored=H.arena.library.港区利维坦;
-                Require(whale.配置.Count==1 && whale.Life==authored.阶段[0].核心生命 &&
-                    JsonUtility.ToJson(whale.CurrentPhase)==JsonUtility.ToJson(authored.阶段[0]),"only authored opening phase in port");
+                Require(whale.配置==authored && authored.Count>=3 && whale.Life==authored.阶段[0].核心生命 &&
+                    JsonUtility.ToJson(whale.CurrentPhase)==JsonUtility.ToJson(authored.阶段[0]),"port uses all independent phases");
                 H.tuning=true;
                 yield return null;
                 var options=battle.panel.visualTree.Q<ScrollView>("options");
@@ -300,9 +332,8 @@ namespace DarkWoods.EditorTools
                 {
                     if(!checkedBuoys && whale.State==Leviathan.Stage.上浮)
                     {
-                        var missiles=(System.Collections.IList)typeof(Leviathan).GetField("missiles",Private).GetValue(whale);
                         var hatchlings=(System.Collections.IList)typeof(Leviathan).GetField("hatchlings",Private).GetValue(whale);
-                        Require(missiles.Count==whale.CurrentPhase.蓝光数量 && hatchlings.Count==0,"port keeps homing volleys");
+                        Require(hatchlings.Count==whale.CurrentPhase.蓝光数量,"port hatches surviving pods");
                         checkedBuoys=true;
                     }
                     H.health=100;
@@ -319,15 +350,15 @@ namespace DarkWoods.EditorTools
                 Move(new Vector3(123,.15f,lane));
                 yield return null;
                 var eye=(GameObject)typeof(Leviathan).GetField("eye",Private).GetValue(whale);
-                H.slot=1;H.guard=true;
+                H.slot=1;H.guard=true;H.stamina=H.balance.体力上限;
                 H.eye.transform.LookAt(eye.transform);
                 typeof(Leviathan).GetMethod("TickLaser",Private).Invoke(whale,new object[]{whale.Shield+.1f});
                 Require(whale.State==Leviathan.Stage.僵直,"port reflection");
-                // Only the transient clone gets a second phase.
+                // Use a short second phase with two test guards in the transient clone.
                 whale.配置=Object.Instantiate(whale.配置);
                 var openingStage=whale.CurrentPhase;
                 whale.配置.阶段=new[]{openingStage,new LeviathanPhase{
-                    核心生命=81,入场等待=.12f,阶段名="测试",水柱数量=3,破盾所需累计反射秒数=4,
+                    核心生命=81,入场等待=.12f,阶段名="测试",水柱覆盖率=2,破盾所需累计反射秒数=4,
                     开场召唤=new[]{new Group{怪物=H.arena.library.Get("标准巡逻机器人"),数量=2}},
                     召唤点=new[]{new Vector3(7,0,8),new Vector3(-7,0,8)}}};
                 H.slot=0;H.guard=false;
@@ -341,7 +372,7 @@ namespace DarkWoods.EditorTools
                 Require(units.Count==1 && whale.State==Leviathan.Stage.护卫,"wait for last guard");
                 Object.Destroy(units[0].gameObject);
                 for(int i=0;i<40 && whale.State!=Leviathan.Stage.水圈;i++)yield return null;
-                Require(whale.State==Leviathan.Stage.水圈 && rings.Count==3,"phase two attacks after guards");
+                Require(whale.State==Leviathan.Stage.水圈 && rings.Count>0 && whale.CurrentPhase.水柱覆盖率==2,"phase two attacks after guards");
                 whale.CurrentPhase.水柱伤害=0;
                 whale.CurrentPhase.蓝光数量=0;
                 whale.CurrentPhase.预警线最大纵向偏移=0;
@@ -356,7 +387,7 @@ namespace DarkWoods.EditorTools
                 Require(whale.State==Leviathan.Stage.激光,"second beam at emergence");
                 Move(new Vector3(123,.15f,secondLane));
                 yield return null;
-                H.slot=1;H.guard=true;H.eye.transform.LookAt(eye.transform);
+                H.slot=1;H.guard=true;H.stamina=H.balance.体力上限;H.eye.transform.LookAt(eye.transform);
                 typeof(Leviathan).GetMethod("TickLaser",Private).Invoke(whale,new object[]{whale.Shield+.1f});
                 H.slot=0;H.guard=false;
                 typeof(Hunter).GetMethod("CastWeaponRay",Private).Invoke(H,new object[]{false,H.Weapon,2000f});

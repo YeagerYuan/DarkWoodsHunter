@@ -29,8 +29,8 @@ namespace DarkWoods.EditorTools
                 if(!(script.isExpanded=EditorGUILayout.Foldout(script.isExpanded,title,true)))continue;
                 var arr=script.FindPropertyRelative("各阶段");
                 bool whale=title==nameof(BossSpeaker.利维坦);
-                if(whale)EditorGUILayout.HelpBox("第一阶段和击败台词与修普诺斯港共用。第二、三阶段只在独立关播放。",MessageType.Info);
-                int count=whale ? LeviathanSettings.StandalonePhaseCount :
+                if(whale)EditorGUILayout.HelpBox("各阶段和击败台词由独立关与修普诺斯港共用。",MessageType.Info);
+                int count=whale ? Mathf.Max(1,LeviathanEditor.Shared?.Count??arr.arraySize) :
                     Mathf.Max(1,EditorGUILayout.DelayedIntField("台词阶段数",arr.arraySize));
                 int before=arr.arraySize;
                 if(!whale || before<count)arr.arraySize=count;

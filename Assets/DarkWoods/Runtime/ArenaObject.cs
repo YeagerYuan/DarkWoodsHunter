@@ -20,8 +20,15 @@ namespace DarkWoods
         public int LooseCount => 类型==Role.急救包?1:类型==Role.弹射浮台?(stock==2?1:12):Mathf.Max(1,散落数量);
         public bool IsBox => 类型==Role.弹药桌 || 类型==Role.搜索容器;
         public string 容器名称;
-        public string ActionText => IsBox ? "搜索"+(类型==Role.弹药桌 ? "补给台" : string.IsNullOrEmpty(容器名称) ? "物资箱" : 容器名称)
+        public string ActionText => IsBox ? SearchLabel()
             : 类型==Role.武器拾取 ? "拾取武器" : "拾取 "+LooseKind.Label()+" ×"+LooseCount;
+        string SearchLabel()
+        {
+            if(类型==Role.弹药桌)return "搜索补给台";
+            string label=string.IsNullOrEmpty(容器名称)?"物资箱":容器名称;
+            if(!TryGetComponent<LootContainer>(out var box) || !box.Opened)return "搜索"+label;
+            return "查看"+label+(box.Inventory.items.Count==0?"（已取空）":"（已开启）");
+        }
         Renderer[] pickupRenderers;
         bool needsRendererAim;
         void Awake()

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c9a7c4d20975b93478bb6fab13641b54, type: 3}
   m_Name: "\u6E38\u620F\u8D44\u6E90"
   m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.GameLibrary
-  港区利维坦: {fileID: 11400000, guid: f9dfc59cf1ed0fb4c90058c69d4c07f6, type: 2}
+  港区利维坦: {fileID: 11400000, guid: a0ab974e4f60f9844a5c51ef820dfd53, type: 2}
   利维坦白模: {fileID: 2100000, guid: d7d693c4b18b69b4c924e8f4593eda0c, type: 2}
   "\u73A9\u5BB6": {fileID: 11400000, guid: b420ca0be8a6b674abbfcf4a3b176f89, type: 2}
   "\u602A\u7269":
@@ -94,6 +94,7 @@ MonoBehaviour:
   - Trial_LamentStone
   - "\u5173\u5361\u4E00"
   - "利维坦"
+  - "修普诺斯塔"
   "\u81EA\u5EFA\u5173\u5361\u8DEF\u5F84":
   - "Assets/DarkWoods/Game/Scenes/\u65B0\u624B\u6559\u7A0B\u5173.unity"
   - "Assets/DarkWoods/Game/Scenes/\u65B0\u624B\u6559\u7A0B\u5173_\u5DE8\u6784\u7248.unity"

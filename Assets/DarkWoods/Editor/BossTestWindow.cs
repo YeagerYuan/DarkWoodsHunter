@@ -39,7 +39,7 @@ namespace DarkWoods.EditorTools
             profile.health=EditorGUILayout.IntSlider("初始生命",profile.health,1,BossTestLoadout.MaxInitialHealth);
             if(profile.health>balance.生命上限)
                 EditorGUILayout.HelpBox($"本次试战生命上限临时提高到 {profile.health}，记忆体回血和复活均按此值恢复。",MessageType.Info);
-            int stages=Stages[boss];
+            int stages=boss==1 ? Mathf.Max(1,LeviathanEditor.Shared?.Count??1) : Stages[boss];
             profile.phase=stages>1 ? EditorGUILayout.IntSlider("起始阶段",profile.phase,1,stages) : 1;
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("枪械槽位    /    近战刀始终保留",EditorStyles.boldLabel);

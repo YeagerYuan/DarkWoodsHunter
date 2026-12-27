@@ -16,8 +16,18 @@ namespace DarkWoods
 
         public float Offset(float gateX)=>gateX-dimensions.Radius;
 
-        internal void OpenEntrance(float halfWidth)
+        internal void OpenEntrance(float halfWidth,float jointX)
         {
+            // 只裁港区实例的东沿。网格与碰撞都在底板下，西沿和南北宽度保持不动。
+            var floor=transform.Find("铸造井底板");
+            var size=floor.localScale;
+            var center=floor.localPosition;
+            float west=center.x-size.x*.5f;
+            size.x=jointX-west;
+            center.x=(west+jointX)*.5f;
+            floor.localScale=size;
+            floor.localPosition=center;
+
             var wall=transform.Find("井壁 03");
             float length=wall.localScale.x*.5f-halfWidth;
             wall.gameObject.SetActive(false);

@@ -62,13 +62,22 @@ namespace DarkWoods
         }
 
         GUIStyle waitLabel;
+        GUIContent waitMessage;
         void OnGUI()
         {
-            if (Loading && WaitingForMemory)
-                {
-                waitLabel ??= new GUIStyle(GUI.skin.box){font=HunterHUD.UiFont,fontSize=16,alignment=TextAnchor.MiddleCenter,wordWrap=true};
-                GUI.Box(new Rect(12,22,Mathf.Min(Screen.width-24,600),56),"系统内存紧张，灰潮港暂停加载。释放内存后会自动继续。",waitLabel);
-            }
+            if (!Loading || !WaitingForMemory || Event.current.type != EventType.Repaint) return;
+            waitLabel ??= new GUIStyle
+            {
+                font = HunterHUD.UiFont, fontSize = 16, alignment = TextAnchor.MiddleCenter,
+                wordWrap = true, normal = { textColor = EndflowerUI.Ivory }
+            };
+            waitMessage ??= new GUIContent("系统内存紧张，灰潮港暂停加载。释放内存后会自动继续。");
+            float width = Mathf.Min(Screen.width - 24, 600);
+            if (width <= 32) return;
+            float height = Mathf.Max(56, waitLabel.CalcHeight(waitMessage, width - 32) + 16);
+            GUI.DrawTexture(new Rect(12, 22, width, height), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, EndflowerUI.ObsidianPanel, 0, 0);
+            GUI.DrawTexture(new Rect(12, 22, 3, height), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, EndflowerUI.WarnAmber, 0, 0);
+            GUI.Label(new Rect(28, 22, width - 32, height), waitMessage, waitLabel);
         }
 
         readonly struct MeshSlot

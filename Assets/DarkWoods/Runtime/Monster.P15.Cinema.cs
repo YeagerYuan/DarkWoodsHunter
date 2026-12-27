@@ -282,6 +282,7 @@ namespace DarkWoods
                 }
                 if(!burst && t>=0)
                 {
+                    DeathBlast.Play(crown+Vector3.up*.7f,false,2.2f);
                     StartCoroutine(FurnaceRupture());
                     Vent(12.5f,1.45f,200,11.6f,true);
                     fragments.Burst(true);

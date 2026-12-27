@@ -27,13 +27,20 @@ namespace DarkWoods
         RectTransform ImageAt(Transform parent,string name,Vector2 anchor,Vector2 position,Vector2 size,Sprite sprite){
             var obj=new GameObject(name,typeof(RectTransform),typeof(Image));
             var rect=obj.GetComponent<RectTransform>();rect.SetParent(parent,false);rect.anchorMin=rect.anchorMax=anchor;rect.anchoredPosition=position;rect.sizeDelta=size;
-            var graphic=obj.GetComponent<Image>();graphic.sprite=sprite;graphic.color=new Color(1,1,1,.67f);return rect;
+            var graphic=obj.GetComponent<Image>();graphic.sprite=sprite;graphic.color=EndflowerUI.IvorySoft;return rect;
         }
-        GameObject Button(string label,Vector2 position,string control){
+        void Diamond(RectTransform parent,float side,Color color){
+            var rect=ImageAt(parent,"菱形饰片",Vector2.one*.5f,Vector2.zero,Vector2.one*side,null);
+            rect.localRotation=Quaternion.Euler(0,0,45);
+            var graphic=rect.GetComponent<Image>();graphic.color=color;graphic.raycastTarget=false;
+        }
+        GameObject Button(string label,Vector2 position,string control,Color? accent=null){
             var pad=ImageAt(transform,label,new Vector2(1,0),position,new Vector2(66,66),thumb);
+            if(accent.HasValue)pad.GetComponent<Image>().color=accent.Value;
+            Diamond(pad,41,EndflowerUI.ObsidianSoft);
             var text=new GameObject(label,typeof(RectTransform),typeof(Text));var rect=text.GetComponent<RectTransform>();rect.SetParent(pad,false);
             rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
-            var t=text.GetComponent<Text>();t.font=font;t.text=label;t.alignment=TextAnchor.MiddleCenter;t.fontSize=19;t.raycastTarget=false;
+            var t=text.GetComponent<Text>();t.font=font;t.text=label;t.alignment=TextAnchor.MiddleCenter;t.fontSize=19;t.raycastTarget=false;t.color=EndflowerUI.Ivory;
             if(control!=null)pad.gameObject.AddComponent<OnScreenButton>().controlPath="<Gamepad>/"+control;
             return pad.gameObject;
         }
@@ -43,6 +50,7 @@ namespace DarkWoods
             foreach(bool left in new[]{true,false}){
                 var pad=ImageAt(transform,left?"移动摇杆":"视角摇杆",new Vector2(left?0:1,0),new Vector2(left?108:-145,125),Vector2.one*160,background);
                 var handle=ImageAt(pad,"摇杆帽",Vector2.one*.5f,Vector2.zero,Vector2.one*72,thumb);
+                Diamond(handle,12,EndflowerUI.IvorySoft);
                 var stick=handle.gameObject.AddComponent<OnScreenStick>();stick.controlPath=left?"<Gamepad>/leftStick":"<Gamepad>/rightStick";stick.movementRange=53;
             }
             Button("跳",new Vector2(-245,185),"buttonSouth");
@@ -53,7 +61,7 @@ namespace DarkWoods
                 Button("换枪",new Vector2(-153,265),null).AddComponent<Button>().onClick.AddListener(()=>Hunter.Current.CycleSample());return;
             }
             Button("护盾",new Vector2(-153,265),"leftTrigger");Button("蹲",new Vector2(-245,107),"buttonEast");
-            Button("红",new Vector2(-520,47),"dpad/left");Button("蓝",new Vector2(-440,47),"dpad/right");Button("刀",new Vector2(-360,47),"dpad/down");
+            Button("红",new Vector2(-520,47),"dpad/left",EndflowerUI.PolarRed);Button("蓝",new Vector2(-440,47),"dpad/right",EndflowerUI.PolarBlue);Button("刀",new Vector2(-360,47),"dpad/down");
         }
         void OnDestroy(){if(thumb)Destroy(thumb);if(background)Destroy(background);}
     }

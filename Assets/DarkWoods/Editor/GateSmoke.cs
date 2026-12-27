@@ -207,6 +207,38 @@ namespace DarkWoods.EditorTools
             var box = gate.Reward.Chest;
             Check(box && arena.objects.Contains(box.GetComponent<ArenaObject>()) &&
                 Vector3.Distance(box.transform.position, gate.战区中心.position) < .1f, "interactive center chest");
+            Check(box.箱盖 && gate.Reward.宝箱预制体.箱盖 && !box.Opened && !box.Opening &&
+                !gate.Reward.Capture().opened && box.Revealed == 0, "reward starts closed after inventory seeding");
+            var closed = gate.Reward.宝箱预制体.箱盖.localRotation;
+            Check(Quaternion.Angle(box.箱盖.localRotation, closed) < .1f, "lid matches closed prefab pose");
+            var inventory = box.Inventory;
+            var contents = inventory.items.Select(s => (s.kind, s.count, s.cell, s.rounds, s.vertical)).ToArray();
+            bool SameContents() => box.Inventory == inventory &&
+                inventory.items.Select(s => (s.kind, s.count, s.cell, s.rounds, s.vertical)).SequenceEqual(contents);
+            h.Search(box);
+            Check(h.bag && h.Searching == box && box.Opening && SameContents(), "player opens chest without changing loot");
+            var early = gate.Reward.Capture();
+            Check(early.opened && early.revealed == 0, "opened snapshot precedes first revealed cell");
+
+            // 同帧关包，不推进搜索。让箱盖自行走完动画，保留下方的单格搜索断言。
+            h.bag = false;
+            h.Lock(true);
+            bool moved = false;
+            float until = Time.time + .75f;
+            while (Time.time < until)
+            {
+                yield return null;
+                float angle = Quaternion.Angle(box.箱盖.localRotation, closed);
+                if (angle > 1 && angle < 85) moved = true;
+            }
+            var openPose = box.箱盖.localRotation;
+            Check(moved && !h.bag && box.Opened && !box.Opening && Quaternion.Angle(openPose, closed) > 85 &&
+                box.Revealed == 0 && SameContents(), "lid finishes opening after bag closes");
+            h.Search(box);
+            Check(h.bag && h.Searching == box && box.Opened && !box.Opening &&
+                Quaternion.Angle(box.箱盖.localRotation, openPose) < .1f && SameContents(), "reopen does not replay or refill");
+            h.bag = false;
+            h.Lock(true);
             box.SearchFor(.26f);
             box.BeginSearch();
             Check(box.Revealed == 1 && box.Inventory.items.Count == 3, "search and reopen");
@@ -217,6 +249,8 @@ namespace DarkWoods.EditorTools
             gate.Activate(); gate.ResetEncounter(); gate.RestoreCompleted();
             Check(h.health > 0 && gate.Reward.Chest == box && box.Inventory.items.Count == 2 &&
                 !gate.Reward.TryGrant() && completed == 1, "respawn and idempotent completion");
+            Check(box.Opened && !box.Opening && Quaternion.Angle(box.箱盖.localRotation, openPose) < .1f,
+                "respawn keeps the lid open");
             var saved = gate.Reward.Capture();
             Object.Destroy(box.gameObject);
             Object.Destroy(group);
@@ -230,6 +264,9 @@ namespace DarkWoods.EditorTools
             yield return null;
             Check(restored.Reward.Chest.Revealed == 1 && restored.Reward.Chest.Inventory.items.Count == 2 &&
                 back.GetComponentsInChildren<PassageDoor>().All(d => d.FullyOpen) && Living().Length == 0, "restore remaining only");
+            var restoredChest = restored.Reward.Chest;
+            Check(restoredChest.Opened && !restoredChest.Opening &&
+                Quaternion.Angle(restoredChest.箱盖.localRotation, openPose) < .1f, "restored chest skips lid animation");
             var training = new GameObject("训练").AddComponent<MonsterGate>();
             training.等待外部达成 = true;
             training.Activate();
@@ -254,6 +291,20 @@ namespace DarkWoods.EditorTools
                 Check(boss.TryGrant() && boss.Chest && !boss.TryGrant(), id + " once");
             }
             Check(Object.FindObjectsByType<LootContainer>(FindObjectsSortMode.None).Length == 3, "exact chest count");
+
+            var table = new GameObject("弹药桌回归");
+            var supply = table.AddComponent<ArenaObject>();
+            supply.类型 = Role.弹药桌;
+            supply.无限供应 = true;
+            var ammo = table.AddComponent<LootContainer>();
+            h.Search(ammo);
+            ammo.Inventory.items.RemoveAll(s => s.kind == Item.红弹);
+            h.Search(ammo);
+            Check(!ammo.Opening && !ammo.Opened && ammo.Inventory.CountStorage(Item.红弹) == 60 &&
+                ammo.Inventory.CountStorage(Item.蓝弹) == 60, "ammo table resupplies without chest animation");
+            h.bag = false;
+            h.Lock(true);
+            Object.Destroy(table);
 
             // 验证同波次同点位依次出怪：前一只移开让位后再刷下一只，避免模型重叠。
             var drone = AssetDatabase.LoadAssetAtPath<MonsterData>("Assets/DarkWoods/Game/Data/标准巡逻机器人.asset");

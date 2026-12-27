@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Collections;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -18,6 +20,25 @@ namespace DarkWoods
         }
         static readonly Dictionary<string,Part[]> library=new();
         static Material steel;
+        sealed class Geometry
+        {
+            public Part part;
+            public Vector3[] vertices, normals;
+            public Color32[] colors;
+            public int[] indices;
+            public Part Upload()
+            {
+                if(vertices.Length>0)
+                {
+                    var m=new Mesh{name=part.name,indexFormat=vertices.Length>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+                    m.vertices=vertices;m.normals=normals;m.colors32=colors;m.triangles=indices;
+                    m.UploadMeshData(true);
+                    part.mesh=m;
+                }
+                else part.mesh=new Mesh{name=part.name};
+                return part;
+            }
+        }
         Part[] parts;
         Transform[] nodes;
         public Transform Lens { get; private set; }
@@ -26,19 +47,17 @@ namespace DarkWoods
         float offset;
         Color last;
         MaterialPropertyBlock properties;
-        static Part[] Load(string key)
+        // Decode managed arrays off-thread. Unity objects and uploads stay on the main thread.
+        static Geometry[] Decode(string key,byte[] bytes)
         {
-            if(library.TryGetValue(key,out var items) && items[0].mesh)return items;
-            var source=Resources.Load<TextAsset>(key);
-            if(!source)return null;
-            using var r=new BinaryReader(new MemoryStream(source.bytes,false));
+            using var r=new BinaryReader(new MemoryStream(bytes,false));
             if(r.ReadInt32()!=0x52494731)throw new InvalidDataException(key);
-            items=new Part[r.ReadInt32()];
+            var items=new Geometry[r.ReadInt32()];
             int frames=r.ReadInt32();
             Vector3 XYZ()=>new(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
             for(int i=0;i<items.Length;i++)
             {
-                var part=items[i]=new Part{parent=r.ReadInt32(),name=r.ReadString(),keys=new Pose[frames]};
+                var part=new Part{parent=r.ReadInt32(),name=r.ReadString(),keys=new Pose[frames]};
                 for(int k=0;k<frames;k++)
                     part.keys[k]=new Pose(XYZ(),new Quaternion(r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),r.ReadSingle()));
                 int n=r.ReadInt32(),count=r.ReadInt32();
@@ -50,12 +69,48 @@ namespace DarkWoods
                 }
                 var indices=new int[count];
                 for(int j=0;j<count;j++)indices[j]=r.ReadInt32();
-                var m=part.mesh=new Mesh{name=part.name,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
-                m.vertices=positions;m.normals=normals;m.colors32=colors;m.triangles=indices;
-                m.UploadMeshData(true);
+                items[i]=new Geometry{part=part,vertices=positions,normals=normals,colors=colors,indices=indices};
             }
-            library[key]=items;
             return items;
+        }
+        internal static bool Ready(string key)=>library.TryGetValue(key,out var items) && items[0].mesh;
+        internal static IEnumerator Prepare(string key)
+        {
+            if(Ready(key))yield break;
+            var request=Resources.LoadAsync<TextAsset>(key);
+            yield return request;
+            if(request.asset is not TextAsset asset || Ready(key))yield break;
+            var bytes=asset.bytes;
+            var task=Task.Run(()=>Decode(key,bytes));
+            while(!task.IsCompleted)yield return null;
+            var data=task.GetAwaiter().GetResult();
+            var parts=new Part[data.Length];
+            try
+            {
+                for(int i=0;i<parts.Length;i++)
+                {
+                    if(Ready(key))yield break;
+                    parts[i]=data[i].Upload();
+                    data[i]=null;
+                    if(i+1<parts.Length)yield return null;
+                }
+                library[key]=parts;
+            }
+            finally
+            {
+                if(!library.TryGetValue(key,out var cached) || cached!=parts)
+                    foreach(var part in parts)if(part!=null && part.mesh)Destroy(part.mesh);
+            }
+        }
+        static Part[] Load(string key)
+        {
+            if(Ready(key))return library[key];
+            var source=Resources.Load<TextAsset>(key);
+            if(!source)return null;
+            var data=Decode(key,source.bytes);
+            var parts=new Part[data.Length];
+            for(int i=0;i<parts.Length;i++)parts[i]=data[i].Upload();
+            return library[key]=parts;
         }
         public static MarineRig Create(Transform parent,string key)
         {

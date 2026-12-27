@@ -8,7 +8,16 @@ namespace DarkWoods
     public enum Shot { 直线, 空中追踪, 机械鼠, 领域, 近战 }
     [Serializable] public class AttackChoice { public float 权重=1, 冷却, 弹速倍率=1, 预警=-1; }
     [Serializable] public class Emitter { public string 名称; public Vector3 挂点; public Shot 弹种; public float 速度=6.5f, 转向=120, 间隔=.3f; public int 数量=1; public int 极性=-1; }
-    [Serializable] public class Step { public string 发射器; public bool 并行; public float 延迟, 倍速=1; public int 数量; }
+    [Serializable] public class Step
+    {
+        public string 发射器;
+        public bool 并行;
+        public float 延迟, 倍速=1;
+        public int 数量;
+        // 旧序列默认仍是发射器。只有巴贝奇可以在时间线上插入召唤。
+        [HideInInspector] public bool 召唤敌人;
+        [HideInInspector] public MonsterData 怪物;
+    }
     [Serializable] public class Phase
     {
         public int 轮数=2;

@@ -55,7 +55,9 @@ namespace DarkWoods
     public class GateWave
     {
         public string 名称;
-        [Tooltip("上一波清空后才接受该事件。自动表示清空后立即生成。")] public WaveCondition 开始条件 = new();
+        [Min(0), Tooltip("上一波清空后、下一波生成前的休息时间。首波忽略，0 表示立即衔接。")]
+        public float 整备秒数;
+        [Tooltip("上一波清空后才接受该事件。自动表示整备结束后出怪。")] public WaveCondition 开始条件 = new();
         [Tooltip("本波只生成这里列出的怪物。出生位置可重复使用。")]
         public List<GateGroup> 怪物清单 = new();
     }
@@ -105,6 +107,8 @@ namespace DarkWoods
         readonly List<SpawnQueue> spawnQueues = new();
         Arena arena;
         bool started, initialized, nextSignaled;
+        float readyAt;
+        internal bool Resting => readyAt > Time.time;
         WaveCondition waiting;
         static bool Alive(Monster monster) => monster && monster.health > 0;
 
@@ -239,6 +243,7 @@ namespace DarkWoods
         void StopWaves()
         {
             externalMet = false;
+            readyAt = 0;
             spawnQueues.Clear();
             foreach (var m in living)
                 if (m) { m.CleanupSummons(); m.health = 0; m.gameObject.SetActive(false); Destroy(m.gameObject); }
@@ -321,6 +326,11 @@ namespace DarkWoods
             TickSpawnQueues();
             if (living.Exists(Alive) || HasPendingSpawns) return;
             if (!arena && !等待外部达成) return;
+            if (WavesStarted > 0 && WavesStarted < TotalWaves && 波次[WavesStarted].整备秒数 > 0)
+            {
+                if (readyAt == 0) readyAt = Time.time + 波次[WavesStarted].整备秒数;
+                if (Resting) return;
+            }
             if (WavesStarted >= TotalWaves)
             {
                 if (等待外部达成 && !externalMet) return;
@@ -613,6 +623,7 @@ namespace DarkWoods
             int total = TotalWaves;
             if (!arena || WavesStarted >= total) return;
             nextSignaled = false;
+            readyAt = 0;
             int waveNumber = ++WavesStarted;
             living.Clear();
             spawnQueues.Clear();

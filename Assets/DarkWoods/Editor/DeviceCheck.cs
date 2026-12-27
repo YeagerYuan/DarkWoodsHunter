@@ -8,6 +8,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using Object = UnityEngine.Object;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.UIElements;
 
 namespace DarkWoods.EditorTools
 {
@@ -23,6 +24,13 @@ namespace DarkWoods.EditorTools
 
         public static void Port() => Start("修普诺斯港");
         public static void Sea() => Start("利维坦");
+
+        public static void Storm()
+        {
+            if(!Application.isBatchMode)return;
+            SessionState.SetBool(Key+".Storm",true);
+            Start("修普诺斯港");
+        }
 
         static void Start(string scene)
         {
@@ -47,7 +55,8 @@ namespace DarkWoods.EditorTools
                 {
                     if (type == LogType.Exception || type == LogType.Error) errors++;
                 };
-                steps = scene == "利维坦" ? Pods() : Terminals();
+                steps = scene == "利维坦" ? Pods() : SessionState.GetBool(Key+".Storm",false) ? StormCheck() : Terminals();
+                SessionState.EraseBool(Key+".Storm");
                 EditorApplication.update += Tick;
             };
         }
@@ -153,6 +162,156 @@ namespace DarkWoods.EditorTools
             Check(molecule.gameObject.activeInHierarchy && Quaternion.Angle(hatch.localRotation,Quaternion.identity)<.5f,"closed after leaving");
         }
 
+        static IEnumerator StormCheck()
+        {
+            var dev=Hero.GetComponent<DevDebugController>();
+            Check(dev.TestAtTerminal(1,new BossTestLoadout{health=5000,phase=3}),"port test entry");
+            for(int i=0;i<12;i++)yield return null;
+            var deck=Object.FindFirstObjectByType<LeviathanDeck>();
+            Check(deck && deck.mainDeck && deck.mainDeck.enabled &&
+                Object.FindObjectsByType<BoxCollider>(FindObjectsSortMode.None).Count(x=>x.name=="主甲板")==1,"one active synchronized deck");
+            var source=deck.transform.parent.Find("实景 · 港区原件");
+            Check(source && !source.gameObject.activeSelf && source.Find("主甲板").GetComponent<MeshRenderer>().sharedMaterial==
+                  deck.mainDeck.GetComponent<MeshRenderer>().sharedMaterial,"port hull material preserved");
+            var supplies=deck.GetComponentsInChildren<ArenaObject>();
+            Check(supplies.Length>0 && supplies.All(x=>Hero.arena.objects.Contains(x)),"synchronized supplies registered");
+            var sky=RenderSettings.skybox;
+            var fog=RenderSettings.fogColor;
+            var sun=RenderSettings.sun;
+            var sunAngle=sun?sun.transform.rotation:Quaternion.identity;
+            var sunPower=sun?sun.intensity:0;
+            bool ClearWeather()=>RenderSettings.skybox==sky && RenderSettings.fogColor==fog &&
+                (!sun || (Quaternion.Angle(sunAngle,sun.transform.rotation)<.01f && Mathf.Approximately(sun.intensity,sunPower)));
+            Hero.eye.farClipPlane=280;
+            float range=Hero.eye.farClipPlane;
+            var cam=Hero.eye;
+            Check(!GameObject.Find("利维坦 · 海上风暴"),"no weather on gangway");
+            Move(new Vector3(111,.13f,1));
+            for(int i=0;i<10;i++)yield return null;
+            var w=Object.FindFirstObjectByType<Leviathan>();
+            Check(w && w.PhaseIndex==2 && w.CurrentPhase.跨船跃击 && w.配置==LeviathanEditor.Shared,"phase three direct from port test");
+            Hero.enabled=false;
+            Hero.GetComponent<CharacterController>().enabled=false;
+            Hero.transform.position=w.transform.TransformPoint(-4,.12f,1);
+            Hero.health=10000;
+            Hero.guard=false;
+            w.配置=Object.Instantiate(w.配置);
+            object Call(string key,params object[] values)=>typeof(Leviathan).GetMethod(key,Private).Invoke(w,values);
+            T Read<T>(string name)=>(T)typeof(Leviathan).GetField(name,Private).GetValue(w);
+            void Set(string name,object value)=>typeof(Leviathan).GetField(name,Private).SetValue(w,value);
+            Call("BeginPhase",0);
+            var c=w.CurrentPhase;
+            c.入场等待=90;
+            c.预警线最大纵向偏移=0;
+            c.激光预警=.4f;
+            c.激光持续=8;
+            c.上浮时间=3;
+            c.蓝光数量=0;
+            c.水柱覆盖率=0;
+            c.激光伤害=10;
+            c.反射体力门槛=60;
+            for(int i=0;i<55;i++)yield return null;
+            Check(RenderSettings.skybox!=sky && RenderSettings.fogColor!=fog && cam.farClipPlane>range,"storm and camera after entry");
+            Call("MarkDeck");
+            Check(w.State==Leviathan.Stage.浮出 && Read<List<GameObject>>("marks").Count==0,"zero skips all water waves");
+            Call("Launch");
+            var eye=Read<GameObject>("eye").transform;
+            void View(string name,Vector3 from,Vector3 look)
+            {
+                cam.transform.position=w.transform.TransformPoint(from);
+                cam.transform.LookAt(w.transform.TransformPoint(look));
+                LeviathanCheck.CaptureFrame(cam,name,1344,756);
+            }
+            while(w.State==Leviathan.Stage.上浮)yield return null;
+            while(Read<float>("left")>.13f)yield return null;
+            View("StormTower",new(-11,1.68f,-5),new(29,7,27));
+            View("StormDeck",new(-10,1.68f,-2.5f),new(32,6,4));
+            View("StormCrane",new(-13.7f,1.68f,-15),new(34,6,8));
+            View("StormPort",new(-13.8f,1.68f,-20),new(30,4,13));
+            View("StormWake",new(-14.5f,1.68f,-5.5f),new(34,4,18));
+            View("StormPier",new(-12,1.68f,0),new(34,6,-11));
+            View("StormSky",new(-10,1.68f,-2.5f),new(32,23,-2));
+            View("StormBow",new(-3,1.73f,13),new(34,9,-8));
+            while(w.State==Leviathan.Stage.预警)yield return null;
+            View("StormBeam",new(-3,1.68f,13),new(34,11,0));
+            View("StormInside",new(-4,1.68f,1),new(34,11,0));
+            Check(w.State==Leviathan.Stage.激光,"port laser");
+            Hero.guard=true;Hero.slot=1;
+            cam.transform.LookAt(eye);
+            float max=Hero.balance.体力上限;
+            foreach(float pct in new[]{59f,60f,61f})
+            {
+                Hero.stamina=max*pct/100;
+                float before=Hero.health, shield=w.Shield;
+                Set("nextHit",0f);
+                Call("TickLaser",.12f);
+                Check(pct<=60 ? Hero.health<before && w.Shield==shield : Hero.health==before && w.Shield<shield,
+                    "threshold "+pct+"% hp="+Hero.health+" shield="+w.Shield);
+            }
+            var battle=(VisualElement)typeof(HunterHUD).GetField("battle",Private).GetValue(Hero.GetComponent<HunterHUD>());
+            for(int i=0;i<6;i++)yield return null;
+            var bar=battle.Q("bossShieldBar");
+            Check(bar!=null && battle.Q("bossShieldWrap").resolvedStyle.display!=DisplayStyle.None && bar.style.width.value.value>0 && bar.style.width.value.value<100 &&
+                bar.parent.worldBound.yMin>=battle.Q("bossLife").parent.worldBound.yMax-.5f,"separate lower shield bar");
+            Hero.guard=false;
+            Call("BeginPhase",2);
+            c=w.CurrentPhase;
+            c.激光预警=.3f;
+            c.上浮时间=1;
+            c.激光持续=5;
+            Call("Launch");
+            while(w.State==Leviathan.Stage.上浮 || w.State==Leviathan.Stage.预警)yield return null;
+            while(w.State==Leviathan.Stage.激光 && Read<float>("left")>c.激光持续*.5f)yield return null;
+            Check(w.State==Leviathan.Stage.激光 && Mathf.Abs(eye.parent.localPosition.x)<6,
+                $"crossing in port {w.State} x={eye.parent.localPosition.x:F2} left={Read<float>("left"):F2}");
+            View("StormCross",new(0,1.68f,0),eye.parent.localPosition);
+            Move(w.transform.TransformPoint(-35,.15f,1));
+            for(int i=0;i<3;i++)yield return null;
+            Check(ClearWeather() && Mathf.Approximately(cam.farClipPlane,range),"restore outside battle area");
+            Move(w.transform.TransformPoint(-2,.15f,1));
+            for(int i=0;i<10;i++)yield return null;
+            Check(RenderSettings.skybox!=sky && cam.farClipPlane>range,"storm on return");
+            Call("BeginPhase",0);
+            c=w.CurrentPhase;
+            c.浮标总数=2;
+            c.蓝光数量=0;
+            c.浮出时间=.2f;
+            Call("Surface");
+            while(w.State==Leviathan.Stage.浮出)yield return null;
+            var pods=Read<Dictionary<Collider,float>>("buoys");
+            var west=pods.Keys.Single(p=>p.transform.localPosition.x<0);
+            west.transform.localPosition=new Vector3(-27,7,9);
+            cam.transform.position=w.transform.TransformPoint(-14,1.68f,9);
+            cam.transform.LookAt(west.transform);
+            Physics.SyncTransforms();
+            var wall=GameObject.Find("首领战 · 封锁来路").GetComponent<Collider>();
+            Check(wall.enabled && wall.Raycast(new Ray(cam.transform.position,cam.transform.forward),out _,20),"physical west boundary in shot path");
+            Hero.slot=0;
+            typeof(Hunter).GetMethod("CastWeaponRay",Private).Invoke(Hero,new object[]{false,Hero.Weapon,20f});
+            Check(!west.enabled && pods.Count==1 && Read<List<Monster>>("hatchlings").Count==1,"west pod hit across closed boundary");
+            Call("BeginPhase",0);
+            var bounds=(Rect)Call("WaterBounds");
+            Check(Mathf.Abs(bounds.yMin+26.6f)<.05f && Mathf.Abs(bounds.yMax-34.1f)<.05f,
+                "open weather deck "+bounds);
+            c.水柱覆盖率=100;
+            c.水柱半径=.1f;
+            c.水柱伤害=0;
+            c.水柱预警=.5f;
+            c.水柱持续=.6f;
+            c.水柱波数=1;
+            Call("MarkDeck");
+            var rings=Read<List<GameObject>>("marks");
+            Check(rings.Count>100 && rings.All(x=>x.transform.localPosition.z>=bounds.yMin-.01f),
+                $"full deck {rings.Count} circles outside stern");
+            while(w.State==Leviathan.Stage.水圈)yield return null;
+            Check(w.State==Leviathan.Stage.喷发,"full coverage erupts");
+            while(w.State==Leviathan.Stage.喷发)yield return null;
+            Check(rings.Count==0,"full wave clears");
+            w.gameObject.SetActive(false);
+            yield return null;
+            Check(ClearWeather() && Mathf.Approximately(cam.farClipPlane,range),"restore port and camera on exit");
+        }
+
         static IEnumerator Pods()
         {
             var w = Object.FindFirstObjectByType<Leviathan>();
@@ -178,7 +337,17 @@ namespace DarkWoods.EditorTools
             Check(b.Length==6 && buoys.Count==30 && buoys.All(x=>Rig(x.Key)), "30 pods, 6 targets");
             Check(Rig(b[0]).GetComponentInChildren<MeshFilter>().sharedMesh==Rig(white).GetComponentInChildren<MeshFilter>().sharedMesh,
                 "two finishes share mesh");
-            Check(!(bool)Call("Strike",white,1,99f) && !(bool)Call("Strike",b[0],0,99f),"ignore decoy and wrong color");
+            var units=(List<Monster>)typeof(Leviathan).GetField("hatchlings",Private).GetValue(w);
+            var mistakes=buoys.Where(x=>x.Value==0 && x.Key!=white).Take(2).Select(x=>x.Key).ToArray();
+            Check(!(bool)Call("Strike",white,2,99f) && white.enabled && !(bool)Call("Strike",b[0],0,99f),"ignore blade and wrong color");
+            for(int gun=0;gun<=1;gun++)
+            {
+                var target=mistakes[gun];
+                Call("Strike",target,gun,99f);
+                Call("Strike",target,1-gun,99f);
+                Check(!target.enabled && !buoys.ContainsKey(target) && units.Count==gun+1 &&
+                    target.GetComponentInChildren<LineRenderer>() && units[gun].data.种类==phase.孵化怪物.种类,"one immediate penalty per white pod, gun "+gun);
+            }
             void Close(string title, Collider c) => Shot(title,Rig(c).transform,new(0,1.23f,5),Vector3.zero,35);
             Close("Pod_blue",b[0]);
             Close("Pod_white",white);
@@ -197,15 +366,18 @@ namespace DarkWoods.EditorTools
             for(int i=0;i<4;i++)yield return null;
             Shot("Pod_blast",blast.transform,new(0,2,-9),Vector3.zero,48);
             for(int i=0;i<64;i++)yield return null;
+            Check(!mistakes[0] && !mistakes[1],"opened whites sink");
             Close("Pod_unlock",b[0]);
             for(int i=0;i<16;i++)yield return null;
             Close("Pod_open",b[0]);
             Check(Rig(b[0]).transform.Find("Petal0").localRotation!=Quaternion.identity &&
                   Rig(white).transform.Find("Petal0").localRotation==Quaternion.identity,"only live pods open");
+            float whiteHeight=white.transform.position.y;
             while(w.State==Leviathan.Stage.拦截)yield return null;
-            yield return null;
-            var units=(List<Monster>)typeof(Leviathan).GetField("hatchlings",Private).GetValue(w);
-            Check(units.Count==5 && !Object.FindFirstObjectByType<DeathBlast>(), "hatching does not count as death");
+            for(int i=0;i<12;i++)yield return null;
+            Check(white && !white.enabled && white.transform.position.y<whiteHeight && white.gameObject.activeInHierarchy,"untouched white sinks visibly without collider");
+            for(int i=0;i<30;i++)yield return null;
+            Check(!white && units.Count==7 && !Object.FindFirstObjectByType<DeathBlast>(), "hatching does not count as death");
             typeof(Monster).GetMethod("ApplyHealthDamage",Private).Invoke(units[0],new object[]{100000f});
             blast=Object.FindFirstObjectByType<DeathBlast>();
             Check(Matches(blast,bank.普通怪),"ordinary enemy blast selection");

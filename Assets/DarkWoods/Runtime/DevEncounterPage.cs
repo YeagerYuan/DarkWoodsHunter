@@ -16,7 +16,7 @@ namespace DarkWoods
             if(!whale || whale.PortDeck || !whale.isActiveAndEnabled || !whale.配置)return false;
             var hud=h.GetComponent<HunterHUD>();
             area.Add(new Label(whale.Alive ? $"利维坦　·　当前第 {whale.PhaseIndex+1} 阶段" : "利维坦　·　已击破"));
-            for(int i=0;i<Mathf.Min(LeviathanSettings.StandalonePhaseCount,whale.配置.Count);i++)
+            for(int i=0;i<whale.配置.Count;i++)
             {
                 int index=i;
                 var phase=whale.配置.阶段[i];

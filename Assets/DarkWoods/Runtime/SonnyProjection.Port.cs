@@ -25,22 +25,24 @@ namespace DarkWoods
             carrier=hunter.GetComponent<CharacterController>();
 
             var ink=font.material;
-            ink.SetColor("_OutlineColor",new Color(.003f,.005f,.009f,1));
+            ink.SetColor("_OutlineColor",EndflowerUI.Obsidian);
             ink.SetFloat("_OutlineWidth",.25f);
             ink.SetFloat("_UnderlayDilate",.28f);
             ink.SetFloat("_UnderlaySoftness",.59f);
-            ink.SetColor("_UnderlayColor",new Color(.003f,.006f,.008f,.98f));
+            ink.SetColor("_UnderlayColor",Shadow(.98f));
             speech.fontSize=36;
             // Feather the light behind the letters only, without a fixed HUD panel.
             const int w=96,h=24;
             halo=new Texture2D(w,h,TextureFormat.RGBA32,false)
                 { name="Sonny · 墨晕",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear };
             var pixels=new Color32[w*h];
+            Color32 tint=EndflowerUI.Obsidian;
             for(int y=0;y<h;y++)for(int x=0;x<w;x++)
             {
                 float dx=Mathf.Min(x,w-1-x)/9f,dy=Mathf.Min(y,h-1-y)/8f;
                 float a=Mathf.SmoothStep(0,1,dx)*Mathf.SmoothStep(0,1,dy);
-                pixels[y*w+x]=new Color32(7,13,20,(byte)(175*a));
+                tint.a=(byte)(175*a);
+                pixels[y*w+x]=tint;
             }
             halo.SetPixels32(pixels);
             halo.Apply(false,true);

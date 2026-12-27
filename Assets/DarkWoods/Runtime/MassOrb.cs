@@ -84,7 +84,7 @@ namespace DarkWoods
             bool hit = false;
             foreach (var candidate in Physics.RaycastAll(origin, direction, distance, -1, QueryTriggerInteraction.Collide))
             {
-                if (candidate.transform.IsChildOf(owner.transform)) continue;
+                if (candidate.transform.IsChildOf(owner.transform) || arena.IsDeckBoundary(candidate.collider)) continue;
                 if (candidate.collider.isTrigger)
                 {
                     var bolt = candidate.collider.GetComponentInParent<EnemyBolt>();
@@ -92,7 +92,8 @@ namespace DarkWoods
                     {
                         if (bolt.kind != Shot.机械鼠 || bolt.polarity != ColorSlot) continue;
                     }
-                    else if (!candidate.collider.GetComponentInParent<ColorSwitch>() && !candidate.collider.GetComponentInParent<Monster>() &&
+                    else if (!candidate.collider.TryGetComponent<NyxTarget>(out _) &&
+                        !candidate.collider.GetComponentInParent<ColorSwitch>() && !candidate.collider.GetComponentInParent<Monster>() &&
                         !candidate.collider.GetComponentInParent<BreakableBarrier>() && !candidate.collider.GetComponentInParent<TrafficCarMonster>() &&
                         !(TrafficNexus.Instance && candidate.transform.IsChildOf(TrafficNexus.Instance.transform))) continue;
                 }

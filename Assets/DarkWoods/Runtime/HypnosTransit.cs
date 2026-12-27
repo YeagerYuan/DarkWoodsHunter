@@ -84,13 +84,15 @@ namespace DarkWoods
             if(!h||h.gameObject.scene.path!=battle)return;
             if(!loaded)
             {
-                if(h.TryGetComponent<HunterHUD>(out var hud))hud.JoinPort(id);
+                if(id!=NyxPortal.Battle && h.TryGetComponent<HunterHUD>(out var hud))hud.JoinPort(id);
                 Apply(h);arena=h.arena;loaded=true;
+                if(arena.Nyx)h.SaveSupplies();
             }
             if(!arena)return;
             if(arena.Boss)sawPillar=true;
             var nexus=TrafficNexus.Instance;
-            bool cleared=id=="P3"?nexus&&nexus.Cleared:sawPillar&&!arena.Boss&&h.health>0;
+            bool cleared=id==NyxPortal.Battle ? arena.Nyx && arena.Nyx.Cleared :
+                id=="P3"?nexus&&nexus.Cleared:sawPillar&&!arena.Boss&&h.health>0;
             if(cleared&&leaveAt<0)
             {
                 leaveAt=Time.unscaledTime+2.5f;
@@ -112,7 +114,8 @@ namespace DarkWoods
         internal static bool TryLeave()
         {
             if(!current||SceneManager.GetActiveScene().path!=current.battle)return false;
-            current.Return(current.leaveAt>=0 || (current.id=="P3" && TrafficNexus.Instance && TrafficNexus.Instance.Cleared));
+            current.Return(current.leaveAt>=0 || (current.arena && current.arena.Nyx && current.arena.Nyx.Cleared) ||
+                (current.id=="P3" && TrafficNexus.Instance && TrafficNexus.Instance.Cleared));
             return true;
         }
         internal static void Restore(HypnosPort port,Hunter h)
@@ -128,7 +131,8 @@ namespace DarkWoods
             h.transform.SetPositionAndRotation(r.exit.position,r.exit.rotation);
             if(on)controller.enabled=true;
             h.SetCheckpoint(r.exit.position,r.exit.rotation);
-            h.Notice(!port.Met(r.id)?"已撤回战场入口":r.id=="P1"?"炉门解除　·　向北穿过旧泵庭":"中枢停机　·　沿西路进入冷却井");
+            h.Notice(!port.Met(r.id)?"已撤回战场入口":r.id==NyxPortal.Battle?"尼克斯已离线　·　修普诺斯塔已解除封存":
+                r.id=="P1"?"炉门解除　·　向北穿过旧泵庭":"中枢停机　·　沿西路进入冷却井");
             current=null;Destroy(r.gameObject);
         }
         void OnDestroy(){if(current==this)current=null;}

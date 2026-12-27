@@ -6,11 +6,19 @@ namespace DarkWoods.Studio.Editor
 {
     // KV5 carries only sampled poses. All 72 bone names and bind poses are checked
     // against the 06 arms at export. Keep the gun prefab and its atlas authoritative.
-    [ScriptedImporter(1,"dwkv5",400)]
+    [ScriptedImporter(3,"dwkv5",400)]
     public sealed class KV5Importer : ScriptedImporter
     {
+        // 首次导入时先生成枪械预制体和共用的双臂骨架。
+        static string[] GatherDependenciesFromSourceFile(string path) => new[]
+        {
+            "Assets/DarkWoods/Studio/KV2/Resources/StudioKV2.dwkv2",
+            "Assets/DarkWoods/Studio/KV5/KV5.prefab"
+        };
+
         public override void OnImportAsset(AssetImportContext ctx)
         {
+            if(StudioGun.WaitingForPrefab(ctx,"KV5"))return;
             using var r=new BinaryReader(File.OpenRead(ctx.assetPath));
             var model=StudioGun.Create(r,ctx,"KV5","DWP1","Slide",out var names);
             var root=model.gameObject;

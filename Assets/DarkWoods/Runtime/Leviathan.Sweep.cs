@@ -6,7 +6,7 @@ namespace DarkWoods
     public sealed partial class Leviathan
     {
         // 甲板 X 正向为外海，Z 轴沿船长。落点和独眼使用同一个进度，行程分别可调。
-        bool Sweeping => !PortDeck && C.跃起扫射;
+        bool Sweeping => C.跃起扫射;
         bool Crossing => Sweeping && C.跨船跃击;
         float whaleLane, leap, sweepDirection, routeTime;
         Vector3 DeckFocus=>transform.TransformPoint(0,.08f,lane);
@@ -91,6 +91,7 @@ namespace DarkWoods
             float below=Mathf.SmoothStep(Depth,0,t)+t*t*(1-t)*tangent;
             whale.position=Head-Vector3.up*below;
             if(State==Stage.上浮 && Shield>0 && left<=C.激光预警+.00001f)Warn();
+            if(State==Stage.预警)UpdateBeamWarning();
             if(left>0)return;
             AlignBody(Sweeping?1f/6:.48f);
             if(Shield<=0){ExposeCore();return;}
@@ -102,7 +103,7 @@ namespace DarkWoods
         void ExposeCore()
         {
             exposedFrom=routeTime;
-            if(!PortDeck)shell.SetActive(false);
+            shell.SetActive(false);
             RecallHatchlings();
             StopBeam();
             Enter(Stage.僵直,C.破盾僵直);
@@ -131,7 +132,6 @@ namespace DarkWoods
             landing.SetParent(stripe.transform,false);
             landing.localPosition=new Vector3(0,.095f,lane);
             float r=C.落点半径;
-            DeckPaint.Stamp(landing,DeckPaint.Pattern.Receive,Vector3.zero,r,r,Blue);
             // 箭头留在甲板上，圆阵随光束移动。
             var forward=Vector3.forward*sweepDirection;
             float step=Mathf.Clamp(C.扫射半程*.6f,.5f,2);

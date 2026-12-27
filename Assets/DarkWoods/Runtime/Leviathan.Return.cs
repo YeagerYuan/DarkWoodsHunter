@@ -63,10 +63,10 @@ namespace DarkWoods
                         Quaternion.LookRotation(transform.TransformDirection(direction)),dt*290);
                     if(t>=1){Destroy(root.gameObject);f.unit=null;}
                 }
-                if(!f.splash && p.y<-1.95f && t>.5f)
+                if(!f.splash && p.y<SeaLevel+.93f && t>.5f)
                 {
                     f.splash=MarineSpray.Create(transform,false,false);
-                    p.y=-2.88f;
+                    p.y=SeaLevel;
                     f.splash.transform.localPosition=p;
                 }
                 if(f.splash)f.splash.Frame(f.splash.transform.position,(f.age-f.seconds+.24f)/1.05f,7,6,false);

@@ -6,15 +6,10 @@ namespace DarkWoods
     public sealed partial class Leviathan
     {
         internal int startPhase;
-        LeviathanSettings portInstance;
         internal void BindPort(LeviathanSettings source)
         {
             PortDeck=true;
             配置=source;
-            if(!source || source.Count<=1)return;
-            portInstance=Instantiate(source);
-            portInstance.阶段=new[]{portInstance.阶段[0]};
-            配置=portInstance;
         }
         bool changingPhase;
         internal bool HasNext=>PhaseIndex+1<配置.Count;
@@ -57,11 +52,6 @@ namespace DarkWoods
             return best;
         }
 
-        void ClearMissiles()
-        {
-            foreach(var bolt in missiles)if(bolt)Destroy(bolt.gameObject);
-            missiles.Clear();
-        }
         void ClearGuards()
         {
             foreach(var g in guards)if(g){g.gameObject.SetActive(false);Destroy(g.gameObject);}
@@ -71,16 +61,16 @@ namespace DarkWoods
         {
             StopBeam();
             if(torrents)torrents.Hide();
-            ClearMissiles();
+            ClearRetiringPods();
             ClearGuards();
             ClearHatchlings();
             foreach(var b in buoys.Keys)if(b)Destroy(b.gameObject);
-            foreach(var o in marks)if(o)Destroy(o);
-            foreach(var o in jets)if(o)Destroy(o.gameObject);
+            HideWaterWarnings();
+            HideJets();
             sprayAge=impactAge=-1;
             if(breach)breach.Frame(Vector3.zero,0,0,0,false);
             if(impact)impact.Frame(Vector3.zero,0,0,0,false);
-            marks.Clear();jets.Clear();buoys.Clear();heights.Clear();incubators.Clear();
+            marks.Clear();buoys.Clear();heights.Clear();incubators.Clear();
             if(whale)whale.gameObject.SetActive(false);
         }
 

@@ -86,6 +86,7 @@ namespace DarkWoods
             return result;
         }
         Room active;
+        internal Room ActiveRoom => active;
         Hunter hero;
         float armedAt;
         bool live;

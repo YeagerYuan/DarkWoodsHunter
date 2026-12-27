@@ -94,13 +94,17 @@ namespace DarkWoods
             }
             Instance=this;
             layout=HarbourGrid.Layout;
-            marker=GetComponent<HarbourTask>();
-            if(!marker)marker=gameObject.AddComponent<HarbourTask>();
-            marker.类型=HarbourTaskKind.首领;
-            marker.标题="交通中枢怪";
-            marker.任务ID="GreyTide.TrafficNexus";
-            marker.半径=Mathf.Max(X,Z)+3;
-            marker.描述=$"中心大道  ·  东西 {layout.eastWest.lanes} 车道，南北 {layout.northSouth.lanes} 车道。进入中央路口即开始挑战。\n\n从西北角 1 区出发，沿斑马线依次前往 2、3、4 区，再回到 1 区。一阶段沿斑马线打红灯。全程举同色盾弹车。中枢升空后，站在路面双箭头上拦截从路口驶出的车。击破护罩后任意位置都能射击红灯。";
+            // 修普诺斯港的街区战只控制本地路口，不登记灰潮港地图任务。
+            if(!街区战)
+            {
+                marker=GetComponent<HarbourTask>();
+                if(!marker)marker=gameObject.AddComponent<HarbourTask>();
+                marker.类型=HarbourTaskKind.首领;
+                marker.标题="交通中枢怪";
+                marker.任务ID="GreyTide.TrafficNexus";
+                marker.半径=Mathf.Max(X,Z)+3;
+                marker.描述=$"中心大道  ·  东西 {layout.eastWest.lanes} 车道，南北 {layout.northSouth.lanes} 车道。进入中央路口即开始挑战。\n\n从西北角 1 区出发，沿斑马线依次前往 2、3、4 区，再回到 1 区。一阶段沿斑马线打红灯。全程举同色盾弹车。中枢升空后，站在路面双箭头上拦截从路口驶出的车。击破护罩后任意位置都能射击红灯。";
+            }
             rest=机体.localPosition;lift=rest.y;
             SetLights();
         }
@@ -370,8 +374,11 @@ namespace DarkWoods
                 CombatVfx.Burst(机体.position,Wait,60,.4f);
                 机体.gameObject.SetActive(false);
                 // This encounter resets with the map (P), unlike one-time special zones.
-                marker.完成=true;
-                if(HarbourTask.Tracked==marker)HarbourTask.Track(null);
+                if(marker)
+                {
+                    marker.完成=true;
+                    if(HarbourTask.Tracked==marker)HarbourTask.Track(null);
+                }
                 Hunter.Current.Notice("交通中枢已离线　路口恢复通行");
             }
             else SetLights();

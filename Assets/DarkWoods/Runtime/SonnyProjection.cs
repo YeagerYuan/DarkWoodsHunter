@@ -23,8 +23,12 @@ namespace DarkWoods
         readonly TMP_FontAsset font;
         readonly Material ribbon, numerals;
         static readonly float[] CandidateTurns = { 0, 72, -72, 180 };
-        static readonly Color32 Chalk = new(255,251,232,255);
-        static readonly Color32 Yellow = new(255,211,80,255);
+        static Color Shadow(float opacity)
+        {
+            var color=EndflowerUI.Obsidian;
+            color.a=opacity;
+            return color;
+        }
 
         SonnyLine line;
         TMP_MeshInfo[] clean;
@@ -60,10 +64,10 @@ namespace DarkWoods
             ink.EnableKeyword("OUTLINE_ON");
             ink.EnableKeyword("UNDERLAY_ON");
             ink.SetFloat("_FaceDilate",.095f);
-            ink.SetColor("_OutlineColor",new Color(.025f,.033f,.043f,.92f));
+            ink.SetColor("_OutlineColor",Shadow(.92f));
             ink.SetFloat("_OutlineWidth",.157f);
             ink.SetFloat("_OutlineSoftness",.04f);
-            ink.SetColor("_UnderlayColor",new Color(.018f,.024f,.025f,.87f));
+            ink.SetColor("_UnderlayColor",Shadow(.87f));
             ink.SetFloat("_UnderlayDilate",.16f);
             ink.SetFloat("_UnderlaySoftness",.49f);
             ink.SetFloat("_UnderlayOffsetY",-.31f);
@@ -72,13 +76,15 @@ namespace DarkWoods
             numerals.SetFloat("_OutlineWidth",0f);
             numerals.SetColor("_UnderlayColor",Color.clear);
             ribbon=new Material(Resources.Load<Shader>("DarkWoodsUI/SonnyChoice"));
+            ribbon.SetColor("_KeyFace",EndflowerUI.Ivory);
+            ribbon.SetColor("_KeyEdge",EndflowerUI.Obsidian);
 
             paper=CanvasAt("悬浮对白",bot);
-            speech=Label(paper,"话音",35,820,116,Chalk);
+            speech=Label(paper,"话音",35,820,116,EndflowerUI.Ivory);
             speech.richText=false;
             speech.characterSpacing=2f;
             speech.OnPreRenderText+=ApplyWhenRebuilt;
-            prompt=Label(paper,"提问",37,980,115,Chalk);
+            prompt=Label(paper,"提问",37,980,115,EndflowerUI.Ivory);
             prompt.richText=false;
             for(int i=0;i<3;i++)
             {
@@ -90,12 +96,12 @@ namespace DarkWoods
                 var image=cap.gameObject.AddComponent<Image>();
                 image.raycastTarget=false;
                 image.material=ribbon;
-                var digit=Label(key,"编号",43,70,75,new Color32(22,27,31,255));
+                var digit=Label(key,"编号",43,70,75,EndflowerUI.Ink);
                 digit.fontSharedMaterial=numerals;
                 digit.text=(i+1).ToString();
                 digit.rectTransform.anchorMin=digit.rectTransform.anchorMax=cap.anchorMin;
                 digit.rectTransform.anchoredPosition=new Vector2(41,1);
-                var answer=answers[i]=Label(key,"内容",ReplySize,ReplyWidth-NumberSpace,78,Chalk);
+                var answer=answers[i]=Label(key,"内容",ReplySize,ReplyWidth-NumberSpace,78,EndflowerUI.Ivory);
                 answer.alignment=TextAlignmentOptions.MidlineLeft;
                 answer.rectTransform.anchorMin=new Vector2(0,.5f);
                 answer.rectTransform.anchorMax=new Vector2(1,.5f);
@@ -104,8 +110,8 @@ namespace DarkWoods
                 answer.enableAutoSizing=false;
             }
             pointer=CanvasAt("Sonny 方位",null);
-            Label(pointer,"转回",23,170,42,Chalk).text="转向 Sonny";
-            var icon=Label(pointer,"方向",39,80,80,Yellow);
+            Label(pointer,"转回",23,170,42,EndflowerUI.Ivory).text="转向 Sonny";
+            var icon=Label(pointer,"方向",39,80,80,EndflowerUI.WarnAmber);
             icon.text="▶";
             arrow=icon.rectTransform;
             pointer.gameObject.SetActive(false);

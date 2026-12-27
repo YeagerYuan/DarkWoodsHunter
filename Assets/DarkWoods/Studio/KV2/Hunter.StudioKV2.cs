@@ -5,7 +5,19 @@ namespace DarkWoods
 {
     public partial class Hunter
     {
-        // Both channels share a KV2 rig in combat. Pistol and sniper previews stay in 零号摄影棚.
+        // 只复用摄影棚的装备和反馈。两关仍由战役背包决定当前能拿什么。
+        internal bool CampaignFirstPerson { get; private set; }
+        internal StudioRange combatImpact { get; private set; }
+
+        void SetupCampaignView()
+        {
+            CampaignFirstPerson = Prologue || arena.gameObject.scene.path == "Assets/DarkWoods/Game/Scenes/修普诺斯港.unity";
+            if (!CampaignFirstPerson) return;
+            combatImpact = arena.GetComponent<StudioRange>();
+            if (!combatImpact) combatImpact = arena.gameObject.AddComponent<StudioRange>();
+            combatImpact.OpenCombat(this);
+        }
+
         StudioKV2 studioRifle,studioPistol,studioSniper;
         int studioRenderer=-1;
         internal bool StudioCarryOnMove { get; set; }

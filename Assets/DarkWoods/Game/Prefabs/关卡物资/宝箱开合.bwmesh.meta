@@ -1,0 +1,22 @@
+fileFormatVersion: 2
+guid: f5610392345c16c4da3b12ff3c15b48f
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 14d602984c98fe940933b8ab9e0c24ee, type: 3}
+  roads:
+    eastWest:
+      lanes: 0
+      laneWidth: 0
+      pavement: 0
+      median: 0
+    northSouth:
+      lanes: 0
+      laneWidth: 0
+      pavement: 0
+      median: 0
+  origins: []

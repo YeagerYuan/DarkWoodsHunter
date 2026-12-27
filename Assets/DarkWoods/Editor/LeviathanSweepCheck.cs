@@ -117,7 +117,7 @@ namespace DarkWoods.EditorTools
         {
             h=Hunter.Current;
             w=Object.FindFirstObjectByType<Leviathan>();
-            Check(w && w.配置.Count==3 && w.配置!=h.arena.library.港区利维坦,"three standalone phases");
+            Check(w && w.配置.Count==3 && w.配置==h.arena.library.港区利维坦,"three synchronized phases");
             w.配置=Object.Instantiate(w.配置);
             h.enabled=false;
             h.health=10000;
@@ -132,7 +132,7 @@ namespace DarkWoods.EditorTools
             foreach(var c in w.配置.阶段)
             {
                 c.入场等待=c.轮间休息=c.水柱间隔=.1f;
-                c.水柱波数=c.水柱数量=1;
+                c.水柱波数=1;c.水柱覆盖率=.65f;
                 c.水柱预警=c.水柱持续=c.浮出时间=.15f;
                 c.水柱伤害=0;
                 c.激光预警=.65f;
@@ -146,7 +146,6 @@ namespace DarkWoods.EditorTools
             var eye=Read<GameObject>("eye").transform;
             var units=Read<List<Monster>>("hatchlings");
             var shots=Read<List<EnemyBolt>>("hatchShots");
-            var missiles=Read<List<EnemyBolt>>("missiles");
             var buoys=Read<Dictionary<Collider,float>>("buoys");
             void Aim(float x,float z)
             {
@@ -173,7 +172,7 @@ namespace DarkWoods.EditorTools
             var blue=buoys.First(b=>b.Value>0).Key;
             Check(!(bool)Call("Strike",blue,0,2f) && (bool)Call("Strike",blue,1,2f),"only blue destroys buoy");
             while(w.State!=Stage.上浮)yield return null;
-            Check(units.Count==2 && missiles.Count==0,"two survivors hatch, no missiles");
+            Check(units.Count==2,"two survivors hatch");
             yield return null;
             var m=units[0];
             var wing=m.transform.Find("MR02 · 分节装甲/MR02/Port0");
@@ -226,7 +225,7 @@ namespace DarkWoods.EditorTools
             UnityEngine.Random.state=random;
             Check(directions.SetEquals(new[]{-1f,1f}),"both directions available");
             while(w.State!=Stage.预警)yield return null;
-            Check(units.Count==3 && missiles.Count==0,"all three surviving blue buoys hatch in phase two");
+            Check(units.Count==3,"all three surviving blue buoys hatch in phase two");
             // 隔离弹幕对体力、准星的干扰，核对本轮结束时撤回与清弹。
             void Hold()
             {
@@ -281,7 +280,7 @@ namespace DarkWoods.EditorTools
             Check(w.State==Stage.下潜 && Mathf.Abs(apex-w.配置.核心高度-p2.跃起高度)<.1f,"same side leap and dive");
             Check(units.Count==0 && shots.Count==0,"timeout recalls whole wave");
             while(w.State!=Stage.预警)yield return null;
-            Check(!mark && units.Count==3 && w.Shield==partial && missiles.Count==0,"next round keeps shield damage, only new hatchlings");
+            Check(!mark && units.Count==3 && w.Shield==partial,"next round keeps shield damage, only new hatchlings");
             Hold();
             mark=Read<Transform>("landing");
             while(w.State!=Stage.激光)yield return null;

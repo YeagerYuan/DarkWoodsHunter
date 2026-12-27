@@ -57,7 +57,8 @@ namespace DarkWoods
             for (int i = 0; i < result.Length; i++)
             {
                 var t = parent.Find(Id[i]);
-                if (!t)
+                bool added = !t;
+                if (added)
                 {
                     var source = Load<GameObject>($"{Folder}/{Id[i]}.prefab");
                     t = ((GameObject)PrefabUtility.InstantiatePrefab(source, parent)).transform;
@@ -66,9 +67,68 @@ namespace DarkWoods
                 }
                 result[i] = t.GetComponentInChildren<RoadTraining>(true);
                 if (!result[i]) throw new InvalidOperationException("同名对象 " + Id[i]);
+                if (added) ApplySixWaves(result[i]);
             }
             if(parent.name=="31  道路训练 · 机修站西线") City122201.CityAssembly.TrainingEdges(parent);
             return result;
+        }
+
+        // 仅在新装配的实例上展开六波，旧场景继续读取预制体的 3 / 2 / 2 波训练。
+        internal static void ApplySixWaves(RoadTraining rd)
+        {
+            if (!rd || !PrefabUtility.IsPartOfPrefabInstance(rd) || EditorUtility.IsPersistent(rd))
+                throw new InvalidOperationException("六波训练仅适用于场景中的道路预制体实例");
+            var original = rd.波次;
+            if (rd.编号 == "RD01" && original.Length == 3)
+            {
+                var nearRed = original[0].红单车;
+                var midBlue = original[1].蓝单车;
+                var farRed = original[2].红单车;
+                var farBlue = original[2].蓝单车;
+                rd.波次=new[]
+                {
+                    new RoadTraining.Wave { 红单车=nearRed, 清场间歇=0.85f },
+                    new RoadTraining.Wave { 蓝单车=midBlue, 清场间歇=1.15f },
+                    new RoadTraining.Wave { 红单车=farRed, 蓝单车=midBlue, 清场间歇=1.9f },
+                    new RoadTraining.Wave { 红单车=farRed, 清场间歇=0.65f },
+                    new RoadTraining.Wave { 红单车=nearRed, 蓝单车=farBlue, 清场间歇=1.35f },
+                    new RoadTraining.Wave { 红单车=farRed, 蓝单车=farBlue },
+                };
+            }
+            else if (rd.编号 == "RD02" && original.Length == 2)
+            {
+                var redLane = original[0].汽车;
+                var blueLane = original[1].汽车;
+                rd.波次=new[]
+                {
+                    new RoadTraining.Wave { 汽车=redLane, 清场间歇=0.65f },
+                    new RoadTraining.Wave { 汽车=blueLane, 蓝车=true, 清场间歇=0.7f },
+                    new RoadTraining.Wave { 汽车=blueLane, 蓝车=true, 清场间歇=1.3f, 预告倍率=0.68f, 车速倍率=1.17f },
+                    new RoadTraining.Wave { 汽车=redLane, 清场间歇=0.55f, 预告倍率=0.9f, 车速倍率=1.1f },
+                    new RoadTraining.Wave { 汽车=redLane, 清场间歇=0.85f, 预告倍率=0.65f, 车速倍率=1.28f },
+                    new RoadTraining.Wave { 汽车=blueLane, 蓝车=true, 预告倍率=0.72f, 车速倍率=1.3f },
+                };
+            }
+            else if (rd.编号 == "RD03" && original.Length == 2)
+            {
+                var nearRed = original[0].红单车;
+                var blueLane = original[0].汽车;
+                var farBlue = original[1].蓝单车;
+                var farRed = original[1].红单车;
+                var redLane = original[1].汽车;
+                rd.波次=new[]
+                {
+                    new RoadTraining.Wave { 红单车=farRed, 汽车=redLane, 清场间歇=0.9f, 预告倍率=1.3f, 车速倍率=0.88f },
+                    new RoadTraining.Wave { 蓝单车=farBlue, 汽车=blueLane, 蓝车=true, 清场间歇=1f, 预告倍率=1.12f, 车速倍率=0.95f },
+                    new RoadTraining.Wave { 红单车=nearRed, 汽车=blueLane, 蓝车=true, 清场间歇=1.05f, 预告倍率=1.15f },
+                    new RoadTraining.Wave { 红单车=farRed, 蓝单车=farBlue, 清场间歇=1.8f },
+                    new RoadTraining.Wave { 蓝单车=farBlue, 汽车=redLane, 清场间歇=1.1f, 预告倍率=0.96f },
+                    new RoadTraining.Wave { 红单车=nearRed, 蓝单车=farBlue, 汽车=blueLane, 蓝车=true, 预告倍率=1.1f, 车速倍率=1.03f },
+                };
+            }
+            else throw new InvalidOperationException("道路训练初始编队已经改变，请检查 " + rd.编号);
+            rd.避开已占用出生点 = true;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(rd);
         }
 
         static Transform Node(Transform p, string name, float x, float y, float z, float angle = 0)
@@ -235,7 +295,7 @@ namespace DarkWoods
             };
             rd.奖励点=Node(root,"清场宝箱",0,.03f,0);
             rd.反弹配置=Load<TrafficNexusSettings>(Game+"Data/交通中枢怪.asset");
-            rd.红单车=Load<MonsterData>(Game+"Data/Grunt_Bike_Red.asset");
+            rd.红单车=Load<MonsterData>(Game+"Data/redBike.asset");
             rd.蓝单车=Load<MonsterData>(Game+"Data/Grunt_Bike_Blue.asset");
             var marks=Node(root,"来车与回收",0,0,0);
             if(first)

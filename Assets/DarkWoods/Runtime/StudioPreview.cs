@@ -52,8 +52,7 @@ namespace DarkWoods
                 var center = studioHud.contentRect.center;
                 PaintRange(ctx.painter2D, center);
                 if (lensVisible) return;
-                Polygon(ctx.painter2D, center, 2.3f, 16, new Color(0, 0, 0, .56f), 1, true);
-                Polygon(ctx.painter2D, center, 1.45f, 16, Color.white, 1, true);
+                PaintStudioDot(ctx.painter2D, center);
             };
 
             studioReadout = new Label { name = "studio-readout", pickingMode = PickingMode.Ignore };

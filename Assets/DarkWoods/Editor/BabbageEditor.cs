@@ -90,14 +90,14 @@ namespace DarkWoods.EditorTools
             }
         }
 
-        static void SetGuard(SerializedProperty group,MonsterData unit)
+        internal static void SetGuard(SerializedProperty group,MonsterData unit)
         {
             group.FindPropertyRelative("怪物").objectReferenceValue=unit;
             var count=group.FindPropertyRelative("数量");
             if(unit && count.intValue<1)count.intValue=1;
         }
 
-        internal static void DrawGuards(SerializedProperty groups)
+        internal static List<MonsterData> GuardChoices(SerializedProperty groups,out string[] names)
         {
             if(!library)library=AssetDatabase.LoadAssetAtPath<GameLibrary>("Assets/DarkWoods/Game/游戏资源.asset");
             var choices=new List<MonsterData>{null};
@@ -112,9 +112,17 @@ namespace DarkWoods.EditorTools
                 foreach(var unit in library.怪物)
                     if(unit && !unit.name.Contains("Dummy"))AddChoice(unit);
             // 通过对象栏拖入、尚未登记到游戏资源里的自建原型也要显示原名。
-            for(int i=0;i<groups.arraySize;i++)
-                AddChoice(groups.GetArrayElementAtIndex(i).FindPropertyRelative("怪物").objectReferenceValue as MonsterData);
-            var names=labels.ToArray();
+            if(groups.isArray)
+                for(int i=0;i<groups.arraySize;i++)
+                    AddChoice(groups.GetArrayElementAtIndex(i).FindPropertyRelative("怪物").objectReferenceValue as MonsterData);
+            else AddChoice(groups.FindPropertyRelative("怪物").objectReferenceValue as MonsterData);
+            names=labels.ToArray();
+            return choices;
+        }
+
+        internal static void DrawGuards(SerializedProperty groups)
+        {
+            var choices=GuardChoices(groups,out var names);
             int remove=-1;
             for(int i=0;i<groups.arraySize;i++)
             {
@@ -222,7 +230,22 @@ namespace DarkWoods.EditorTools
                         foreach(string field in new[]{"阶段名","阶段生命","亮眼强度","预备","休息","暴露","预警"})
                             EditorGUILayout.PropertyField(phase.FindPropertyRelative(field),true);
                         EditorGUILayout.PropertyField(phase.FindPropertyRelative("大招扩散速度"),new GUIContent("大招扩散速度（米/秒）"));
-                        EditorGUILayout.PropertyField(phase.FindPropertyRelative("序列"),true);
+                        var sequence=phase.FindPropertyRelative("序列");
+                        EditorGUILayout.PropertyField(sequence,true);
+                        if(GUILayout.Button("添加召唤敌人步骤"))
+                        {
+                            int index=sequence.arraySize++;
+                            var step=sequence.GetArrayElementAtIndex(index);
+                            step.FindPropertyRelative("召唤敌人").boolValue=true;
+                            step.FindPropertyRelative("发射器").stringValue="";
+                            step.FindPropertyRelative("并行").boolValue=false;
+                            step.FindPropertyRelative("延迟").floatValue=0;
+                            step.FindPropertyRelative("倍速").floatValue=1;
+                            step.FindPropertyRelative("数量").intValue=1;
+                            SetGuard(step,GuardChoices(step,out _).Find(m=>m && m.种类==Family.工蜂));
+                            sequence.isExpanded=step.isExpanded=true;
+                        }
+                        EditorGUILayout.HelpBox("序列中的召唤按延迟和并行设置执行，共用本阶段召唤点。首领继续攻击，阶段结束时清除剩余召唤物。",MessageType.None);
                         EditorGUILayout.LabelField("阶段开场技能 · 召唤护卫",EditorStyles.boldLabel);
                         EditorGUILayout.HelpBox("清单留空即关闭。每阶段只召唤一次，清完护卫后恢复转动与攻击。按点位顺序分配，多出的怪物在各点附近分散。无点位时沿炉体周围布置。",MessageType.None);
                         DrawGuards(phase.FindPropertyRelative("开场召唤"));
@@ -271,6 +294,71 @@ namespace DarkWoods.EditorTools
                 DrawPropertiesExcluding(serializedObject,"阶段","蜂群数量","共鸣次数","共鸣预警","蜂王暴露","共鸣半宽","共鸣速度","共鸣伤害");
             }
             serializedObject.ApplyModifiedProperties();
+        }
+    }
+
+    [CustomPropertyDrawer(typeof(Step))]
+    public sealed class BabbageStepDrawer : PropertyDrawer
+    {
+        static readonly string[] Actions={"发射弹幕","召唤敌人"};
+        static bool IsBabbage(SerializedProperty step)=>
+            step.serializedObject.targetObject is MonsterData data && data.种类==Family.叹息之柱;
+
+        public override float GetPropertyHeight(SerializedProperty step,GUIContent label)
+        {
+            if(!IsBabbage(step))return EditorGUI.GetPropertyHeight(step,label,true);
+            int rows=step.isExpanded?7:1;
+            return rows*EditorGUIUtility.singleLineHeight+(rows-1)*EditorGUIUtility.standardVerticalSpacing;
+        }
+
+        public override void OnGUI(Rect rect,SerializedProperty step,GUIContent label)
+        {
+            if(!IsBabbage(step)){EditorGUI.PropertyField(rect,step,label,true);return;}
+            var action=step.FindPropertyRelative("召唤敌人");
+            var emitter=step.FindPropertyRelative("发射器");
+            var unit=step.FindPropertyRelative("怪物");
+            var count=step.FindPropertyRelative("数量");
+            var type=unit.objectReferenceValue as MonsterData;
+            string name=action.boolValue ? Phase.CanSummon(type) && count.intValue>0
+                ? $"召唤敌人 · {type.name} × {count.intValue}" : "召唤敌人 · 无有效配置，跳过"
+                : string.IsNullOrEmpty(emitter.stringValue)?"发射弹幕":emitter.stringValue;
+
+            var line=new Rect(rect.x,rect.y,rect.width,EditorGUIUtility.singleLineHeight);
+            Rect Next(){line.y+=line.height+EditorGUIUtility.standardVerticalSpacing;return line;}
+            EditorGUI.BeginProperty(rect,label,step);
+            step.isExpanded=EditorGUI.Foldout(line,step.isExpanded,name,true);
+            if(step.isExpanded)
+            {
+                using(new EditorGUI.IndentLevelScope())
+                {
+                    bool summon=EditorGUI.Popup(Next(),"动作",action.boolValue?1:0,Actions)==1;
+                    if(summon!=action.boolValue)
+                    {
+                        action.boolValue=summon;
+                        count.intValue=summon?1:0;
+                    }
+                    if(summon)
+                    {
+                        var choices=BabbageEditor.GuardChoices(step,out var names);
+                        int current=choices.IndexOf(type);
+                        int picked=EditorGUI.Popup(Next(),"怪物",current,names);
+                        if(picked>=0 && picked!=current)BabbageEditor.SetGuard(step,choices[picked]);
+                        EditorGUI.PropertyField(Next(),unit,new GUIContent("怪物原型"));
+                        EditorGUI.BeginChangeCheck();
+                        int n=EditorGUI.IntField(Next(),"数量",count.intValue);
+                        if(EditorGUI.EndChangeCheck())count.intValue=Mathf.Max(1,n);
+                    }
+                    else
+                    {
+                        EditorGUI.PropertyField(Next(),emitter);
+                        EditorGUI.PropertyField(Next(),step.FindPropertyRelative("倍速"));
+                        EditorGUI.PropertyField(Next(),count,new GUIContent("数量（0 沿用发射器）"));
+                    }
+                    EditorGUI.PropertyField(Next(),step.FindPropertyRelative("并行"));
+                    EditorGUI.PropertyField(Next(),step.FindPropertyRelative("延迟"));
+                }
+            }
+            EditorGUI.EndProperty();
         }
     }
 }

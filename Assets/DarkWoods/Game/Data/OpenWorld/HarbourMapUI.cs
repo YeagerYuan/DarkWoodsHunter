@@ -488,8 +488,8 @@ namespace DarkWoods
             var trackBar = new VisualElement { pickingMode = PickingMode.Ignore };
             trackBar.style.flexDirection = FlexDirection.Row;
             trackBar.style.alignItems = Align.Center;
-            trackBar.style.backgroundColor = new Color(.06f, .07f, .08f, .76f);
-            trackBar.style.borderLeftWidth = 3; trackBar.style.borderLeftColor = new Color(.92f, .88f, .74f);
+            trackBar.style.backgroundColor = new Color(.09f, .09f, .082f, .86f);
+            trackBar.style.borderLeftWidth = 3; trackBar.style.borderLeftColor = EndflowerUI.Ivory;
             trackBar.style.paddingLeft = 14; trackBar.style.paddingRight = 14;
             trackBar.style.paddingTop = 6; trackBar.style.paddingBottom = 6;
             trackBar.style.marginBottom = 4;
@@ -520,9 +520,9 @@ namespace DarkWoods
             arrivalText = new Label();
             arrivalText.style.fontSize = 18; arrivalText.style.color = new Color(.96f, .93f, .84f);
             arrivalText.style.letterSpacing = 3;
-            arrivalText.style.backgroundColor = new Color(.08f, .09f, .10f, .86f);
+            arrivalText.style.backgroundColor = new Color(.09f, .09f, .082f, .92f);
             arrivalText.style.borderTopWidth = 1; arrivalText.style.borderBottomWidth = 1;
-            arrivalText.style.borderTopColor = arrivalText.style.borderBottomColor = new Color(.92f, .82f, .52f, .8f);
+            arrivalText.style.borderTopColor = arrivalText.style.borderBottomColor = EndflowerUI.HairlineStrong;
             arrivalText.style.paddingLeft = 28; arrivalText.style.paddingRight = 28;
             arrivalText.style.paddingTop = 9; arrivalText.style.paddingBottom = 9;
             arrivalBanner.Add(arrivalText);
@@ -532,7 +532,8 @@ namespace DarkWoods
             mapBackdrop = new VisualElement();
             mapBackdrop.style.position = Position.Absolute;
             mapBackdrop.style.left = mapBackdrop.style.right = mapBackdrop.style.top = mapBackdrop.style.bottom = 0;
-            mapBackdrop.style.backgroundColor = new Color(.05f, .06f, .07f, .92f);
+            mapBackdrop.style.backgroundColor = new Color(.075f, .075f, .068f, .95f);
+            mapBackdrop.generateVisualContent += ctx => EndflowerUI.DrawCornerSquares(ctx.painter2D, EndflowerUI.Box(mapBackdrop), 20f, 6f, 0.9f);
             mapBackdrop.style.paddingLeft = 32; mapBackdrop.style.paddingRight = 32;
             mapBackdrop.style.paddingTop = 22; mapBackdrop.style.paddingBottom = 22;
             root.Add(mapBackdrop);
@@ -546,8 +547,9 @@ namespace DarkWoods
             topBar.style.borderBottomColor = new Color(.78f, .76f, .70f, .35f);
             topBar.style.paddingBottom = 10;
 
-            var titleLbl = new Label("灰潮港  //  战区二维地图");
-            titleLbl.style.fontSize = 22; titleLbl.style.color = new Color(.94f, .92f, .86f);
+            var titleLbl = new Label("灰潮港  /  战区二维地图");
+            titleLbl.style.fontSize = 22; titleLbl.style.color = EndflowerUI.Ivory;
+            EndflowerUI.ApplySerif(titleLbl);
             titleLbl.style.letterSpacing = 4; titleLbl.style.marginRight = 24;
             headerMode = new Label();
             headerMode.style.fontSize = 13; headerMode.style.color = new Color(.75f, .80f, .78f);
@@ -602,8 +604,8 @@ namespace DarkWoods
             toastBox = new VisualElement { pickingMode = PickingMode.Ignore };
             toastBox.style.position = Position.Absolute;
             toastBox.style.bottom = 18;
-            toastBox.style.backgroundColor = new Color(.08f, .09f, .11f, .92f);
-            toastBox.style.borderLeftWidth = 3; toastBox.style.borderLeftColor = new Color(.93f, .71f, .12f);
+            toastBox.style.backgroundColor = EndflowerUI.ObsidianPanel;
+            toastBox.style.borderLeftWidth = 3; toastBox.style.borderLeftColor = EndflowerUI.Ivory;
             toastBox.style.paddingLeft = 16; toastBox.style.paddingRight = 16;
             toastBox.style.paddingTop = 8; toastBox.style.paddingBottom = 8;
             toastBox.style.opacity = 0;
@@ -615,7 +617,8 @@ namespace DarkWoods
             // 右侧任务详情卡
             sidePanel = new VisualElement();
             sidePanel.style.width = 330;
-            sidePanel.style.backgroundColor = new Color(.09f, .10f, .11f, .88f);
+            sidePanel.style.backgroundColor = EndflowerUI.ObsidianPanel;
+            sidePanel.generateVisualContent += ctx => EndflowerUI.DrawArchitecturalFrame(ctx.painter2D, EndflowerUI.Box(sidePanel), false, 0.45f);
             sidePanel.style.borderTopWidth = sidePanel.style.borderBottomWidth = sidePanel.style.borderLeftWidth = sidePanel.style.borderRightWidth = 1;
             sidePanel.style.borderTopColor = sidePanel.style.borderBottomColor = sidePanel.style.borderLeftColor = sidePanel.style.borderRightColor = new Color(.78f, .76f, .70f, .28f);
             sidePanel.style.paddingLeft = 20; sidePanel.style.paddingRight = 20;
@@ -672,13 +675,14 @@ namespace DarkWoods
 
         static Button MakeBtn(string text, System.Action onClick)
         {
-            var b = new Button(onClick) { text = text };
-            b.style.backgroundColor = new Color(.18f, .20f, .22f, .95f);
-            b.style.color = new Color(.95f, .93f, .88f);
+            var b = new Button(onClick) { text = text, focusable = false };
+            b.style.backgroundColor = EndflowerUI.ObsidianCell;
+            b.style.color = EndflowerUI.Ivory;
             b.style.borderTopWidth = b.style.borderBottomWidth = b.style.borderLeftWidth = b.style.borderRightWidth = 1;
-            b.style.borderTopColor = b.style.borderBottomColor = b.style.borderLeftColor = b.style.borderRightColor = new Color(.84f, .82f, .76f, .45f);
+            b.style.borderTopColor = b.style.borderBottomColor = b.style.borderLeftColor = b.style.borderRightColor = EndflowerUI.HairlineStrong;
+            b.style.borderTopLeftRadius = b.style.borderTopRightRadius = b.style.borderBottomLeftRadius = b.style.borderBottomRightRadius = 0;
             b.style.paddingTop = 8; b.style.paddingBottom = 8; b.style.paddingLeft = 14; b.style.paddingRight = 14;
-            b.style.fontSize = 14;
+            b.style.fontSize = 13.5f;
             return b;
         }
 

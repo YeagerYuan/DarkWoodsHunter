@@ -24,6 +24,7 @@ namespace DarkWoods
         {
             public Vector2Int grid;
             public int revealed;
+            public bool opened;
             public List<Stack> items = new();
         }
 
@@ -96,6 +97,7 @@ namespace DarkWoods
             {
                 grid = new Vector2Int(Chest.列, Chest.行),
                 revealed = Chest.Revealed,
+                opened = Chest.Opened,
                 items = Chest.Inventory.items.ConvertAll(Copy)
             };
         }
@@ -135,6 +137,7 @@ namespace DarkWoods
             Chest.初始物资 = new List<LootEntry>();
             Chest.BeginSearch();
             Chest.Inventory.items.AddRange(pending.items.ConvertAll(Copy));
+            if (pending.opened || pending.revealed > 0) Chest.OpenLid(false);
             if (pending.revealed > 0)
                 Chest.SearchFor((pending.revealed + .0001f) * Mathf.Max(.05f, Chest.每格搜索秒数));
             pending = null;

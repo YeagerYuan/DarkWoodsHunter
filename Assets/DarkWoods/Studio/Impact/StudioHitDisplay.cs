@@ -87,7 +87,27 @@ namespace DarkWoods
                     Stroke(p, a, a + end * (range.Remaining / range.Capacity), Alpha(Color.white, alpha), 3);
                 }
             }
-            var type = range.Last;
+            PaintImpactMarker(p, center, range.Last, age);
+        }
+
+        static void PaintStudioDot(Painter2D p, Vector2 center)
+        {
+            Polygon(p, center, 2.3f, 16, new Color(0, 0, 0, .56f), 1, true);
+            Polygon(p, center, 1.45f, 16, Color.white, 1, true);
+        }
+
+        // 只接管本次已交给摄影棚反馈的命中。其他武器及机关继续走原有提示。
+        bool PaintCampaignImpact(Painter2D p, Vector2 center)
+        {
+            var range = h.combatImpact;
+            if (!range || !range.Active || !range.Enhanced || range.Last == Result.None ||
+                range.HitTime < h.attackTime) return false;
+            PaintImpactMarker(p, center, range.Last, Time.time - range.HitTime);
+            return true;
+        }
+
+        static void PaintImpactMarker(Painter2D p, Vector2 center, Result type, float age)
+        {
             bool dead = type == Result.Destroyed || type == Result.Shattered;
             bool core = type == Result.Lens || type == Result.Shattered;
             bool missed = type == Result.Deflected || type == Result.Immune;

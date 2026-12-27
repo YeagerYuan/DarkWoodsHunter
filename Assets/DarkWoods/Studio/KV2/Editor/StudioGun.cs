@@ -13,6 +13,15 @@ namespace DarkWoods.Studio.Editor
     // Reuse the authored prefab, the 06 skin and the studio surface response.
     internal static class StudioGun
     {
+        // 批量导入时 Unity 可能先处理脚本资源，再生成同批预制体。
+        // 登记产物依赖后，预制体就绪时 Unity 会重新导入动作。
+        internal static bool WaitingForPrefab(AssetImportContext ctx,string id)
+        {
+            string path=$"Assets/DarkWoods/Studio/{id}/{id}.prefab";
+            ctx.DependsOnArtifact(path);
+            return File.Exists(path) && !AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        }
+
         internal static T Read<T>(AssetImportContext ctx,string path) where T:Object
         {
             path="Assets/DarkWoods/Studio/"+path;

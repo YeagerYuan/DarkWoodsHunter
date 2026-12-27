@@ -91,6 +91,39 @@ namespace DarkWoods
             EnemyBolt.Fire(this, kind, color, muzzle, target, Mathf.Max(.1f, speed) * BoltSpeedScale, damage * DamageScale, turn);
         }
 
+        void SpawnFurnaceGroup(Phase phase,MonsterData unitData,int amount)
+        {
+            if(amount<=0 || !Phase.CanSummon(unitData))return;
+            summonedGuards.RemoveAll(g=>!g || g.health<=0 || !g.gameObject.activeInHierarchy);
+            // 已在场的护卫占用前面的点位，后续并行召唤接着分配。零坐标是炉体内部。
+            var points=phase.召唤点==null ? System.Array.Empty<Vector3>() :
+                System.Array.FindAll(phase.召唤点,p=>p!=Vector3.zero);
+            int count=points.Length;
+            int index=summonedGuards.Count;
+            for(int i=0;i<amount;i++,index++)
+            {
+                // Points are offsets from the stationary furnace, never from its turning drum.
+                Vector3 local;
+                if(count==0)
+                    local=Quaternion.Euler(0,30f+index*60f,0)*Vector3.forward*(8f+index/6*1.25f);
+                else
+                {
+                    local=points[index%count];
+                    int extra=index/count;
+                    if(extra>0)local+=Quaternion.Euler(0,extra*137.5f,0)*Vector3.forward*(1.2f*Mathf.Sqrt(extra));
+                }
+                float clearance=unitData.种类 is Family.工蜂 or Family.射击敌人 ? .66f : .05f;
+                var unit=arena.Spawn(unitData,transform.TransformPoint(local+Vector3.up*clearance));
+                if(!unit)continue;
+                summonedGuards.Add(unit);
+                if(player)
+                {
+                    var dir=Vector3.ProjectOnPlane(player.transform.position-unit.transform.position,Vector3.up);
+                    if(dir.sqrMagnitude>.001f)unit.transform.rotation=Quaternion.LookRotation(dir);
+                }
+            }
+        }
+
         IEnumerator EnterFurnaceStage(Phase phase)
         {
             enteredPhase=PhaseIndex;
@@ -98,37 +131,8 @@ namespace DarkWoods
             if(!summoning)yield break;
             CloseFurnace();
             ClearFurnaceBolts();
-            // 数组中新建的零坐标在实机底座内部。跳过占位项，保留原有点位顺序。
-            var points=phase.召唤点==null ? System.Array.Empty<Vector3>() :
-                System.Array.FindAll(phase.召唤点,p=>p!=Vector3.zero);
-            int count=points.Length;
-            int index=0;
             foreach(var group in phase.开场召唤)
-            {
-                if(group==null || !Phase.CanSummon(group.怪物))continue;
-                for(int i=0;i<group.数量;i++,index++)
-                {
-                    // Points are offsets from the stationary furnace, never from its turning drum.
-                    Vector3 local;
-                    if(count==0)
-                        local=Quaternion.Euler(0,30f+index*60f,0)*Vector3.forward*(8f+index/6*1.25f);
-                    else
-                    {
-                        local=points[index%count];
-                        int extra=index/count;
-                        if(extra>0)local+=Quaternion.Euler(0,extra*137.5f,0)*Vector3.forward*(1.2f*Mathf.Sqrt(extra));
-                    }
-                    float clearance=group.怪物.种类 is Family.工蜂 or Family.射击敌人 ? .66f : .05f;
-                    var unit=arena.Spawn(group.怪物,transform.TransformPoint(local+Vector3.up*clearance));
-                    if(!unit)continue;
-                    summonedGuards.Add(unit);
-                    if(player)
-                    {
-                        var dir=Vector3.ProjectOnPlane(player.transform.position-unit.transform.position,Vector3.up);
-                        if(dir.sqrMagnitude>.001f)unit.transform.rotation=Quaternion.LookRotation(dir);
-                    }
-                }
-            }
+                if(group!=null)SpawnFurnaceGroup(phase,group.怪物,group.数量);
             int last=-1;
             while(summonedGuards.Count>0)
             {
@@ -259,6 +263,26 @@ namespace DarkWoods
             }
         }
 
+        int FurnaceLens()
+        {
+            if(real>=0)return real;
+            // 装甲也可击破阶段，选择朝向玩家的镜组。
+            int lens=0;
+            if(player)
+                for(int i=1;i<eyes.Count;i++)
+                    if((eyes[i].transform.position-player.transform.position).sqrMagnitude <
+                       (eyes[lens].transform.position-player.transform.position).sqrMagnitude)lens=i;
+            return lens;
+        }
+
+        void BreakFurnaceStage(int lens)
+        {
+            CleanupSummons();
+            var point=eyes[lens].transform.position;
+            var outward=Vector3.ProjectOnPlane(point-transform.position,Vector3.up).normalized;
+            DeathBlast.Play(point+outward*.72f,false,1.6f);
+        }
+
         bool overloading;
         void StartOverload()
         {
@@ -267,15 +291,7 @@ namespace DarkWoods
             if(field)field.Hide();
             overloading=threshold=holdRotor=true;
             Vulnerable=Pulsing=false;
-            // The active eye is still known here. For lethal armour damage use the nearest lens.
-            int lens=real;
-            if(lens<0)
-            {
-                lens=0;
-                for(int i=1;i<eyes.Count;i++)
-                    if((eyes[i].transform.position-player.transform.position).sqrMagnitude <
-                       (eyes[lens].transform.position-player.transform.position).sqrMagnitude)lens=i;
-            }
+            int lens=FurnaceLens();
             for(int i=0;i<eyes.Count;i++)if(i!=lens)P15.SetEye(i,false,Color.black);
             StartCoroutine(Overload(lens));
         }
@@ -292,6 +308,7 @@ namespace DarkWoods
                 if(!struck && surge>.4f)
                 {
                     struck=true;
+                    BreakFurnaceStage(lens);
                     player.FieldSound("Impact",.86f,.73f);
                     CombatVfx.Burst(eyes[lens].transform.position,color,32);
                 }

@@ -8,6 +8,17 @@ namespace DarkWoods
     internal sealed class DeckTorrent : MonoBehaviour
     {
         const int Steps=34, Sides=10;
+        static readonly Vector2[] directions=RadialDirections();
+        static Vector2[] RadialDirections()
+        {
+            var circle=new Vector2[Sides];
+            for(int i=0;i<Sides;i++)
+            {
+                var a=2*Mathf.PI*i/Sides;
+                circle[i]=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+            }
+            return circle;
+        }
         readonly List<Vector3> vertices=new(),radial=new();
         readonly List<Vector4> samples=new(),ballistics=new();
         readonly List<int> triangles=new();
@@ -24,6 +35,7 @@ namespace DarkWoods
             root.transform.SetParent(parent,false);
             var fx=root.AddComponent<DeckTorrent>();
             fx.mesh=new Mesh{name="海浪轨迹"};
+            fx.mesh.MarkDynamic();
             root.AddComponent<MeshFilter>().sharedMesh=fx.mesh;
             fx.sheet=root.AddComponent<MeshRenderer>();
             fx.sheet.shadowCastingMode=ShadowCastingMode.Off;
@@ -33,7 +45,21 @@ namespace DarkWoods
             return fx;
         }
 
-        public void Prepare(List<GameObject> marks,bool port,LeviathanPhase c)
+        public void ReserveGeometry(int count)
+        {
+            // Reserve both streams before the first warning, including capped airborne spray.
+            int drops=Mathf.Min(count*160,9600);
+            int n=count*(Steps+1)*Sides+drops*4;
+            if(n<=vertices.Capacity)return;
+            vertices.Capacity=radial.Capacity=samples.Capacity=ballistics.Capacity=n;
+            triangles.Capacity=count*Steps*Sides*6+drops*6;
+            times.Capacity=count;
+        }
+        public void Reserve(int count)
+        {
+            while(foam.Count<count)foam.Add(MarineSpray.Create(transform,false,false));
+        }
+        public void Prepare(List<GameObject> marks,bool port,LeviathanPhase c,float actualRadius)
         {
             Hide();
             vertices.Clear();radial.Clear();samples.Clear();ballistics.Clear();triangles.Clear();times.Clear();
@@ -55,11 +81,13 @@ namespace DarkWoods
                 longest=Mathf.Max(longest,flight);
                 if(foam.Count<=i)foam.Add(MarineSpray.Create(transform,false,false));
                 foam[i].transform.localPosition=source;
-                float radius=Mathf.Clamp(c.水柱半径*.25f,.19f,1.07f);
+                float radius=Mathf.Clamp(actualRadius*.25f,.19f,1.07f);
                 Arc(source,target,peak,flight,seed,radius);
-                Spindrift(source,target,peak,flight,seed,radius);
+                Spindrift(source,target,peak,flight,seed,radius,Mathf.Min(160,9600/marks.Count));
             }
             mesh.Clear();
+            var format=vertices.Count>65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            if(mesh.indexFormat!=format)mesh.indexFormat=format;
             mesh.SetVertices(vertices);mesh.SetNormals(radial);mesh.SetUVs(0,samples);mesh.SetUVs(1,ballistics);
             mesh.SetTriangles(triangles,0);
             mesh.bounds=new Bounds(mesh.bounds.center,mesh.bounds.size+Vector3.one*12);
@@ -77,9 +105,9 @@ namespace DarkWoods
                 int row=vertices.Count;
                 for(int j=0;j<Sides;j++)
                 {
-                    float angle=2*Mathf.PI*j/Sides;
+                    var axis=directions[j];
                     vertices.Add(centre);
-                    radial.Add(right*Mathf.Cos(angle)+up*Mathf.Sin(angle));
+                    radial.Add(right*axis.x+up*axis.y);
                     samples.Add(new Vector4(t,flight,seed,r));
                     ballistics.Add(new Vector4(tangent.x,tangent.y,tangent.z,height));
                     if(k==0)continue;
@@ -91,11 +119,11 @@ namespace DarkWoods
         }
 
         // 每滴飞沫独立采样弹道和延时。含落地后沿入射方向打散的二次碎浪。
-        // 一条水流 990 顶点，60 个落点也在 16 位索引范围内。
-        void Spindrift(Vector3 a,Vector3 b,float height,float flight,float seed,float radius)
+        // 高覆盖率下限制飞沫总数，仍保留全部水柱的弧线和落点。
+        void Spindrift(Vector3 a,Vector3 b,float height,float flight,float seed,float radius,int drops)
         {
             var d=b-a;
-            for(int i=0;i<160;i++)
+            for(int i=0;i<drops;i++)
             {
                 float id=Mathf.Repeat(i*.618034f+seed,1);
                 float size=radius*(i%4==0?.32f+id*.41f:.025f+.068f*id);
@@ -104,7 +132,7 @@ namespace DarkWoods
                 {
                     vertices.Add(a);
                     radial.Add(new Vector3(j==0 || j==3?-1:1,j<2?-1:1,0));
-                    samples.Add(new Vector4(i/160f,flight,id,-size));
+                    samples.Add(new Vector4(i/(float)drops,flight,id,-size));
                     ballistics.Add(new Vector4(d.x,d.y,d.z,height));
                 }
                 triangles.Add(first);triangles.Add(first+2);triangles.Add(first+1);

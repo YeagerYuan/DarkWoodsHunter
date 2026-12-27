@@ -165,14 +165,6 @@ namespace DarkWoods
             litUntil[k]=Time.time+.34f;
             return transform.TransformPoint(Dir(k,30)*6.04f+Vector3.up*.32f);
         }
-        public static void Sweeper(Transform parent,int color)
-        {
-            var model=Instantiate(Resources.Load<GameObject>("P15/Sweeper"),parent,false);
-            var rend=model.GetComponent<MeshRenderer>();
-            var mpb=new MaterialPropertyBlock();mpb.SetColor(Tint,Effects.Polar(color));
-            var mats=rend.sharedMaterials;
-            for(int i=0;i<mats.Length;i++)if(mats[i].name=="Paint")rend.SetPropertyBlock(mpb,i);
-        }
         void Update()
         {
             float now=Time.time;

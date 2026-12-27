@@ -118,6 +118,12 @@ namespace DarkWoods.EditorTools
                 Selection.activeGameObject=gate.gameObject;
                 EditorGUIUtility.PingObject(obj);
             }
+            if (gate.TryGetComponent<RoadTraining>(out var road) && road.主门 == gate && road.波次 != null)
+            {
+                EditorGUILayout.LabelField($"道路训练共 {road.波次.Length} 波",EditorStyles.boldLabel);
+                EditorGUILayout.HelpBox("车辆、出场顺序和间歇在同一物体的「道路训练」中设置。主门只接收整段训练完成信号。",MessageType.Info);
+                return;
+            }
             EditorGUILayout.LabelField($"共 {gate.TotalWaves} 波",EditorStyles.boldLabel);
             for(int i=0;i<gate.TotalWaves;i++)
             {

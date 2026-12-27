@@ -4,7 +4,6 @@ namespace DarkWoods
     [CreateAssetMenu(menuName="极性/利维坦")]
     public sealed class LeviathanSettings : ScriptableObject
     {
-        public const int StandalonePhaseCount=3;
         [Header("巨鲸体量 · 全阶段共用")]
         [Range(1,10)] public float 鲸体倍率=6;
         [Range(1,12)] public float 核心半径=7;
@@ -26,7 +25,8 @@ namespace DarkWoods
         [Min(24)] public float 鲸首离中线=34;
         [Min(0)] public float 核心伤害倍率=3;
         [Header("甲板水柱")]
-        [Range(1,60)] public int 水柱数量=15;
+        [Tooltip("按露天主甲板的俯视面积计算，重叠处只计一次。0 跳过水柱。极端密度会调整实际半径。")]
+        [Range(0,100)] public float 水柱覆盖率=20;
         [Range(1,6)] public int 水柱波数=2;
         public bool 首圈锁定玩家=true;
         [Min(.1f)] public float 水柱预警=2, 水柱持续=.7f, 水柱半径=2.3f, 水柱高度=11;
@@ -37,10 +37,8 @@ namespace DarkWoods
         [Min(.1f)] public float 浮标半径=1.15f, 蓝标生命=1, 浮出时间=1, 拦截时间=6;
         [Min(0)] public float 浮标最低高度=.45f, 浮标高度=1.9f;
         [Min(18)] public float 浮标离中线=25;
-        [Tooltip("独立关每个存活蓝球孵化一只，留空则不孵化。")]
+        [Tooltip("存活蓝仓和误击的白仓各孵化一只，留空则不孵化。")]
         public MonsterData 孵化怪物;
-        [Min(0)] public float 追踪弹伤害=15, 追踪弹转速=95;
-        [Min(.1f)] public float 追踪弹速度=9;
         [Header("横贯甲板的激光")]
         [Range(0,23)] public float 预警线最大纵向偏移=14;
         [Min(.1f)] public float 激光宽度=3.6f;
@@ -49,7 +47,7 @@ namespace DarkWoods
         [Min(.1f)] public float 激光持续=4;
         [Min(0)] public float 激光伤害=85;
         [Min(.1f)] public float 激光伤害间隔=1;
-        [Header("独立关 · 跃起扫射")]
+        [Header("跃起扫射")]
         public bool 跃起扫射;
         [Tooltip("每轮从一侧跃到另一侧，鲸首离中线决定起落距离。")]
         public bool 跨船跃击;
@@ -60,6 +58,9 @@ namespace DarkWoods
         [Min(0)] public float 鲸体游动半程=24;
         [Min(.5f)] public float 落点半径=2.5f;
         [Header("独眼护盾")]
+        public const float MaxReflectionThreshold=99;
+        [Tooltip("体力百分比必须严格高于门槛，否则举蓝盾仍会受伤。上限 99% 保证满体力可以反射。")]
+        [Range(0,MaxReflectionThreshold)] public float 反射体力门槛=60;
         [Min(.1f)] public float 破盾所需累计反射秒数=2.5f, 护盾半径=11, 破盾僵直=8;
         [Tooltip("只在打破护盾且核心暴露结束后生效，普通下潜始终保留破损。")]
         [Range(0,1)] public float 僵直结束重建比例=1;

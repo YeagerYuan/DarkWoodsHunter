@@ -8,14 +8,14 @@ namespace DarkWoods
     {
         public LeviathanSettings 配置;
         public Material 白模材质;
-        public enum Stage { 潜航, 水圈, 喷发, 间隔, 浮出, 拦截, 上浮, 预警, 激光, 僵直, 下潜, 击破, 护卫 }
+        public enum Stage { 潜航, 水圈, 喷发, 间隔, 浮出, 拦截, 上浮, 预警, 激光, 僵直, 下潜, 击破, 护卫, 入场 }
         public Stage State { get; private set; }
         public float Life { get; private set; }
         public float Shield { get; private set; }
         public bool Alive => Life>0 || changingPhase;
         public string Cue => State switch {
             Stage.水圈 or Stage.喷发 or Stage.间隔 => "避开甲板水柱",
-            Stage.浮出 or Stage.拦截 => "蓝枪击碎蓝色浮标",
+            Stage.浮出 or Stage.拦截 => "蓝枪击破蓝仓，避开白仓",
             Stage.预警 or Stage.激光 => Sweeping ? "跟随圆阵举蓝盾，瞄准独眼" : "进入蓝线举蓝盾，瞄准独眼",
             Stage.僵直 => "红枪攻击独眼",
             Stage.击破 => "已击破",
@@ -38,7 +38,10 @@ namespace DarkWoods
         Vector3 entryPoint, exitPoint;
         readonly Dictionary<Collider,float> buoys=new();
         readonly Dictionary<Collider,DeviceRig> incubators=new();
-        readonly List<EnemyBolt> missiles=new();
+        LeviathanStorm storm;
+        internal Collider BridgeWall;
+        readonly RaycastHit[] reflectedHits=new RaycastHit[8];
+        float SeaLevel=>PortDeck?-1.54f:-2.88f;
         float left, duration, lane, nextHit, side;
         int wave;
         bool sprayed;
@@ -61,10 +64,13 @@ namespace DarkWoods
         void Start()
         {
             if(!配置 || 配置.Count==0 || !白模材质){enabled=false;return;}
+            if(PortDeck && showArrival){StartArrival();return;}
             if(!PortDeck)Player.eye.backgroundColor=RenderSettings.fogColor;
             if(!PortDeck)BuildApproach();
             BuildWhale();
+            if(PortDeck)storm=LeviathanStorm.StartFor(this);
             beamArt=new WhaleBeam(transform);
+            WarmDeck();
             BeginPhase(startPhase);
         }
         void BuildWhale()
@@ -72,8 +78,8 @@ namespace DarkWoods
             whale=new GameObject("独眼鲸").transform;
             whale.SetParent(transform,false);
             float scale=Mathf.Max(1,配置.鲸体倍率);
-            RenderSettings.fogEndDistance=Mathf.Max(RenderSettings.fogEndDistance,scale*72);
-            Player.eye.farClipPlane=Mathf.Max(Player.eye.farClipPlane,scale*70);
+            if(!PortDeck)RenderSettings.fogEndDistance=Mathf.Max(RenderSettings.fogEndDistance,scale*72);
+            if(!PortDeck)Player.eye.farClipPlane=Mathf.Max(Player.eye.farClipPlane,scale*70);
             body=MarineRig.Create(whale,"LV01");
             torrents=DeckTorrent.Create(transform);
             breach=MarineSpray.Create(transform,false);
@@ -121,7 +127,7 @@ namespace DarkWoods
         }
         void LateUpdate()
         {
-            if(!body)return;
+            if(!body || State==Stage.入场)return;
             if(!whale.gameObject.activeSelf)return;
             float launch=Sweeping?1f/6:.48f;
             switch(State)
@@ -140,43 +146,74 @@ namespace DarkWoods
         {
             wave++;
             sprayed=false;
-            for(int i=0;i<C.水柱数量;i++)
-            {
-                Vector3 p=i==0 && C.首圈锁定玩家 ? transform.InverseTransformPoint(Player.transform.position) :
-                    new Vector3(Random.Range(-13f,13f),0,Random.Range(-22f,24f));
-                p.y=DeckTop(p.x,p.z);
-                // Retain DeckTop as the physical jet origin while painting only the deck plane.
-                var anchor=new GameObject("喷发位置").transform;
-                anchor.SetParent(transform,false);
-                anchor.localPosition=p;
-                DeckPaint.Stamp(anchor,DeckPaint.Pattern.Blast,Vector3.up*(.035f-p.y),C.水柱半径,C.水柱半径,Blue);
-                marks.Add(anchor.gameObject);
-            }
-            // A close pair still needs both exact boundaries, but only one layer of paint inside.
-            for(int i=0;i<marks.Count;i++)
-            for(int j=0;j<i;j++)
-            {
-                if((marks[i].transform.position-marks[j].transform.position).sqrMagnitude>4*C.水柱半径*C.水柱半径)continue;
-                DeckPaint.Set(marks[i].GetComponentInChildren<Renderer>(),DeckPaint.Pattern.Blast,Blue,0,1);
-                DeckPaint.Set(marks[j].GetComponentInChildren<Renderer>(),DeckPaint.Pattern.Blast,Blue,0,1);
-            }
-            torrents.Prepare(marks,PortDeck,C);
+            var sites=WaterSites(C.水柱覆盖率);
+            if(sites.Count==0){Surface();return;}
+            PrepareWaterWarnings(sites);
+            torrents.Prepare(marks,PortDeck,C,WaterRadius);
             Enter(Stage.水圈,C.水柱预警);
         }
+        RaycastHit[] deckHits=new RaycastHit[12];
         float DeckTop(float x,float z)
         {
             float y=0;
-            foreach(var hit in Physics.RaycastAll(transform.TransformPoint(x,7,z),Vector3.down,8,-1,QueryTriggerInteraction.Ignore))
-                if(!hit.collider.GetComponentInParent<Hunter>() && (PortDeck || !hit.collider.GetComponentInParent<Monster>()))
+            var origin=transform.TransformPoint(x,7,z);
+            int count;
+            while((count=Physics.RaycastNonAlloc(origin,Vector3.down,deckHits,8,-1,QueryTriggerInteraction.Ignore))==deckHits.Length)
+                System.Array.Resize(ref deckHits,deckHits.Length*2);
+            for(int i=0;i<count;i++)
+            {
+                var hit=deckHits[i];
+                if(!hit.collider.GetComponentInParent<Hunter>() && !hit.collider.GetComponentInParent<Monster>())
                     y=Mathf.Max(y,hit.point.y-transform.position.y);
+            }
             return y+.07f;
+        }
+        readonly List<MarineSpray> jetPool=new();
+        void WarmDeck()
+        {
+            WarmTelegraphs();
+            StartCoroutine(PrimeSpray());
+        }
+        System.Collections.IEnumerator PrimeSpray()
+        {
+            var deck=WaterBounds();
+            float area=deck.width*deck.height;
+            int count=0;
+            foreach(var stage in 配置.阶段)
+            {
+                if(stage==null || stage.水柱覆盖率<=0)continue;
+                var radius=Mathf.Max(.1f,stage.水柱半径);
+                int target=Mathf.CeilToInt(area*stage.水柱覆盖率*.017f/(Mathf.PI*radius*radius))+4;
+                count=Mathf.Max(count,Mathf.Min(248,target));
+            }
+            yield return null;
+            torrents.ReserveGeometry(count);
+            while(jetPool.Count<count)
+            {
+                PrimeSlots(Mathf.Min(count,jetPool.Count+5));
+                yield return null;
+            }
+        }
+        void PrimeSlots(int count)
+        {
+            EnsureSites(count);
+            while(jetPool.Count<count)jetPool.Add(MarineSpray.Create(transform,true));
+            torrents.Reserve(count);
+        }
+        void HideJets()
+        {
+            foreach(var jet in jets)jet.Frame(Vector3.zero,0,0,0,true);
+            jets.Clear();
         }
         void Spray()
         {
             torrents.Frame(0);
-            foreach(var ring in marks)
-                jets.Add(MarineSpray.Create(transform,true));
+            PrimeSlots(marks.Count);
+            for(int i=0;i<marks.Count;i++)jets.Add(jetPool[i]);
             Enter(Stage.喷发,C.水柱持续);
+            // Show the first foam sample on the exact frame that closes the inner ring.
+            for(int i=0;i<jets.Count;i++)
+                jets[i].Frame(marks[i].transform.position,.001f,3.73f*WaterRadius,1.51f*C.水柱高度,true);
         }
         void TickSpray()
         {
@@ -185,9 +222,9 @@ namespace DarkWoods
             for(int i=0;i<jets.Count;i++)
             {
                 var p=marks[i].transform.position;
-                jets[i].Frame(p,Progress,3.73f*C.水柱半径,1.51f*C.水柱高度,true);
+                jets[i].Frame(p,Progress,3.73f*WaterRadius,1.51f*C.水柱高度,true);
                 var d=Player.transform.position-p;
-                if(!sprayed && d.y<height && d.x*d.x+d.z*d.z<=C.水柱半径*C.水柱半径)
+                if(!sprayed && d.y<height && d.x*d.x+d.z*d.z<=WaterRadius*WaterRadius)
                 {
                     Player.Hit(C.水柱伤害,1,Shot.近战,Vector3.up);
                     sprayed=true;
@@ -201,25 +238,22 @@ namespace DarkWoods
             {
                 bool live=Random.Range(0,C.浮标总数-i)<blue;
                 if(live)blue--;
-                int edge=PortDeck || i%2==0?1:-1;
+                int edge=i%2==0?1:-1;
                 var surface=BuoySite(edge);
                 var o=Shape(live?"蓝光浮标":"白色浮标",PrimitiveType.Sphere,transform,
                     new Vector3(surface.x,-6,surface.z),Vector3.one*(C.浮标半径*2),live?Blue:Color.white,true);
                 if(live)CombatVfx.Emission(o.GetComponent<Renderer>(),Blue,4);
                 var target=o.GetComponent<Collider>();
-                if (!PortDeck)
+                var rig = DeviceRig.Create(o.transform, "Pod");
+                if (rig)
                 {
-                    var rig = DeviceRig.Create(o.transform, "Pod");
-                    if (rig)
-                    {
-                        // 原球继续提供命中体，外壳半径在建模时为 1 米。
-                        o.GetComponent<Renderer>().enabled = false;
-                        rig.transform.localScale = Vector3.one * .5f;
-                        var direction = Vector3.ProjectOnPlane(Player.transform.position - o.transform.position, Vector3.up);
-                        if (direction.sqrMagnitude > .01f) rig.transform.rotation = Quaternion.LookRotation(direction);
-                        if (live) incubators.Add(target, rig);
-                        else rig.WhiteShell();
-                    }
+                    // 原球继续提供命中体，外壳半径在建模时为 1 米。
+                    o.GetComponent<Renderer>().enabled = false;
+                    rig.transform.localScale = Vector3.one * .5f;
+                    var direction = Vector3.ProjectOnPlane(Player.transform.position - o.transform.position, Vector3.up);
+                    if (direction.sqrMagnitude > .01f) rig.transform.rotation = Quaternion.LookRotation(direction);
+                    if (live) incubators.Add(target, rig);
+                    else rig.WhiteShell();
                 }
                 buoys.Add(target,live?C.蓝标生命:0);
                 heights[target]=surface.y;
@@ -228,16 +262,11 @@ namespace DarkWoods
         }
         void Launch()
         {
-            missiles.RemoveAll(b=>!b);
             hatchlings.RemoveAll(m=>!m || m.health<=0);
             foreach(var b in buoys)
             {
-                var p=b.Key.transform.position;
-                if(b.Value>0)
-                {
-                    if(PortDeck)missiles.Add(EnemyBolt.Fire(null,Shot.空中追踪,-1,p,Player.transform.position+Vector3.up,C.追踪弹速度,C.追踪弹伤害,C.追踪弹转速));
-                    else Hatch(p);
-                }
+                if(b.Value<=0){RetireWhite(b.Key,false);continue;}
+                Hatch(b.Key.transform.position);
                 b.Key.gameObject.SetActive(false);
                 Destroy(b.Key.gameObject);
             }
@@ -256,14 +285,7 @@ namespace DarkWoods
         void Warn()
         {
             State=Stage.预警;
-            if(Sweeping){WarnSweep();return;}
-            stripe=new GameObject("横贯甲板的预警带");
-            stripe.transform.SetParent(transform,false);
-            for(int i=-15;i<=15;i++)
-            {
-                const float y=.033f;
-                DeckPaint.Stamp(stripe.transform,DeckPaint.Pattern.Lane,new(i,y,lane),.5f,C.激光宽度*.5f,Blue);
-            }
+            BeginBeamWarning();
         }
         void StopBeam()
         {
@@ -279,7 +301,9 @@ namespace DarkWoods
             bool inside=p.y>=-.5f && p.y<=5f && (Sweeping
                 ? p.x*p.x+(p.z-lane)*(p.z-lane)<=C.落点半径*C.落点半径
                 : Mathf.Abs(p.z-lane)<=C.激光宽度*.5f && Mathf.Abs(p.x)<=15.8f);
-            bool reflect=inside && Player.guard && Player.slot==1;
+            bool guarding=inside && Player.guard && Player.slot==1;
+            float threshold=Mathf.Clamp(C.反射体力门槛,0,LeviathanPhase.MaxReflectionThreshold);
+            bool reflect=guarding && Player.stamina>Player.balance.体力上限*threshold/100f;
             Player.ReflectingBeam=reflect;
             var camera=Player.eye.transform;
             // Keep the rendered near end below the reticle. The reflection ray still follows the exact aim.
@@ -301,11 +325,17 @@ namespace DarkWoods
                 float sq=(ray.GetPoint(t)-Head).sqrMagnitude;
                 bool hit=t>0 && sq<=ShellRadius*ShellRadius;
                 float distance=hit?t-Mathf.Sqrt(ShellRadius*ShellRadius-sq):100;
-                if(Physics.Raycast(ray,out var block,distance,-1,QueryTriggerInteraction.Ignore))
+                var blockNormal=Vector3.zero;
+                int count=Physics.RaycastNonAlloc(ray,reflectedHits,distance,-1,QueryTriggerInteraction.Ignore);
+                var blocks=count<reflectedHits.Length ? reflectedHits : Physics.RaycastAll(ray,distance,-1,QueryTriggerInteraction.Ignore);
+                if(blocks!=reflectedHits)count=blocks.Length;
+                for(int i=0;i<count;i++)
                 {
-                    distance=block.distance;hit=false;
+                    var block=blocks[i];
+                    if(block.collider==BridgeWall || block.distance>distance)continue;
+                    distance=block.distance;hit=false;blockNormal=block.normal;
                 }
-                beamArt.Show(Head,contact,ray.GetPoint(distance),true,hit,ShellRadius,C.激光宽度);
+                beamArt.Show(Head,contact,ray.GetPoint(distance),true,hit,ShellRadius,C.激光宽度,blockNormal);
                 if(hit)
                 {
                     Shield=Mathf.Max(0,Shield-dt);
@@ -316,6 +346,7 @@ namespace DarkWoods
             else if(inside && Time.time>=nextHit)
             {
                 Player.Hit(C.激光伤害,1,Shot.近战,Crossing?(DeckFocus-Head).normalized:-transform.right*side);
+                if(guarding && Player.health>0)Player.Notice($"体力不足，反射激光需高于 {threshold:0.##}%");
                 nextHit=Time.time+C.激光伤害间隔;
             }
         }
@@ -331,36 +362,58 @@ namespace DarkWoods
                     if(HasNext)
                     {
                         changingPhase=true;
-                        ClearMissiles();
                         Dive();
                         return true;
                     }
+                    RestoreWeather();
                     Player.kills++;
                     BossSpeech.Defeated(BossSpeaker.利维坦);
-                    foreach(var bolt in missiles)if(bolt)Destroy(bolt.gameObject);
                     CombatVfx.Burst(Head,Color.red,80);
                     Dive();
                 }
                 return true;
             }
-            if(gun!=1 || !buoys.TryGetValue(target,out float hp) || hp<=0)return false;
+            if((gun!=0 && gun!=1) || damage<=0 || !buoys.TryGetValue(target,out float hp))return false;
+            if(hp<=0)
+            {
+                // 不给命中确认或击杀奖励。先移出集合，避免同帧多发子弹重复孵化。
+                buoys.Remove(target);
+                heights.Remove(target);
+                RetireWhite(target,true);
+                return false;
+            }
+            if(gun!=1)return false;
             if(hp>damage)buoys[target]=hp-damage;
             else
             {
                 buoys.Remove(target);heights.Remove(target);
                 target.enabled=false;
                 incubators.Remove(target);
-                if (PortDeck) CombatVfx.Burst(target.transform.position,Blue,14);
-                else DeathBlast.Play(target.transform.position, true, C.浮标半径);
+                DeathBlast.Play(target.transform.position, true, C.浮标半径);
                 Destroy(target.gameObject);
             }
             return true;
         }
-        void OnDisable(){ClearGuards();ClearHatchlings();ClearMissiles();if(Player)Player.ReflectingBeam=false;}
+        void RestoreWeather()
+        {
+            if(storm)storm.StopStorm();
+            storm=null;
+        }
+        void OnDisable()
+        {
+            ReleaseCamera();
+            HideWaterWarnings();
+            StopBeam();
+            RestoreWeather();
+            ClearGuards();
+            ClearHatchlings();
+            ClearRetiringPods();
+            if(Player)Player.ReflectingBeam=false;
+        }
         void OnDestroy()
         {
+            DisposeTelegraphs();
             beamArt?.Dispose();
-            if(portInstance)Destroy(portInstance);
         }
         void Dive()
         {
@@ -375,7 +428,7 @@ namespace DarkWoods
             float scale=Mathf.Max(1,配置.鲸体倍率);
             // 跨船时鲸吻先于独眼入水。以 02L 为参照取实际鲸吻位置。
             bool crossing=Crossing && whale.gameObject.activeSelf;
-            float sea=PortDeck?-1.54f:-2.88f;
+            float sea=SeaLevel;
             var tip=crossing ? transform.InverseTransformPoint(body.Lens.TransformPoint(10,0,-20)) : Vector3.zero;
             void Burst(MarineSpray spray,ref float age,ref Vector3 point,bool trigger,float width)
             {
@@ -391,7 +444,8 @@ namespace DarkWoods
                 }
                 if(age<0)return;
                 age+=dt;
-                spray.Frame(point,age/3.1f,width*scale,width*scale*1.13f,false);
+                // 港区近景的浪冠留在舷侧，预警期间保持独眼可见。
+                spray.Frame(point,age/3.1f,width*scale,width*scale*(PortDeck?.54f:1.13f),false);
                 if(age>3.1f && !trigger)age=-1;
             }
             Burst(breach,ref sprayAge,ref entryPoint,(State is Stage.上浮 or Stage.预警) && RiseProgress>(Crossing?.67f:.52f),22);
@@ -400,6 +454,7 @@ namespace DarkWoods
         }
         void Update()
         {
+            if(State==Stage.入场){TickArrival();return;}
             if(!Player || Player.health<=0 || Player.Reconstructing || Time.deltaTime<=0)return;
             if(State==Stage.击破){TickReturns(Time.deltaTime);return;}
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -410,6 +465,7 @@ namespace DarkWoods
             left-=dt;
             TickFoam(dt);
             TickReturns(dt);
+            TickRetiringPods(dt);
             switch(State)
             {
                 case Stage.护卫:
@@ -418,6 +474,7 @@ namespace DarkWoods
                     break;
                 case Stage.潜航: if(left<=0){wave=0;MarkDeck();}break;
                 case Stage.水圈:
+                    UpdateWaterWarnings(Progress);
                     if(left<=0)Spray();
                     else torrents.Frame(-left);
                     break;
@@ -425,9 +482,9 @@ namespace DarkWoods
                     TickSpray();
                     if(left<=0)
                     {
-                        foreach(var o in marks)Destroy(o);
-                        foreach(var o in jets)Destroy(o.gameObject);
-                        torrents.Hide();marks.Clear();jets.Clear();
+                        HideWaterWarnings();
+                        HideJets();
+                        torrents.Hide();marks.Clear();
                         Enter(Stage.间隔,C.水柱间隔);
                     }
                     break;
@@ -442,7 +499,7 @@ namespace DarkWoods
                     if(left<=0)Enter(Stage.拦截,C.拦截时间);
                     break;
                 case Stage.拦截:
-                    // 末段解锁，仍可打断。原计时归零才孵化，白仓和港区均不参与。
+                    // 蓝仓到期才孵化，展开期间可以打断。
                     if (incubators.Count > 0 && left < 1 && Phase.CanSummon(C.孵化怪物))
                     {
                         float t = 1 - Mathf.Clamp01(left / Mathf.Clamp(duration, .001f, 1));

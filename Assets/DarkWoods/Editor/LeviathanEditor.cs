@@ -7,7 +7,8 @@ namespace DarkWoods.EditorTools
     [CustomEditor(typeof(LeviathanSettings))]
     public sealed class LeviathanEditor : Editor
     {
-        internal const string StandalonePath="Assets/DarkWoods/Game/Data/利维坦_独立关.asset";
+        internal static LeviathanSettings Shared => AssetDatabase.LoadAssetAtPath<GameLibrary>(
+            "Assets/DarkWoods/Game/游戏资源.asset")?.港区利维坦;
         GameLibrary library;
         int selected;
         void OnEnable()=>SceneView.duringSceneGui+=HandlesForDeck;
@@ -52,17 +53,22 @@ namespace DarkWoods.EditorTools
             Add(current);
             int index=options.IndexOf(current);
             EditorGUI.BeginChangeCheck();
-            int picked=EditorGUILayout.Popup("蓝球孵化怪物",index,labels.ToArray());
+            int picked=EditorGUILayout.Popup("孵化仓怪物",index,labels.ToArray());
             if(EditorGUI.EndChangeCheck() && picked>=0)entry.objectReferenceValue=options[picked];
             EditorGUILayout.PropertyField(entry,new GUIContent("自定义小怪原型"));
             if(index<0)EditorGUILayout.HelpBox("此原型不可孵化，请选择小怪。",MessageType.Warning);
-            else EditorGUILayout.HelpBox("每个存活蓝球孵化一只，鲸鱼继续出招。飞行蝠鲼从球位起飞，其余原型落在同侧甲板。激光结束或破盾时，小怪停火并返回海里。",MessageType.Info);
+            else EditorGUILayout.HelpBox("未击破的蓝仓及被任意枪击中的白仓各孵化一只，鲸鱼继续出招。飞行蝠鲼从球位起飞，其余原型落在同侧甲板。激光结束或破盾时，小怪停火并返回海里。",MessageType.Info);
         }
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
-            bool standalone=AssetDatabase.GetAssetPath(target)==StandalonePath;
-            EditorGUILayout.HelpBox(standalone?"独立关配置。改动不影响修普诺斯港。":"港区实战只读取第一阶段。其他阶段保留在配置中。蓝球发射白色追踪弹，鲸鱼固定在外海侧。",MessageType.Info);
+            if(AssetDatabase.GetAssetPath(target)=="Assets/DarkWoods/Game/Data/利维坦.asset" && target!=Shared)
+            {
+                EditorGUILayout.HelpBox("此文件是旧港区备份。独立关和修普诺斯港现已共用独立关配置。",MessageType.Info);
+                if(GUILayout.Button("打开共用配置"))Selection.activeObject=Shared;
+                return;
+            }
+            EditorGUILayout.HelpBox("独立关和修普诺斯港共用数值。保存独立关场景可同步甲板。水柱覆盖率按露天主甲板去重，0 跳过水柱。反射时体力必须高于门槛。",MessageType.Info);
             DrawPropertiesExcluding(serializedObject,"m_Script","阶段");
             var phases=serializedObject.FindProperty("阶段");
             int size=Mathf.Max(1,EditorGUILayout.DelayedIntField("阶段数量",phases.arraySize));
@@ -108,10 +114,13 @@ namespace DarkWoods.EditorTools
                 {
                     if(SerializedProperty.EqualContents(iter,end))break;
                     if(iter.name is "阶段名" or "开场召唤" or "召唤点")continue;
-                    bool sweep=standalone && phase.FindPropertyRelative("跃起扫射").boolValue;
-                    if(iter.name=="孵化怪物"){if(standalone)HatchChoice(iter);continue;}
-                    if(standalone && iter.name.StartsWith("追踪弹"))continue;
-                    if(iter.name=="跃起扫射" && !standalone)continue;
+                    bool sweep=phase.FindPropertyRelative("跃起扫射").boolValue;
+                    if(iter.name=="孵化怪物"){HatchChoice(iter);continue;}
+                    if(iter.name is "水柱覆盖率" or "反射体力门槛")
+                    {
+                        EditorGUILayout.PropertyField(iter,new GUIContent(iter.displayName+"（%）",iter.tooltip));
+                        continue;
+                    }
                     bool crossing=sweep && phase.FindPropertyRelative("跨船跃击").boolValue;
                     if(!crossing && iter.name=="跨船纵向偏移" || crossing && iter.name=="鲸体游动半程")continue;
                     if(!sweep && iter.name is ("跨船跃击" or "扫射半程" or "跃起高度" or "鲸体游动半程" or "落点半径"))continue;
@@ -121,7 +130,7 @@ namespace DarkWoods.EditorTools
                     else EditorGUILayout.PropertyField(iter,true);
                 }while(iter.NextVisible(false));
             EditorGUILayout.HelpBox("激光预警设置标识提前出现的秒数。预警和上浮同步倒计时，鲸鱼出水就开火。",MessageType.Info);
-            if(standalone && phase.FindPropertyRelative("跃起扫射").boolValue)
+            if(phase.FindPropertyRelative("跃起扫射").boolValue)
             {
                 if(phase.FindPropertyRelative("跨船跃击").boolValue)
                     EditorGUILayout.HelpBox("跨船时独眼持续对准圆阵，鲸首离中线控制起落距离，跃起高度控制抛物线顶点。破盾后沿原轨迹飞向对侧入海。",MessageType.Info);

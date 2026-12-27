@@ -22,10 +22,23 @@ namespace DarkWoods.EditorTools
 
     // DWP1 stores rigid local tracks followed by split position, normal, UV and two triangle lists.
     // The blue and white finishes occupy adjacent columns in the same trim sheet.
-    [ScriptedImporter(4, "dwprop")]
+    [ScriptedImporter(5, "dwprop")]
     sealed class DeviceImporter : ScriptedImporter
     {
         internal const string Atlas = "Assets/DarkWoods/Game/Art/Devices/";
+        const string LitShader = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
+
+        // 首次导入时，先让当前设备依赖的 URP 着色器和贴图就绪。
+        static string[] GatherDependenciesFromSourceFile(string path)
+        {
+            const string port = Atlas + "PortPrinter/";
+            if (path.EndsWith("/PortPrinter.dwprop"))
+                return new[] { LitShader, port + "Foundry.png", port + "Alloy.png", port + "Grain.png",
+                    port + "Signal.png", port + "Glass.png", port + "Harbor.png", port + "Sage.png" };
+            return new[] { LitShader, Atlas + "Foundry.png", Atlas + "Alloy.png", Atlas + "Grain.png",
+                Atlas + "Signal.png", Atlas + "Terminal.png" };
+        }
+
         static readonly string[] Channels = {
             "localPosition.x", "localPosition.y", "localPosition.z",
             "localRotation.x", "localRotation.y", "localRotation.z", "localRotation.w",
@@ -139,7 +152,7 @@ namespace DarkWoods.EditorTools
 
         static Material Finish(AssetImportContext ctx, string title, bool white, string baseMap = "Foundry")
         {
-            var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = title, enableInstancing = true };
+            var m = new Material(AssetDatabase.LoadAssetAtPath<Shader>(LitShader)) { name = title, enableInstancing = true };
             bool port = PortPrinter(ctx);
             var alloy = Texture(ctx, "Alloy");
             m.SetTexture("_BaseMap", Texture(ctx, baseMap));
@@ -169,7 +182,7 @@ namespace DarkWoods.EditorTools
 
         static Material Window(AssetImportContext ctx)
         {
-            var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "耐压玻璃" };
+            var m = new Material(AssetDatabase.LoadAssetAtPath<Shader>(LitShader)) { name = "耐压玻璃" };
             if (PortPrinter(ctx))
             {
                 m.SetTexture("_BaseMap", Texture(ctx, "Glass"));

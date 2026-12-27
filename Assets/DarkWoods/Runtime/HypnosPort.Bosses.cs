@@ -10,6 +10,8 @@ namespace DarkWoods
         Leviathan whale;
         Vector3 deck;
         GameObject bridgeWall;
+        bool whaleIntroduced;
+        Coroutine whaleWarmup;
 
         void SetUpBossRoute()
         {
@@ -17,6 +19,8 @@ namespace DarkWoods
             var ship=System.Array.Find(遭遇,r=>r.编号=="P2W");
             ship.标题="利维坦";
             deck=ship.触发区.中心.position+new Vector3(0,-1.2f,2);
+            LeviathanDeck.Install(transform,deck);
+            whaleWarmup=StartCoroutine(MarineRig.Prepare("LV01"));
             SetGuns(0);
             var template=System.Array.Find(记忆体,t=>t && t.复活位置 && t.屏幕);
             if(!template){Debug.LogError("缺少记忆体电脑原型",this);return;}
@@ -42,6 +46,9 @@ namespace DarkWoods
             obj.transform.position=deck;
             whale=obj.AddComponent<Leviathan>();
             whale.BindPort(hero.arena.library.港区利维坦);
+            whale.showArrival=!whaleIntroduced;
+            whale.rigWarmup=whaleWarmup;
+            whaleIntroduced=true;
 #if UNITY_EDITOR
             if(TryGetComponent<PortDistrict>(out var district) && district.testBoss==1)
             {
@@ -52,6 +59,7 @@ namespace DarkWoods
             whale.白模材质=hero.arena.library.利维坦白模;
             hero.arena.Whale=whale;
             bridgeWall=BossBoundary.Wall(transform,deck-Vector3.right*16.65f,Quaternion.identity,new Vector3(.45f,16,76));
+            whale.BridgeWall=bridgeWall.GetComponent<Collider>();
             var spawn=bossTerminals[1].复活位置;
             hero.SetCheckpoint(spawn.position,spawn.rotation);
             hero.portHUD?.Cue(HunterHUD.PortCue.Deck,"P2");

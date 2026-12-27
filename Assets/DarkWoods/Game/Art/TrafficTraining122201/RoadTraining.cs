@@ -20,6 +20,12 @@ namespace DarkWoods
             public Transform 红单车, 蓝单车;
             public Lane 汽车;
             public bool 蓝车;
+            [Min(0), Tooltip("本波全部完成后留给换弹、移动和回体的秒数。末波立即开门。")]
+            public float 清场间歇;
+            [Min(.1f), Tooltip("相对本段道路基础预告时长的倍率，补发沿用本波设置。")]
+            public float 预告倍率 = 1;
+            [Min(.1f), Tooltip("相对本段道路基础车速的倍率。")]
+            public float 车速倍率 = 1;
         }
 
         public string 编号, 前提;
@@ -30,6 +36,7 @@ namespace DarkWoods
         public MonsterData 红单车, 蓝单车;
         public TrafficNexusSettings 反弹配置;
         public Wave[] 波次;
+        public bool 避开已占用出生点;
         [Min(.5f)] public float 预告秒数 = 2.3f, 重试间隔 = 2.8f;
         [Min(1)] public float 车速 = 10f, 撞击伤害 = 10f;
 
@@ -40,9 +47,11 @@ namespace DarkWoods
         public bool Completed { get; private set; }
         public Transform Car => car;
         public bool Incoming => state == State.Driving;
+        public bool Resting => state == State.Intermission;
+        public bool NeedsParry => Running && (state is State.Waiting or State.Warning or State.Driving);
         public IReadOnlyList<Monster> Bikes => bikes;
         readonly List<Monster> bikes = new();
-        enum State { Waiting, Warning, Driving, Flying, Done }
+        enum State { Waiting, Warning, Driving, Flying, Done, Intermission }
         State state;
         Transform car, marker;
         float remaining;
@@ -87,14 +96,23 @@ namespace DarkWoods
                 case State.Flying: Return(dt); break;
                 case State.Done:
                     if (bikes.Exists(b => b && b.health > 0)) return;
-                    if (++WaveIndex < 波次.Length) StartWave();
-                    else
+                    bikes.Clear();
+                    if (WaveIndex + 1 < 波次.Length)
                     {
-                        bikes.Clear();
-                        Running = false;
-                        Completed = true;
-                        训练达成.Invoke();
+                        remaining = Current.清场间歇;
+                        state = State.Intermission;
+                        if (remaining <= 0) goto case State.Intermission;
+                        break;
                     }
+                    Running = false;
+                    Completed = true;
+                    WaveIndex++;
+                    训练达成.Invoke();
+                    break;
+                case State.Intermission:
+                    if ((remaining -= dt) > 0) break;
+                    WaveIndex++;
+                    StartWave();
                     break;
             }
         }
@@ -117,6 +135,27 @@ namespace DarkWoods
 
         void Bike(Transform origin, MonsterData data)
         {
+            // 玩家已经推进到出生点时，优先改用本段最远的空闲单车点，避免贴脸生成。
+            var h = Hunter.Current;
+            if (避开已占用出生点 && h && (origin.position - h.transform.position).sqrMagnitude < 25f)
+            {
+                float best = (origin.position - h.transform.position).sqrMagnitude;
+                void Consider(Transform point)
+                {
+                    if (!point || point == Current.红单车 || point == Current.蓝单车) return;
+                    foreach (var bike in bikes)
+                        if (bike && (bike.transform.position - point.position).sqrMagnitude < 4f) return;
+                    float distance = (point.position - h.transform.position).sqrMagnitude;
+                    if (distance <= best) return;
+                    best = distance;
+                    origin = point;
+                }
+                foreach (var wave in 波次)
+                {
+                    Consider(wave.红单车);
+                    Consider(wave.蓝单车);
+                }
+            }
             var root = new GameObject(data.name);
             root.transform.SetParent(transform, false);
             root.transform.SetPositionAndRotation(origin.position, origin.rotation);
@@ -166,7 +205,7 @@ namespace DarkWoods
             trace.SetPosition(1, Vector3.forward * Vector3.Distance(lane.拦截.position, lane.来车.position));
             h.FieldSound("Impact", .36f, .8f);
             Released++;
-            remaining = 预告秒数;
+            remaining = Current.预告倍率 > 0 ? Mathf.Max(.5f, 预告秒数 * Current.预告倍率) : 预告秒数;
             state = State.Warning;
         }
 
@@ -174,7 +213,8 @@ namespace DarkWoods
         {
             var lane = Current.汽车;
             var from = car.position;
-            car.position = Vector3.MoveTowards(from, lane.回收.position, 车速 * dt);
+            float speed = Current.车速倍率 > 0 ? Mathf.Max(1, 车速 * Current.车速倍率) : 车速;
+            car.position = Vector3.MoveTowards(from, lane.回收.position, speed * dt);
             // Swept contact with a 1.8 x 1.3 x 4 m car and the hunter capsule.
             var local = Quaternion.Inverse(car.rotation) * (h.transform.position - from);
             if (Mathf.Abs(local.x) <= 1.19f && local.y >= -1.7f && local.y <= 1.39f &&

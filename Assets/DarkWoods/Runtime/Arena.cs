@@ -37,8 +37,13 @@ namespace DarkWoods
         bool InWorld(GameObject o)=>o.scene==gameObject.scene||HarbourWorld.SameWorld(o,gameObject);
         public void RefreshObjects()=>objects=FindObjectsByType<ArenaObject>(FindObjectsInactive.Exclude,FindObjectsSortMode.None).Where(o=>InWorld(o.gameObject)).ToArray();
         internal Leviathan Whale {get; set;}
+        public NyxEncounter Nyx {get; private set;}
+        internal NyxPortal TowerGate {get; set;}
+        // 西舷封锁只限制玩家移动，允许瞄准另一侧的孵化仓和跨船独眼。
+        internal bool IsDeckBoundary(Collider hit)=>Whale && hit==Whale.BridgeWall;
         void Awake(){
             Whale=GetComponent<Leviathan>();
+            Nyx=GetComponent<NyxEncounter>();
             if(IsPolarity && gameObject.scene.name!="零号摄影棚")gameObject.AddComponent<BattleScore>();
             FreeExplore=gameObject.scene.path==HarbourScene;
             NexusBattle=gameObject.scene.path==NexusScene;

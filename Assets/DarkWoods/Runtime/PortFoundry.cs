@@ -35,7 +35,11 @@ namespace DarkWoods
             Shared=Instantiate(source,transform,false);
             Shared.name="巴贝奇 · 同步铸造场";
             Shared.transform.localPosition=Vector3.right*source.Offset(内闸.transform.localPosition.x);
-            Shared.OpenEntrance(内闸.GetComponent<BoxCollider>().size.x*.5f);
+            // 旧港井室的中央底板东沿就是检修廊的接缝，旁边两片同名窄板不跨中线。
+            var landing=parts.Select(part=>part.transform).First(t=>t.name=="铸造井底板" &&
+                Mathf.Abs(t.localPosition.z)<t.localScale.z*.5f);
+            float jointX=landing.localPosition.x+landing.localScale.x*.5f;
+            Shared.OpenEntrance(内闸.GetComponent<BoxCollider>().size.x*.5f,jointX-Shared.transform.localPosition.x);
             炉体.transform.SetParent(Shared.transform,false);
             炉体.transform.SetLocalPositionAndRotation(Shared.bossPosition,Shared.bossRotation);
             var geometry=Shared.transform.Cast<Transform>().Select(t=>t.gameObject).ToArray();

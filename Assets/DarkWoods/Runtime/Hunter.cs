@@ -174,6 +174,7 @@ namespace DarkWoods
         {
             Searching = box;
             box.BeginSearch();
+            box.OpenLid(true);
             bag = true; tuning = wheel = false;
             CancelModalActions(); selectedKit = null;
             Lock(false);
@@ -359,7 +360,7 @@ namespace DarkWoods
         public bool Healing=>healStart>-99;
         void CancelHeal(){healStart=-100;healingKit=null;if(!wheel)selectedKit=null;if(dressing)dressing.SetActive(false);}
         internal void CancelModalActions(){Scope=0;guard=false;reloadEnd=0;CancelHeal();}
-        float EntryPitch => arena.gameObject.scene.name=="Boss_PillarOfLament" ? -16f : arena.GetComponent<PortDistrict>() ? -8f : 0;
+        float EntryPitch => arena.gameObject.scene.name=="Boss_PillarOfLament" ? -16f : arena.Nyx ? -11f : arena.GetComponent<PortDistrict>() ? -8f : 0;
         void Awake()
         {
             Current=this;controls=Instantiate(Resources.Load<InputActionAsset>("DarkWoodsControls"));controls.Enable();motor=GetComponent<CharacterController>();motor.minMoveDistance=0;motor.height=1.8f;motor.radius=.34f;motor.center=Vector3.up*.9f;
@@ -370,7 +371,7 @@ namespace DarkWoods
             if(arena.mode==Arena.Mode.射击 && arena.射击示例本地玩家数>1){controls.devices=new UnityEngine.InputSystem.InputDevice[]{Keyboard.current,Mouse.current};}
             health=balance.生命上限;stamina=balance.体力上限;
             bool useStartingGuns=arena.IsPolarity && !Prologue && !InStudio;
-            pack=new FieldPack(balance,Prologue,(InHarbour || InNexus)?2:0,useStartingGuns);
+            pack=new FieldPack(balance,Prologue,(InHarbour || InNexus || arena.Nyx)?2:0,useStartingGuns);
             if(Prologue) slot=2;
             else if(useStartingGuns)slot=(int)balance.开局手持武器;
             if(InStudio) PrepareStudioPlayer();
@@ -381,6 +382,7 @@ namespace DarkWoods
             dressing=Effects.Shape("急救绷带",PrimitiveType.Cylinder,eye.transform,Vector3.zero,new Vector3(.055f,.0425f,.055f),new Color(.92f,.91f,.80f));dressing.SetActive(false);
             if(arena.mode==Arena.Mode.恐怖){var l=eye.gameObject.AddComponent<Light>();l.type=LightType.Spot;l.range=12;l.spotAngle=50;l.intensity=3;}
             if(arena.IsPolarity)weaponMount.gameObject.AddComponent<Studio.WeaponGuardField>().Bind(this);
+            SetupCampaignView();
             SetView();Lock(true);
             body = gameObject.AddComponent<HunterBody>();
             body.Bind(this);
@@ -443,7 +445,7 @@ namespace DarkWoods
             orchid = null;
             if(!Armed)return;
             if(arena.mode==Arena.Mode.基础||arena.mode==Arena.Mode.恐怖)return;
-            if((InStudio || IsCarbine(slot)) && TryEquipStudioWeapon(heldKind))return;
+            if((InStudio || CampaignFirstPerson || IsCarbine(slot)) && TryEquipStudioWeapon(heldKind))return;
             // Only the two standard pistols share this rig. The orb variants still use the library meshes.
             if (heldKind == Item.红枪 || heldKind == Item.蓝枪)
             {
@@ -468,7 +470,7 @@ namespace DarkWoods
             if(views!=null&&index<views.Length&&views[index]){
                 var model = views[index];
                 // Only the UTL character rig has the matching 25 skinning slots.
-                if (slot == 2 && UsesHarbourRig && model.name == "UTLCharacterFirstPerson")
+                if (slot == 2 && (UsesHarbourRig || CampaignFirstPerson) && model.name == "UTLCharacterFirstPerson")
                 {
                     var harbourKnife = Resources.Load<GameObject>("HarbourKnife04");
                     if (harbourKnife) model = harbourKnife;
@@ -586,6 +588,11 @@ if(dev && dev.InputTick()){guard=false;return;}
             bool interactF = A("Inspect").WasPressedThisFrame() || A("Use").WasPressedThisFrame();
             bool boardedHeli = interactF && SonnySignals.TryBoardHelicopter(this);
             var computer = !boardedHeli && interactF ? MemoryTerminal.Nearby(this) : null;
+            if(interactF && !computer && !boardedHeli && arena.TowerGate && arena.TowerGate.InReach(this))
+            {
+                arena.TowerGate.Insert(this);
+                return;
+            }
             PassageDoor door = null;
             ColorGate signalDoor = null;
             ArenaObject aimedLoot = null;
@@ -687,6 +694,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
         }
         static bool IsWeaponTriggerTarget(Collider col)
         {
+            if(col.TryGetComponent<NyxTarget>(out _))return true;
             var bolt = col.GetComponentInParent<EnemyBolt>();
             if (bolt) return bolt.kind == Shot.机械鼠 || bolt.kind == Shot.空中追踪 || bolt.kind == Shot.直线;
             if (col.GetComponentInParent<Monster>() || col.GetComponentInParent<ColorSwitch>() ||
@@ -705,7 +713,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             float bestDist = range;
             foreach (var aimHit in Physics.RaycastAll(camOrigin, camDir, range, -1, QueryTriggerInteraction.Collide).OrderBy(h => h.distance))
             {
-                if (aimHit.transform.IsChildOf(transform)) continue;
+                if (aimHit.transform.IsChildOf(transform) || arena && arena.IsDeckBoundary(aimHit.collider)) continue;
                 if (Vector3.Dot(aimHit.point - charOrigin, camDir) <= 0f) continue;
                 if (aimHit.collider.isTrigger)
                 {
@@ -751,7 +759,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
                     Vector3 aimPoint = origin + direction * range;
                     foreach (var aimHit in Physics.RaycastAll(origin, direction, range, -1, QueryTriggerInteraction.Collide).OrderBy(h => h.distance))
                     {
-                        if (aimHit.transform.IsChildOf(transform)) continue;
+                        if (aimHit.transform.IsChildOf(transform) || arena && arena.IsDeckBoundary(aimHit.collider)) continue;
                         if (Vector3.Dot(aimHit.point - charOrigin, direction) <= 0f) continue;
                         if (aimHit.collider.isTrigger)
                         {
@@ -772,7 +780,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             Shot? passedWhiteKind = null;
             int prevFeedbackVersion = feedbackVersion;
             foreach(var hit in rayHits.OrderBy(h=>h.distance)){
-                if(hit.transform.IsChildOf(transform))continue;
+                if(hit.transform.IsChildOf(transform) || arena && arena.IsDeckBoundary(hit.collider))continue;
                 if(hit.collider.isTrigger){
                     var triggerBolt = hit.collider.GetComponentInParent<EnemyBolt>();
                     if(triggerBolt){
@@ -795,6 +803,12 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             ImpactPrint.Apply(this,hit,blade,bayonet.CutAngle);
             GateColor? gun = !blade && arena.IsPolarity ? (GateColor?)color : null;
             float scaledDamage = blade ? hitDamage : hitDamage * Mathf.Lerp(1, round.minDamage, Mathf.InverseLerp(round.dropStart, round.dropEnd, distance));
+            if(arena.Nyx && hit.collider.TryGetComponent<NyxTarget>(out var seal) && seal.owner==arena.Nyx)
+            {
+                contactPoint=hit.point;
+                arena.Nyx.Strike(seal,blade?2:color,scaledDamage,this);
+                return;
+            }
             if (arena.Whale && hit.collider.transform.IsChildOf(arena.Whale.transform))
             {
                 float before=arena.Whale.Life;
@@ -835,18 +849,22 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             }
             var bolt=hit.collider.GetComponentInParent<EnemyBolt>();if(bolt){if(!blade){if(bolt.Intercept(color))Feedback("投射物已击落",Effects.Polar(color));else if(bolt.kind==Shot.空中追踪||bolt.kind==Shot.直线)Feedback(bolt.kind==Shot.直线?"白色直线弹不可击落（举盾格挡）":"白色追踪弹不可击落（举盾格挡）",Color.white);else if(bolt.kind==Shot.机械鼠){RecordDeflect(hit.point,bolt.polarity==0?"红机械鼠仅受红枪击落（按 1 切换）":"蓝机械鼠仅受蓝枪击落（按 2 切换）");FieldSound("Impact",.55f);}}return;}
             var loose=hit.collider.GetComponentInParent<HarbourBreakable>();if(loose){loose.Shot(eye.transform.forward,hit.point,hitDamage);if(!blade)FieldSound("Impact",.6f);return;}
+            // 延迟命中的质量球不能借用切换后的枪械反馈。
+            bool standardShot = !blade && HasStudioWeapon && round == Weapon;
+            bool campaignShot = standardShot && combatImpact && !ThirdPersonPreview;
             var traffic=hit.collider.GetComponentInParent<TrafficCarMonster>();
             if(traffic){
                 if(traffic.Dead) return;
                 if(!blade && arena.IsPolarity){
                     float dealt=scaledDamage;
                     bool hurt=traffic.Hit(color,dealt,hit.point);
+                    if (campaignShot) combatImpact.StrikeVehicle(hit, hurt, traffic.Dead);
                     attackTime=Time.time;contactPoint=hit.point;critical=false;confirmed=hurt;
                     if(hurt){
                         hits++;damageDealt+=dealt;recent.Enqueue((Time.time,dealt));
                         if(traffic.Dead){kills++;Feedback(traffic.极性==0?"红车已爆毁 · 掉落物资":"蓝车已爆毁 · 掉落物资",Effects.Polar(color));}
                         else Feedback($"击中{(traffic.极性==0?"红":"蓝")}车　{traffic.生命:0}/{traffic.最大生命:0}",Effects.Polar(color));
-                        FieldSound("Body",.72f);
+                        if (!campaignShot) FieldSound("Body",.72f);
                     }else{
                         deflected++;Feedback("异色弹开",new Color(1,.72f,.24f));
                     }
@@ -860,10 +878,15 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             var enemy=hit.collider.GetComponentInParent<Monster>();if(enemy){
                 if(!SonnySignals.Allow(this,"守卫"))return;
                 if(enemy.P15Final)enemy.FurnaceImpact=hit.point;
-                float oldHP=enemy.health;bool wasImmune=enemy.Changing;bool core=enemy.Hit(hit.collider,color,scaledDamage,round.headshot);float dealt=oldHP-enemy.health;
+                bool useImpact = campaignShot && enemy.Ordinary && !enemy.dummy;
+                float oldHP = enemy.health;
+                bool wasImmune = enemy.Changing || enemy.polarity == 2;
+                bool core = enemy.Hit(hit.collider, color, scaledDamage, round.headshot, useImpact);
+                float dealt = oldHP - enemy.health;
                 attackTime=Time.time;contactPoint=hit.point;critical=core&&dealt>0;confirmed=dealt>0;
-                bool studioHit = rangePreview && HasStudioWeapon && round == Weapon &&
-                    rangePreview.Strike(enemy, hit, dealt, critical, !wasImmune && enemy.polarity != color);
+                var impacts = useImpact ? combatImpact : rangePreview;
+                bool studioHit = standardShot && impacts &&
+                    impacts.Strike(enemy, hit, dealt, critical, !wasImmune && enemy.polarity != color);
                 if(confirmed){
                     if(!blade)hits++;damageDealt+=dealt;recent.Enqueue((Time.time,dealt));
                     if(enemy.firstDamage<0)enemy.firstDamage=Time.time;
@@ -875,7 +898,8 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
                     bool bounced=!enemy.Major&&enemy.polarity!=color&&!blade&&!wasImmune;
                     if(bounced)deflected++;Feedback(bounced?"异色弹开":"免疫 · IMMUNE",bounced?new Color(1,.72f,.24f):Color.gray);
                 }return;}
-            if (rangePreview && HasStudioWeapon && round == Weapon) rangePreview.Backstop(hit);
+            if (campaignShot) combatImpact.Backstop(hit);
+            else if (standardShot && rangePreview) rangePreview.Backstop(hit);
             var prop=hit.collider.GetComponentInParent<ArenaObject>();if(prop&&prop.类型==Role.靶子){if(prop.TargetHit(hitDamage))targetsCleared++;confirmed=true;critical=false;attackTime=Time.time;Feedback("命中靶标",Color.white);}return;
         }
         bool HitBarrier(RaycastHit hit,GateColor? gun,bool blade)

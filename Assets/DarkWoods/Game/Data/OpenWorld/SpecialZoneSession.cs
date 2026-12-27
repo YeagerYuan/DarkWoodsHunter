@@ -229,7 +229,7 @@ namespace DarkWoods
             veil = new VisualElement { pickingMode = PickingMode.Ignore };
             veil.style.position = Position.Absolute;
             veil.style.left = veil.style.right = veil.style.top = veil.style.bottom = 0;
-            veil.style.backgroundColor = new Color(.02f, .02f, .025f);
+            veil.style.backgroundColor = EndflowerUI.Obsidian;
             veil.style.opacity = 0;
             root.Add(veil);
 
@@ -238,19 +238,29 @@ namespace DarkWoods
             titleBox.style.left = 0; titleBox.style.right = 0; titleBox.style.bottom = Length.Percent(16);
             titleBox.style.alignItems = Align.Center;
             titleBox.style.opacity = 0;
-            var rule = new VisualElement();
-            rule.style.width = 360; rule.style.height = 1; rule.style.backgroundColor = new Color(.92f, .9f, .84f, .8f);
-            rule.style.marginBottom = 14;
+            var crest = new VisualElement { pickingMode = PickingMode.Ignore };
+            crest.style.width = crest.style.height = 48;
+            crest.style.backgroundImage = EndflowerUI.OrchidCrest;
+            crest.style.marginBottom = 8;
+            var shadow = new TextShadow { color = EndflowerUI.ObsidianSoft, offset = new Vector2(0, 2), blurRadius = 5 };
             title = new Label();
-            title.style.fontSize = 46; title.style.color = new Color(.95f, .93f, .88f);
+            EndflowerUI.ApplySerif(title);
+            title.style.fontSize = 46; title.style.color = EndflowerUI.Ivory;
             title.style.letterSpacing = 18; title.style.unityTextAlign = TextAnchor.MiddleCenter;
             subtitle = new Label();
-            subtitle.style.fontSize = 15; subtitle.style.color = new Color(.85f, .82f, .76f, .85f);
-            subtitle.style.letterSpacing = 9; subtitle.style.marginTop = 10;
-            var rule2 = new VisualElement();
-            rule2.style.width = 200; rule2.style.height = 1; rule2.style.backgroundColor = new Color(.86f, .16f, .12f, .9f);
-            rule2.style.marginTop = 16;
-            titleBox.Add(rule); titleBox.Add(title); titleBox.Add(subtitle); titleBox.Add(rule2);
+            subtitle.style.fontSize = 15; subtitle.style.color = EndflowerUI.Ivory;
+            subtitle.style.letterSpacing = 9;
+            title.style.textShadow = subtitle.style.textShadow = shadow;
+            var rule = new VisualElement { pickingMode = PickingMode.Ignore };
+            rule.style.width = 340; rule.style.height = 13;
+            rule.style.marginTop = 5; rule.style.marginBottom = 9;
+            rule.generateVisualContent += ctx => EndflowerUI.DrawBossWhiskers(ctx.painter2D, rule.contentRect);
+            var line = new VisualElement { pickingMode = PickingMode.Ignore };
+            line.style.backgroundColor = EndflowerUI.HairlineStrong;
+            line.style.height = 1; line.style.marginTop = 6;
+            line.style.marginLeft = line.style.marginRight = 56;
+            rule.Add(line);
+            titleBox.Add(crest); titleBox.Add(title); titleBox.Add(rule); titleBox.Add(subtitle);
             root.Add(titleBox);
         }
     }

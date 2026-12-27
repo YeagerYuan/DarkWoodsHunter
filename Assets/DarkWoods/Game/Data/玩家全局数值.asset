@@ -97,10 +97,10 @@ MonoBehaviour:
     draw: 0.65
     reload: 1.05
     emptyReload: 1.35
-  "\u6B65\u67AA\u5F39\u9053\u500D\u7387": 1
+  "\u6B65\u67AA\u5F39\u9053\u500D\u7387": 3
   "\u7EA2\u8272\u6B65\u67AA":
-    damage: 23
-    headshot: 2.2
+    damage: 15
+    headshot: 2
     rpm: 660
     fullAuto: 1
     magCapacity: 30
@@ -112,8 +112,8 @@ MonoBehaviour:
     reload: 1.85
     emptyReload: 2.25
   "\u84DD\u8272\u6B65\u67AA":
-    damage: 23
-    headshot: 2.2
+    damage: 15
+    headshot: 2
     rpm: 660
     fullAuto: 1
     magCapacity: 30
@@ -134,7 +134,7 @@ MonoBehaviour:
   "\u7834\u76FE\u65F6\u957F": 1.5
   "\u5F39\u5323\u5BB9\u91CF": 30
   "\u8FDC\u671B\u7EA2":
-    damage: 85
+    damage: 100
     headshot: 3
     rpm: 44.44
     fullAuto: 0
@@ -147,7 +147,7 @@ MonoBehaviour:
     reload: 2.8
     emptyReload: 2.8
   "\u8FDC\u671B\u84DD":
-    damage: 85
+    damage: 100
     headshot: 3
     rpm: 44.44
     fullAuto: 0

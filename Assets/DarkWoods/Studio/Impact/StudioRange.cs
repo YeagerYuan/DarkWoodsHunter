@@ -1,8 +1,9 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace DarkWoods
 {
-    // Created only by the studio camera. The arena owns spawning, damage and kill credit.
+    // Combat only observes hits. Only the studio camera owns a drill and spawns targets.
     [DisallowMultipleComponent, DefaultExecutionOrder(215)]
     internal sealed class StudioRange : MonoBehaviour
     {
@@ -10,7 +11,7 @@ namespace DarkWoods
         internal enum Result { None, Body, Lens, Deflected, Immune, Destroyed, Shattered }
         internal Drill Mode { get; private set; }
         internal bool Enhanced { get; private set; } = true;
-        internal bool Active => Mode != Drill.Empty && model;
+        internal bool Active => combat != null || (Mode != Drill.Empty && model);
         internal string ModeName => Mode == Drill.Fixed ? "固定靶" : Mode == Drill.Moving ? "移动靶" : "空棚";
         internal Result Last { get; private set; }
         internal float HitTime { get; private set; }
@@ -34,6 +35,39 @@ namespace DarkWoods
         RangeAudio sound;
         float drillStart;
 
+        List<Target> combat;
+        Transform world;
+
+        internal void OpenCombat(Hunter player)
+        {
+            if (combat != null)
+            {
+                if (shooter == player) return;
+                CloseCombat();
+            }
+            shooter = player;
+            combat = new List<Target>();
+            world = new GameObject("战斗弹着与巡逻机残骸").transform;
+            world.SetParent(transform, true);
+            fx = new RangeImpacts(world, player.eye, true);
+            sound = new RangeAudio(player);
+        }
+
+        // The actual weak point and movement colliders must stay on the monster.
+        static PatrolOptics Shell(Monster bot)
+        {
+            if (!bot || !bot.data || bot.data.种类 != Family.工蜂 || bot.data.飞行蝠鲼 || bot.dummy) return null;
+            var shell = bot.GetComponentInChildren<PatrolOptics>(true);
+            if (!shell || shell.transform == bot.transform || !shell.gameObject.activeSelf ||
+                !shell.镜组 || !shell.左滑盖 || !shell.右滑盖 || !shell.推进台 ||
+                !shell.左滑盖.GetComponentInChildren<Renderer>(true) ||
+                !shell.右滑盖.GetComponentInChildren<Renderer>(true) ||
+                shell.GetComponentInChildren<Collider>(true) || shell.GetComponentInChildren<Rigidbody>(true)) return null;
+            return shell;
+        }
+
+        internal static bool CanWreck(Monster bot) => Shell(bot);
+
         internal void Open(Hunter player)
         {
             shooter = player;
@@ -53,12 +87,14 @@ namespace DarkWoods
 
         internal void NextDrill()
         {
+            if (combat != null) return;
             Mode = (Drill)(((int)Mode + 1) % 3);
             ResetDrill();
         }
 
         internal void Compare()
         {
+            if (combat != null) return;
             Enhanced = !Enhanced;
             // Reset both health and movement phase so the comparison starts at the same shot.
             ResetDrill();
@@ -125,33 +161,91 @@ namespace DarkWoods
             sound.Miss();
         }
 
+        internal void StrikeVehicle(RaycastHit contact, bool hurt, bool killed)
+        {
+            if (combat == null || !Enhanced) return;
+            HitTime = Time.time;
+            LastTarget = null;
+            Damage = Remaining = Capacity = 0;
+            Last = !hurt ? Result.Deflected : killed ? Result.Destroyed : Result.Body;
+            var incoming = (contact.point - shooter.eye.transform.position).normalized;
+            var impact = hurt ? Result.Body : Result.Deflected;
+            fx.Hit(contact.point, contact.normal, incoming, impact);
+            sound.Play(impact);
+        }
+
         internal bool Strike(Monster bot, RaycastHit contact, float damage, bool critical, bool bounced)
         {
-            if (!Active || !Enhanced) return false;
-            foreach (var target in targets)
+            if (!Active || !Enhanced || !bot) return false;
+            Target target = null;
+            if (combat != null)
             {
-                if (target == null || target.Unit != bot) continue;
-                HitTime = Time.time;
-                LastTarget = bot;
-                Damage = damage;
-                Remaining = bot.health;
-                Capacity = bot.MaxLife;
-                bool killed = damage > 0 && bot.health <= 0;
-                Last = damage <= 0 ? (bounced ? Result.Deflected : Result.Immune) :
-                    killed ? (critical ? Result.Shattered : Result.Destroyed) :
-                    critical ? Result.Lens : Result.Body;
-                var incoming = (contact.point - shooter.eye.transform.position).normalized;
-                if (damage > 0) target.Hit(contact.point, incoming, critical, killed, transform);
-                fx.Hit(contact.point, contact.normal, incoming, Last);
-                sound.Play(Last);
-                return true;
+                if (damage > 0)
+                {
+                    foreach (var live in combat)
+                        if (live.Unit == bot) { target = live; break; }
+                    if (target == null && Shell(bot) is PatrolOptics shell)
+                    {
+                        target = new Target(bot, shell);
+                        combat.Add(target);
+                    }
+                }
             }
-            return false;
+            else
+            {
+                foreach (var dummy in targets)
+                    if (dummy != null && dummy.Unit == bot) { target = dummy; break; }
+                if (target == null) return false;
+            }
+            HitTime = Time.time;
+            LastTarget = bot;
+            Damage = damage;
+            Remaining = bot.health;
+            Capacity = bot.MaxLife;
+            bool killed = damage > 0 && bot.health <= 0;
+            Last = damage <= 0 ? (bounced ? Result.Deflected : Result.Immune) :
+                killed ? (critical ? Result.Shattered : Result.Destroyed) :
+                critical ? Result.Lens : Result.Body;
+            var incoming = (contact.point - shooter.eye.transform.position).normalized;
+            if (damage > 0) target?.Hit(contact.point, incoming, critical, killed, world ? world : transform);
+            // Other enemies keep their configured DeathBlast. Retain the impact and kill marker.
+            Result effect = killed && target == null ? (critical ? Result.Lens : Result.Body) : Last;
+            fx.Hit(contact.point, contact.normal, incoming, effect);
+            sound.Play(effect);
+            return true;
+        }
+
+        void Update()
+        {
+            // Restore the nozzle pose before the monster's attack coroutine uses it.
+            if (combat == null) return;
+            foreach (var t in combat) t.ResetPose();
         }
 
         void LateUpdate()
         {
+            if (!shooter && combat != null) CloseCombat();
             if (!Active || !shooter) return;
+            if (combat != null)
+            {
+                for (int i = combat.Count - 1; i >= 0; i--)
+                {
+                    var t = combat[i];
+                    if (t.IsWreck)
+                    {
+                        if (!t.TickWreck(fx, sound)) continue;
+                    }
+                    else if (t.Unit && t.Unit.health > 0 && t.Unit.gameObject.activeInHierarchy)
+                    {
+                        t.Recover(fx);
+                        continue;
+                    }
+                    t.Release();
+                    combat.RemoveAt(i);
+                }
+                fx.Draw();
+                return;
+            }
             for (int i = 0; i < targets.Length; ++i)
             {
                 Target target = targets[i];
@@ -171,8 +265,25 @@ namespace DarkWoods
             fx.Draw();
         }
 
+        void CloseCombat()
+        {
+            foreach (var t in combat) t.Release();
+            combat = null;
+            if (world) Destroy(world.gameObject);
+            world = null;
+            fx?.Dispose();
+            fx = null;
+            // The audio sources belong to the Hunter and retire with its GameObject.
+            sound = null;
+            shooter = null;
+            Last = Result.None;
+            LastTarget = null;
+            HitTime = Damage = Capacity = Remaining = 0;
+        }
+
         void OnDestroy()
         {
+            if (combat != null) CloseCombat();
             foreach (var t in targets) t?.Clear();
             fx?.Dispose();
         }
@@ -187,13 +298,34 @@ namespace DarkWoods
             Vector3 vent;
             RangeWreck wreck;
 
-            internal Target(Monster unit)
+            internal bool IsWreck => wreck != null;
+            readonly bool inCombat;
+
+            internal void ResetPose()
+            {
+                if (pivot && !IsWreck) pivot.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            }
+
+            // A live monster belongs to its arena, never to the effects component.
+            internal void Release()
+            {
+                if (IsWreck) wreck.Clear();
+                else if (pivot)
+                {
+                    if (optics && optics.transform.parent == pivot)
+                        optics.transform.SetParent(pivot.parent, false);
+                    Destroy(pivot.gameObject);
+                }
+            }
+
+            internal Target(Monster unit, PatrolOptics shell = null)
             {
                 Unit = unit;
-                optics = unit.GetComponentInChildren<PatrolOptics>();
+                inCombat = shell;
+                optics = shell ? shell : unit.GetComponentInChildren<PatrolOptics>();
                 // The imported rig keeps its own idle animation. No impulse reaches the collider root.
                 pivot = new GameObject("装甲受力").transform;
-                pivot.SetParent(unit.transform, false);
+                pivot.SetParent(inCombat ? optics.transform.parent : unit.transform, false);
                 optics.transform.SetParent(pivot, false);
             }
 
@@ -221,7 +353,7 @@ namespace DarkWoods
                 // Monster has retired the gameplay object. Only the visible shell continues to fall.
                 optics.enabled = false;
                 pivot.SetParent(parent, true);
-                wreck = new RangeWreck(optics, pivot, incoming, angular, critical);
+                wreck = new RangeWreck(optics, pivot, incoming, angular, critical, inCombat);
             }
 
             internal void Recover(RangeImpacts fx)

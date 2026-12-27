@@ -28,11 +28,13 @@ namespace DarkWoods
         readonly Material material;
         readonly MeshRenderer renderer;
         readonly Transform eye;
+        readonly bool inCombat;
         int cursor;
         float Between(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());
 
-        internal RangeImpacts(Transform parent, Camera camera)
+        internal RangeImpacts(Transform parent, Camera camera, bool inCombat = false)
         {
+            this.inCombat = inCombat;
             eye = camera.transform;
             var go = new GameObject("弹着 · 火星与尘雾");
             go.transform.SetParent(parent, true);
@@ -151,8 +153,14 @@ namespace DarkWoods
             return new Vector3(r * Mathf.Cos(a), y, r * Mathf.Sin(a));
         }
 
-        internal void Shadow(Vector3 pos, float weight)
+        internal void Shadow(Vector3 pos, float weight, Vector3 normal = default)
         {
+            if (inCombat)
+            {
+                var axis = Vector3.Cross(normal, Vector3.forward).normalized;
+                Quad(pos, axis * .94f, Vector3.Cross(axis, normal) * .94f, Kind.Shadow, new Color(0,0,0,.39f * weight));
+                return;
+            }
             pos.y = .008f;
             Quad(pos, Vector3.right * .94f, Vector3.forward * .94f, Kind.Shadow, new Color(0,0,0,.39f * weight));
         }
@@ -185,7 +193,7 @@ namespace DarkWoods
                 if (p.kind == Kind.Spark || p.kind == Kind.Chip)
                 {
                     pos.y -= 4.905f * t*t;
-                    if (pos.y < .01f) continue;
+                    if (!inCombat && pos.y < .01f) continue;
                 }
                 if (p.kind == Kind.Spark)
                 {

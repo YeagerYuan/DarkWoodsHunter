@@ -12,7 +12,7 @@ using Object=UnityEngine.Object;
 namespace DarkWoods.EditorTools
 {
     // Explicit simulation in a temporary Play Mode session. Drives real switch, stone and MonsterGate APIs. Teleports between encounters.
-    public static class HypnosRouteCheck
+    public static partial class HypnosRouteCheck
     {
         const string Key="Hypnos.PlayQA",LogFile="Library/HypnosRouteCheck.txt",PathPort="Assets/DarkWoods/Game/Scenes/修普诺斯港.unity";
         static int frame,failed,passed;static double deadline;static IEnumerator script;
@@ -63,8 +63,11 @@ namespace DarkWoods.EditorTools
             if(state==PlayModeStateChange.EnteredPlayMode)
             {
                 failed=0;passed=0;Time.captureDeltaTime=1f/30;Time.timeScale=1;
-                deadline=EditorApplication.timeSinceStartup+230;
-                frame=-1;script=Steps();Application.logMessageReceived+=Error;EditorApplication.update+=Tick;
+                deadline=EditorApplication.timeSinceStartup+420;
+                frame=-1;
+                script=SessionState.GetBool(Key+".Salt",false)?SaltRoute():Steps();
+                SessionState.EraseBool(Key+".Salt");
+                Application.logMessageReceived+=Error;EditorApplication.update+=Tick;
             }
             if(state==PlayModeStateChange.EnteredEditMode)
             {
@@ -228,9 +231,11 @@ namespace DarkWoods.EditorTools
                 Check(boss && boss.P15,"P1 model");
                 const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
                 var uiRoot=(UnityEngine.UIElements.VisualElement)typeof(HunterHUD).GetField("battle",flags).GetValue(hero.GetComponent<HunterHUD>());
-                string BossTitle()=>UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.Label>(uiRoot,"bossTitle").text;
+                bool FurnaceTitle(string subtitle) =>
+                    UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.Label>(uiRoot,"bossTitle").text=="查尔斯·巴贝奇" &&
+                    UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.Label>(uiRoot,"bossSub").text==subtitle;
                 for(int i=0;i<8;i++)yield return null;
-                Check(BossTitle()=="查尔斯·巴贝奇——自动化工厂的管理者","P1 manager title");
+                Check(FurnaceTitle("自动化工厂的管理者"),"P1 manager title");
                 room=boss.GetComponentInParent<PortFoundry>();
                 // Exercise the real field and shutter sequence on the retried furnace.
                 typeof(Monster).GetMethod("DevPillar",flags).Invoke(boss,new object[]{-1,3});
@@ -260,7 +265,7 @@ namespace DarkWoods.EditorTools
                 Check(hero.cinematic && boss.P15Final,"P1 collapse follows flare");
                 for(int i=0;i<400 && hero.cinematic;i++)yield return null;
                 for(int i=0;i<8;i++)yield return null;
-                Check(BossTitle()=="查尔斯·巴贝奇——崩坏的热炉核心","P1 core title");
+                Check(FurnaceTitle("崩坏的热炉核心"),"P1 core title");
                 Check(!boss.P15Lift && room.Shared.platforms.gameObject.activeInHierarchy,"P1 same fourth-stage route");
                 var platforms=room.Shared.platforms.GetComponentsInChildren<Collider>().Where(c=>c.enabled).OrderByDescending(c=>c.bounds.max.y).ToArray();
                 Check(platforms.Length>0 && platforms[0].bounds.max.y>12.4f,"P1 platforms "+platforms.Length);
@@ -524,7 +529,7 @@ namespace DarkWoods.EditorTools
                 for(int i=0;i<120 && !rd.Running;i++)yield return null;
                 Check(rd.Running && !rd.主门.Unlocked,rd.编号+" 等待训练");
                 CaptureFrame(rd.编号,center+rd.触发区.中心.forward*16);
-                for(int n=0;n<1200 && !Flag(rd.编号);n++)
+                for(int n=0;n<Mathf.Max(1200,350*rd.波次.Length) && !Flag(rd.编号);n++)
                 {
                     CheckNexus();
                     if(rd.WaveIndex<rd.波次.Length)

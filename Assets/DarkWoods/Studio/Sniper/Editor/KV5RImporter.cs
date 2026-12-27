@@ -5,9 +5,17 @@ using UnityEngine;
 
 namespace DarkWoods.Studio.Editor
 {
-    [ScriptedImporter(1,"dwkv5r",400)]
+    [ScriptedImporter(3,"dwkv5r",400)]
     public sealed class KV5RImporter : ScriptedImporter
     {
+        // 首次导入时先生成枪械预制体和共用的双臂骨架。
+        static string[] GatherDependenciesFromSourceFile(string path) => new[]
+        {
+            "Assets/DarkWoods/Studio/KV2/Resources/StudioKV2.dwkv2",
+            "Assets/DarkWoods/Studio/KV5R/KV5R.prefab",
+            "Assets/DarkWoods/Studio/Sniper/KV5RGlass.shader"
+        };
+
         const int Bolt=3;
 
         // The game prefab has one combined Bolt mesh. The narrow receiver
@@ -70,6 +78,7 @@ namespace DarkWoods.Studio.Editor
 
         public override void OnImportAsset(AssetImportContext ctx)
         {
+            if(StudioGun.WaitingForPrefab(ctx,"KV5R"))return;
             using var r=new BinaryReader(File.OpenRead(ctx.assetPath));
             var model=StudioGun.Create(r,ctx,"KV5R","DWR1","Bolt",out var names);
             var (prefab,paint)=StudioGun.Load(ctx,model,"KV5R","Barrel/Brake/Muzzle");

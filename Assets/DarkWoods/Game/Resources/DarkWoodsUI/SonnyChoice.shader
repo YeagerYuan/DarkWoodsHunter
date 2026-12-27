@@ -1,6 +1,11 @@
 Shader "DarkWoods/Sonny Choice"
 {
-    Properties { [PerRendererData] _MainTex ("UI texture", 2D) = "white" {} }
+    Properties
+    {
+        [PerRendererData] _MainTex ("UI texture", 2D) = "white" {}
+        _KeyFace ("Key face", Color) = (.937, .922, .875, 1)
+        _KeyEdge ("Key edge", Color) = (.09, .09, .082, 1)
+    }
     SubShader
     {
         Tags { "Queue"="Overlay-20" "RenderType"="Transparent" "IgnoreProjector"="True" }
@@ -16,6 +21,7 @@ Shader "DarkWoods/Sonny Choice"
             #pragma fragment Frag
             #include "UnityCG.cginc"
 
+            fixed4 _KeyFace, _KeyEdge;
             struct AppData { float4 vertex : POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
             struct Varyings { float4 vertex : SV_POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
 
@@ -30,16 +36,14 @@ Shader "DarkWoods/Sonny Choice"
 
             fixed4 Frag(Varyings i) : SV_Target
             {
-                // Just the numbered key, with two cut corners and a narrow lower edge.
+                // The same ivory rail as the menu button, outlined for bright world backgrounds.
                 float2 p = i.uv * 70;
                 float2 edge = min(p, 70-p);
-                float mask = min(min(edge.x,edge.y), min(p.x+p.y,140-p.x-p.y)-11);
-                float aa = max(0.5,0.65*fwidth(p.x));
-                half3 gold = lerp(half3(.96,.71,.12), half3(1,.88,.36),i.uv.y);
-                half3 rgb = lerp(half3(.13,.12,.09),gold,smoothstep(.6,1.4+aa,mask));
-                #ifndef UNITY_COLORSPACE_GAMMA
-                    rgb = GammaToLinearSpace(rgb);
-                #endif
+                float mask = min(edge.x,edge.y);
+                float aa = max(.5,.65*fwidth(mask));
+                float gap = abs(p.x - 6) - 1.6;
+                float face = smoothstep(-aa,aa,min(mask - 1.5,gap));
+                half3 rgb = lerp(_KeyEdge.rgb,_KeyFace.rgb,face);
                 return half4(rgb,smoothstep(0,aa,mask)*i.color.a);
             }
             ENDCG

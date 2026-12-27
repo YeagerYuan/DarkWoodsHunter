@@ -45,6 +45,46 @@ namespace DarkWoods
                 port && System.Array.IndexOf(port.一次物件,stone.gameObject)>=0)
                 Cue(PortCue.Stone,"stone");
         }
+        // 复用原有左上角信息区。车辆训练的进度由实际车组决定，主门负责最终结算。
+        bool PortWaveReadout()
+        {
+            if(!port || !port.UsesWhale || port.ActiveRoom is not { } room || !room.波次 || room.波次.Unlocked)return false;
+            var gate=room.波次;
+            string zone=room.编号 switch
+            {
+                "E5"=>"外堤", "E4"=>"转运廊", "E6"=>"冷却井", "E7"=>"档案坡道",
+                "RD01"=>"单车拦截", "RD02"=>"汽车反弹", "RD03"=>"混合拦截", _=>null
+            };
+            if(zone==null)return false;
+            int current,total;
+            string tip;
+            bool rest;
+            if(gate.TryGetComponent<RoadTraining>(out var road))
+            {
+                if(!road.Running || road.WaveIndex>=road.波次.Length)return false;
+                current=road.WaveIndex+1;
+                total=road.波次.Length;
+                rest=road.Resting;
+                bool bikes=false;
+                for(int i=0;i<road.Bikes.Count;i++)
+                    if(road.Bikes[i] && road.Bikes[i].health>0){bikes=true;break;}
+                tip=road.NeedsParry
+                    ? bikes ? "同色枪打单车，举同色盾弹车" : "站上箭头，举同色盾弹车"
+                    : bikes ? "用同色枪击破单车" : "本波清空";
+            }
+            else
+            {
+                current=gate.WavesStarted;
+                total=gate.TotalWaves;
+                if(current<=0 || current>total)return false;
+                rest=gate.Resting;
+                tip=gate.波次[current-1].名称;
+            }
+            Write("title",$"{zone}　·　第 {current}/{total} 波");
+            Write("scenario",rest ? "本波清空　准备下一波" : tip);
+            return true;
+        }
+
         HypnosPort port;
         internal void JoinPort(string battleId=null)
         {

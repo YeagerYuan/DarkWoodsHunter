@@ -12,6 +12,9 @@ namespace DarkWoods
         {
             public int device,team,rounds=12;public float health=100,pitch,fall,nextShot,revive;
             public GameObject root;public Camera camera;public CharacterController motor;public Vector3 start;
+            public string readout;
+            public float displayedHealth;
+            public int displayedRounds;
         }
         public int[] scores=new int[2];
         public void Configure(Arena world,Hunter main,int count){
@@ -54,6 +57,42 @@ namespace DarkWoods
                 p.motor.Move((p.root.transform.TransformDirection(new Vector3(axis.x,0,axis.y))*speed+Vector3.up*p.fall)*Time.deltaTime);
             }
         }
-        void OnGUI(){if(guests.Count==0)return;foreach(var p in guests){var view=p.camera.pixelRect;GUI.Label(new Rect(view.x+12,Screen.height-view.yMax+8,240,55),"玩家 "+(p.device+2)+"   HP "+Mathf.Max(0,p.health)+"   "+p.rounds+"/12");var center=new Rect(view.center.x-5,Screen.height-view.center.y-10,15,25);GUI.Label(center,"+");}}
+        GUIStyle guestLabel;
+        static void Fill(Rect rect,Color color) =>
+            GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,color,0,0);
+
+        void OnGUI()
+        {
+            if(guests.Count==0 || Event.current.type!=EventType.Repaint)return;
+            guestLabel ??= new GUIStyle
+            {
+                font=HunterHUD.UiFont,fontSize=15,alignment=TextAnchor.MiddleCenter,
+                clipping=TextClipping.Clip,normal={textColor=EndflowerUI.Ivory}
+            };
+            foreach(var p in guests)
+            {
+                var view=p.camera.pixelRect;
+                var strip=new Rect(view.x+12,Screen.height-view.yMax+8,Mathf.Min(206,view.width-24),32);
+                if(strip.width<=0)continue;
+                if(p.readout==null || p.displayedHealth!=p.health || p.displayedRounds!=p.rounds)
+                {
+                    p.displayedHealth=p.health;p.displayedRounds=p.rounds;
+                    p.readout=$"玩家 {p.device+2}    /    HP {Mathf.Max(0,p.health):0}    /    {p.rounds:00} / 12";
+                }
+                Fill(strip,EndflowerUI.ObsidianSoft);
+                Fill(new Rect(strip.x,strip.y,3,strip.height),EndflowerUI.PolarityAccent(p.team));
+                GUI.Label(strip,p.readout,guestLabel);
+                var life=new Rect(strip.x,strip.yMax,strip.width,2);
+                Fill(life,EndflowerUI.Hairline);
+                life.width*=Mathf.Clamp01(p.health/100);
+                if(life.width>0)Fill(life,EndflowerUI.Ivory);
+
+                float x=Mathf.Round(view.center.x),y=Mathf.Round(Screen.height-view.center.y);
+                Fill(new Rect(x-7,y-2,14,4),EndflowerUI.ObsidianSoft);
+                Fill(new Rect(x-2,y-7,4,14),EndflowerUI.ObsidianSoft);
+                Fill(new Rect(x-6,y-1,12,2),EndflowerUI.Ivory);
+                Fill(new Rect(x-1,y-6,2,12),EndflowerUI.Ivory);
+            }
+        }
     }
 }
