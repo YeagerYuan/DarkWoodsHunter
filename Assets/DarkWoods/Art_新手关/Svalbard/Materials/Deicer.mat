@@ -1,0 +1,77 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Deicer
+  m_Shader: {fileID: 4800000, guid: e6e1ffdffb27f4feeaed94fe8893da83, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Scars:
+        m_Texture: {fileID: 2800000, guid: dade7b916682cb0a79ff94759bb554b8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Enamel:
+        m_Texture: {fileID: 2800000, guid: b3b3868c1b6bf21e62b74c669fb37035, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SvalDiffuse:
+        m_Texture: {fileID: 2800000, guid: 8b444b9262f23a1948c808129968c872, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SvalLobe:
+        m_Texture: {fileID: 2800000, guid: 70e6c5c6fffc122e5ec606d188412de7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Cycle:
+        m_Texture: {fileID: 2800000, guid: 01343caf6e748484aba7d13d46c5521d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Linen:
+        m_Texture: {fileID: 2800000, guid: 93f580f632ec745e3af0fd1b38c4eb9c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mask:
+        m_Texture: {fileID: 2800000, guid: 56ac7ba7f8cd8479f817e3a915025011, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Masonry:
+        m_Texture: {fileID: 2800000, guid: 1563b55d7014543dfb5b38d00bb6ae00, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NoiseMap:
+        m_Texture: {fileID: 2800000, guid: f087ca23416d84bafa34bbe4fab0dca6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Plate:
+        m_Texture: {fileID: 2800000, guid: 6c59272bfef1d493d96072d910b6f754, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Frost: 1.02
+    - _Lamp: 1.43
+    - _MaskStrength: 1
+    - _Oxide: 1.01
+    - _Spin: 0
+    m_Colors:
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _Hub: {r: 0, g: 4.062, b: 0.267, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

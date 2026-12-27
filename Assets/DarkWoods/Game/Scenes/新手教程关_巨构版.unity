@@ -8,8 +8,8 @@ OcclusionCullingSettings:
     smallestOccluder: 5
     smallestHole: 0.25
     backfaceThreshold: 100
-  m_SceneGUID: 00000000000000000000000000000000
-  m_OcclusionCullingData: {fileID: 0}
+  m_SceneGUID: 411c628f238ad412eb74006f7d360814
+  m_OcclusionCullingData: {fileID: 36300000, guid: 17436c488218f40bfa0365aae091c011, type: 2}
 --- !u!104 &2
 RenderSettings:
   m_ObjectHideFlags: 0
@@ -163772,6 +163772,83 @@ MonoBehaviour:
     - rid: 2284457603224305873
       type: {class: Cube, ns: UnityEngine.ProBuilder.Shapes, asm: Unity.ProBuilder}
       data: 
+--- !u!4 &5894322761296257422 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6227918400081619235, guid: a57c49f3b77735147bfbfafb77ab74f8, type: 3}
+  m_PrefabInstance: {fileID: 1696936450}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5894322761296257423 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 9069104817654149977, guid: 325b16efcb57ac2488de2452311669ba, type: 3}
+  m_PrefabInstance: {fileID: 1854556121}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5894322761296257424 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6227918400081619235, guid: a57c49f3b77735147bfbfafb77ab74f8, type: 3}
+  m_PrefabInstance: {fileID: 1957700436}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5894322761296257425 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 9069104817654149977, guid: 325b16efcb57ac2488de2452311669ba, type: 3}
+  m_PrefabInstance: {fileID: 1198424187}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &5894322761296257421
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 651445917840563712, guid: cb7f666f4b7a44c1a87695cdcd30a020, type: 3}
+      propertyPath: m_Sources.Array.data[0].sourceTransform
+      value:
+      objectReference: {fileID: 5894322761296257422}
+    - target: {fileID: 2106878955221895910, guid: cb7f666f4b7a44c1a87695cdcd30a020, type: 3}
+      propertyPath: m_Sources.Array.data[0].sourceTransform
+      value:
+      objectReference: {fileID: 5894322761296257423}
+    - target: {fileID: 3439193308764380743, guid: cb7f666f4b7a44c1a87695cdcd30a020, type: 3}
+      propertyPath: m_Sources.Array.data[0].sourceTransform
+      value:
+      objectReference: {fileID: 5894322761296257424}
+    - target: {fileID: 2133179924301550619, guid: cb7f666f4b7a44c1a87695cdcd30a020, type: 3}
+      propertyPath: m_Sources.Array.data[0].sourceTransform
+      value:
+      objectReference: {fileID: 5894322761296257425}
+    - target: {fileID: 208191258835415592, guid: cb7f666f4b7a44c1a87695cdcd30a020, type: 3}
+      propertyPath: m_Sources.Array.data[0].sourceTransform
+      value:
+      objectReference: {fileID: 798579989}
+    - target: {fileID: 2808118030742832529, guid: cb7f666f4b7a44c1a87695cdcd30a020, type: 3}
+      propertyPath: m_Sources.Array.data[0].sourceTransform
+      value:
+      objectReference: {fileID: 1182314401}
+    - target: {fileID: 5641771118867770367, guid: cb7f666f4b7a44c1a87695cdcd30a020, type: 3}
+      propertyPath: m_Sources.Array.data[0].sourceTransform
+      value:
+      objectReference: {fileID: 1110447104}
+    - target: {fileID: 1454513437972300502, guid: cb7f666f4b7a44c1a87695cdcd30a020, type: 3}
+      propertyPath: m_Sources.Array.data[0].sourceTransform
+      value:
+      objectReference: {fileID: 442168017}
+    - target: {fileID: 2393011481348038490, guid: cb7f666f4b7a44c1a87695cdcd30a020, type: 3}
+      propertyPath: m_Sources.Array.data[0].sourceTransform
+      value:
+      objectReference: {fileID: 1673596281}
+    - target: {fileID: 620417856351509497, guid: cb7f666f4b7a44c1a87695cdcd30a020, type: 3}
+      propertyPath: m_Sources.Array.data[0].sourceTransform
+      value:
+      objectReference: {fileID: 1423961703}
+    - target: {fileID: 4364879455595216873, guid: cb7f666f4b7a44c1a87695cdcd30a020, type: 3}
+      propertyPath: m_Sources.Array.data[0].sourceTransform
+      value:
+      objectReference: {fileID: 287977660}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: cb7f666f4b7a44c1a87695cdcd30a020, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -163874,3 +163951,4 @@ SceneRoots:
   - {fileID: 122710404}
   - {fileID: 121328133}
   - {fileID: 1598382839}
+  - {fileID: 5894322761296257421}

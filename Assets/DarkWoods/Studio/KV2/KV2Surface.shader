@@ -12,6 +12,7 @@ Shader "DarkWoods/Studio/KV2 Lit"
         _Tint ("装置底色",Vector)=(0,0,0,1)
         _Finish ("装置表面",Vector)=(0,0,0,0)
         _Rounds ("Rounds",Float)=30
+        [HideInInspector] _KV2LightAccess ("日光与天空可见度",Vector)=(1,1,0,0)
     }
     SubShader
     {
@@ -34,10 +35,10 @@ Shader "DarkWoods/Studio/KV2 Lit"
             sampler2D _MainTex,_Normals,_ORM,_Coat,_Emission,_Empty;
             CBUFFER_START(UnityPerMaterial)
                 float _Part,_Rounds;
-                float4 _Tint,_Finish;
+                float4 _Tint,_Finish,_KV2LightAccess;
             CBUFFER_END
             float4 _KV2Fire,_GuardSource,_GuardPhase;
-            float _RedChannel;
+            float _KV5Grip,_StudioRed;
             float4x4 _GLocal,_KV2GunFromWorld;
             float4 _JointsL[20],_KV2Contact[8];
             static const float3 lumaWeights=float3(.2126,.7152,.0722);
@@ -142,6 +143,21 @@ Shader "DarkWoods/Studio/KV2 Lit"
             {
                 if(skin)
                 {
+                    if(_KV5Grip>1.5)
+                    {
+                        float d=nearLine(p,float3(0,.087,.21),float3(0,.087,.46))-.035;
+                        d=min(d,nearLine(p,float3(0,.05,.01),float3(0,-.065,-.014))-.021);
+                        d=min(d,nearLine(p,_KV2Contact[0].xyz,_KV2Contact[1].xyz)-.022);
+                        return .56+.44*smoothstep(-.002,.042,d);
+                    }
+                    if(_KV5Grip>.5)
+                    {
+                        // The pistol runs down +Z. The frame stays in the palm when the magazine leaves.
+                        float gap=nearLine(p,float3(0,.049,-.038),float3(0,.055,.239))-.019;
+                        gap=min(gap,nearLine(p,float3(0,.023,.004),float3(0,-.067,-.02))-.018);
+                        gap=min(gap,nearLine(p,_KV2Contact[0].xyz,_KV2Contact[1].xyz)-.015);
+                        return .55+.45*smoothstep(-.002,.036,gap);
+                    }
                     float d=nearLine(p,float3(-.419,.011,0),float3(.157,.011,0))-.034;
                     d=min(d,nearLine(p,float3(.045,-.026,0),float3(.093,-.142,0))-.022);
                     d=min(d,nearLine(p,_KV2Contact[0].xyz,_KV2Contact[1].xyz)-.025);
@@ -153,37 +169,65 @@ Shader "DarkWoods/Studio/KV2 Lit"
                 return .48+.52*smoothstep(-.005,.036,min(min(l,r),tip));
             }
 
-            float3 paint(float3 albedo,bool skin,float emission,out float blue)
+            float3 paint(float3 albedo,bool skin,float emission)
             {
                 float grey=dot(albedo,lumaWeights);
                 // Classify the unlit paint, never a lit pixel. Reject the cool
                 // white polymer, dark gunmetal and cyan lettering of the atlas.
                 float gap=albedo.b-albedo.g;
                 float hue=gap/max(.01,albedo.b-albedo.r);
-                blue=(skin || emission>.0001)?0.:smoothstep(.105,.245,gap)
+                float blue=(skin || emission>.0001)?0.:smoothstep(.105,.245,gap)
                     *smoothstep(.51,.69,hue)*(1.-smoothstep(.96,1.,hue));
                 // Bring the photographic white shell and black anodized parts
                 // into the measured reflectance range of the studio materials.
                 float neutral=skin?grey:.018+.406*grey+.141*sqrt(grey);
-                // Keep the original cobalt hue across compressed mip levels.
+                // Map the enamel before lighting so wear, occlusion and neutral
+                // reflections stay in the original material. Lift the darker
+                // KV5 / KV5R paint while keeping the KV2 highlights below white.
                 float3 lacquer=albedo*min(1.37,.19/max(.01,grey));
-                lacquer=lerp(lacquer, float3(lacquer.b, .48*lacquer.g, lacquer.r), _RedChannel);
+                float3 vermilion=float3(lacquer.b*(1.55-.72*lacquer.b),
+                                         lerp(lacquer.r,lacquer.g,.12),lacquer.r*.8);
+                lacquer=lerp(lacquer,vermilion,_StudioRed);
                 return skin ? lerp(albedo,grey.xxx,.17) : lerp(neutral.xxx,lacquer,blue);
+            }
+
+            // The overlay has no world shadow map. Attenuate only the gun's light,
+            // leaving the original white polymer, decals and slot enamel intact.
+            float3 gunLighting(InputData data,SurfaceData surface,half3 allLights)
+            {
+                BRDFData brdf;
+                InitializeBRDFData(surface,brdf);
+                Light main=GetMainLight(data,CalculateShadowMask(data),CreateAmbientOcclusionFactor(data,surface));
+                half3 sun=LightingPhysicallyBased(brdf,main,data.normalWS,data.viewDirectionWS);
+                float3 indirect=max(0.,allLights-sun);
+                float3 c=indirect*lerp(.69,.85,_KV2LightAccess.y)+sun*lerp(.035,.64,_KV2LightAccess.x);
+                float rim=pow(1.-saturate(dot(data.normalWS,data.viewDirectionWS)),3.);
+                float sky=lerp(.16,1.,saturate(.55+.45*data.normalWS.y));
+                float polish=saturate(.21+.44*surface.metallic+.47*surface.smoothness);
+                c+=float3(.65,.79,.83)*(.065+.072*_KV2LightAccess.y)*rim*polish*sky*surface.occlusion;
+                float peak=max(c.x,max(c.y,c.z));
+                return c/(1.+max(peak-.28,0.)*.91);
             }
 
             float4 frag(Varyings i):SV_Target
             {
                 bool cuff=_Part>4.5;
                 bool skin=_Part>2.5 && !cuff;
-                float blue;
                 float light=(skin || cuff)?0.:dot(tex2D(_Emission,i.uv).rgb,lumaWeights);
-                float3 base=cuff ? _Tint.rgb : paint(tex2D(_MainTex,i.uv).rgb,skin,light,blue);
-                float3 fieldTint=lerp(float3(.016,.32,1.),float3(1.,.064,.033),_RedChannel);
-                if(cuff && base.b>base.r && base.b>base.g)
-                    base=lerp(base,float3(base.b,base.g*.42,base.r),_RedChannel);
+                float3 base=cuff ? _Tint.rgb : paint(tex2D(_MainTex,i.uv).rgb,skin,light);
+                if(cuff && _StudioRed>.5 && _Tint.b>_Tint.r)
+                    base=float3(_Tint.b,lerp(_Tint.r,_Tint.g,.15),_Tint.r*.65);
                 float3 ts=tex2D(_Normals,i.uv).rgb*2-1;
                 float3 orm=cuff?float3(.91,_Finish.xy):skin?float3(1,_Part>3.5?.34:.61,0):tex2D(_ORM,i.uv).rgb;
                 float coat=cuff?.02:skin?.10:tex2D(_Coat,i.uv).r;
+                if(_Part<-.5)
+                {
+                    // KV5 and KV5R use Unity tangent normals and an RGBA metal/AO/wear/smoothness mask.
+                    float4 mask=tex2D(_ORM,i.uv);
+                    ts=UnpackNormal(tex2D(_Normals,i.uv));
+                    orm=float3(mask.g,1.-mask.a,mask.r);
+                    coat=.026;
+                }
                 ts.xy*=skin?.43:1.;
                 float3 ng=normalize(i.n);
                 float3 n=cuff?ng:normalize(ng*ts.z+i.t*ts.x+i.b*ts.y);
@@ -203,18 +247,21 @@ Shader "DarkWoods/Studio/KV2 Lit"
                 surface.metallic=saturate(orm.b);
                 surface.occlusion=lerp(.32,1.,orm.r);
                 surface.alpha=1;
+                bool portGun=!skin && !cuff && _KV2LightAccess.z>.5;
+                if(portGun)inputData.bakedGI*=lerp(.55,.90,_KV2LightAccess.y);
                 float3 c=UniversalFragmentPBR(inputData,surface).rgb;
+                if(portGun)c=gunLighting(inputData,surface,c);
                 float3 nv=mul((float3x3)UNITY_MATRIX_V,n);
                 if(cuff)
                 {
                     float power=_GuardSource.w;
                     float grazing=pow(1.-saturate(dot(n,v)),3.);
                     c+=base*_Finish.z*(.022+pow(saturate(power),1.4)*3.1);
-                    c+=fieldTint*power*(.009+.122*grazing+.055*saturate(-nv.x-nv.z));
+                    c+=lerp(float3(.016,.32,1.),float3(1.,.043,.015),_StudioRed)*power*(.009+.122*grazing+.055*saturate(-nv.x-nv.z));
                     float3 local=TransformWorldToObject(i.world);
                     float2 lightBox=max(float2(0.,0.),abs(local.xz+float2(0.,.045))-float2(.009,.001));
                     float wrap=exp2(-174.*length(lightBox))*step(.009,-local.y);
-                    c+=fieldTint*wrap*power*(.91+.09*sin(_GuardPhase.x*5.))*.48;
+                    c+=lerp(float3(.014,.32,1.),float3(1.,.053,.016),_StudioRed)*wrap*power*(.91+.09*sin(_GuardPhase.x*5.))*.48;
                     return float4(c,1.);
                 }
                 // Skin and coated metal catch the large west window differently.
@@ -256,7 +303,7 @@ Shader "DarkWoods/Studio/KV2 Lit"
                     float face=saturate(.23+.91*nloc.z-.37*nloc.x+.19*nloc.y);
                     float scatter=1.-smoothstep(.155,.351,length(loc));
                     float fieldLight=_GuardSource.w*scatter*(.029+.24*face+.77*graze);
-                    c+=lerp(float3(.025,.348,1.),float3(1.,.085,.04),_RedChannel)*(fieldLight+.107*lit);
+                    c+=lerp(float3(.025,.348,1.),float3(1.,.067,.027),_StudioRed)*(fieldLight+.107*lit);
                 }
                 return float4(c,1.);
             }

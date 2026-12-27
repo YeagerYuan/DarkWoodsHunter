@@ -6,6 +6,7 @@ namespace DarkWoods
 {
     public partial class Hunter
     {
+        internal StudioRange rangePreview;
         const string StudioScenePath = "Assets/DarkWoods/Game/Scenes/零号摄影棚.unity";
         internal bool InStudio => arena && arena.gameObject.scene.path == StudioScenePath;
 
@@ -16,6 +17,7 @@ namespace DarkWoods
             get
             {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (dev && InStudio) return dev.Ammo;
                 if (dev && dev.Ammo) return true;
 #endif
                 return InStudio || (pack!=null && pack.Count(Item.无限弹药装置)>0);
@@ -27,7 +29,7 @@ namespace DarkWoods
     {
         VisualElement studioHud, studioTools, fullSettings;
         Label studioReadout;
-        bool studioGuide;
+        bool studioGuide, lensVisible;
 
         void SetupStudioHUD()
         {
@@ -36,7 +38,7 @@ namespace DarkWoods
             root.styleSheets.Add(Resources.Load<StyleSheet>("DarkWoodsUI/Studio"));
             fullSettings = settings.Q(className: "tuning-dialog");
             settings.Q<Label>(className: "dialog-title").text = "零号摄影棚";
-            settings.Q<Label>(className: "muted").text = "U  取景与动画　　C  切换视角　　H  准星与弹量";
+            settings.Q<Label>(className: "muted").text = "U  取景与动画　　C  切换视角　　H  动作与命中";
             studioTools = new VisualElement { name = "studio-tools" };
             settings.Add(studioTools);
 
@@ -48,12 +50,16 @@ namespace DarkWoods
             studioHud.generateVisualContent += ctx =>
             {
                 var center = studioHud.contentRect.center;
+                PaintRange(ctx.painter2D, center);
+                if (lensVisible) return;
                 Polygon(ctx.painter2D, center, 2.3f, 16, new Color(0, 0, 0, .56f), 1, true);
                 Polygon(ctx.painter2D, center, 1.45f, 16, Color.white, 1, true);
             };
 
             studioReadout = new Label { name = "studio-readout", pickingMode = PickingMode.Ignore };
             studioHud.Add(studioReadout);
+            rangePrompt = new Label { name = "range-prompt", pickingMode = PickingMode.Ignore };
+            studioHud.Add(rangePrompt);
         }
 
         // Keep the original sandbox controls available, but outside the preview area.
@@ -68,18 +74,36 @@ namespace DarkWoods
             heading.Add(new Label("零号摄影棚"));
             heading.Add(new Button(() => { h.tuning = false; h.Lock(true); }) { text = "收起   I" });
             studioTools.Add(heading);
-            var rifle = new Button(() => { h.SelectStudioRifle(); OpenStudioTools(); })
-                { name = "studio-kv2", text = "KV2（蓝）　·　06 双臂" };
-            rifle.EnableInClassList("current", h.HasKV2 && h.slot == 1);
-            studioTools.Add(rifle);
-            var gait = new Button(() => { h.StudioUpright = !h.StudioUpright; OpenStudioTools(); })
+            AddStudioGuns(0, Item.红色步枪, Item.红枪, Item.红狙);
+            AddStudioGuns(1, Item.蓝色步枪, Item.蓝枪, Item.蓝狙);
+            RangeControls();
+            if (h.HasStudioSniper)
             {
-                name = "studio-gait",
-                text = h.StudioUpright ? "切换步态　 抱枪移动  /  竖枪疾跑" : "切换步态　 持枪移动  /  抱枪疾跑"
-            };
-            gait.SetEnabled(h.HasKV2 && !h.ThirdPersonPreview);
-            studioTools.Add(gait);
-            studioTools.Add(new Label("WASD 移动　左 Shift 疾跑　空格跳跃\n左 Ctrl 蹲下　疾跑中按下滑铲\n左键开火　右键举盾　R 换弹　Q 同色切枪")
+                string hint = h.ThirdPersonPreview ? "C 切回第一人称测试 4× 目镜" : "射后自动落镜拉栓　按住右键回镜";
+                studioTools.Add(new Label(hint) { name = "studio-optics" });
+            }
+            else
+            {
+                string carry = h.HasStudioPistol ? "横枪" : "抱枪";
+                var gaits = new VisualElement { name = "studio-gaits" };
+                gaits.AddToClassList("studio-row");
+                gaits.Add(new Button(() => { h.StudioCarryOnMove = !h.StudioCarryOnMove; OpenStudioTools(); })
+                {
+                    name = "studio-move",
+                    text = h.StudioCarryOnMove ? $"移动　{carry}" : "移动　持枪慢走",
+                    tooltip = "切换 WASD 移动动作，移速不变"
+                });
+                gaits.Add(new Button(() => { h.StudioUpright = !h.StudioUpright; OpenStudioTools(); })
+                {
+                    name = "studio-gait",
+                    text = h.StudioUpright ? "疾跑　竖枪" : $"疾跑　{carry}",
+                    tooltip = "切换左 Shift 疾跑动作，移速不变"
+                });
+                gaits.SetEnabled(h.HasStudioWeapon && !h.ThirdPersonPreview);
+                studioTools.Add(gaits);
+            }
+            string right = h.StudioSniper != null ? "按住右键开镜" : h.IsMarksman(h.slot) ? "右键切倍率" : "右键举盾";
+            studioTools.Add(new Label($"WASD 移动　左 Shift 疾跑　空格跳跃\n左 Ctrl 蹲下　疾跑中按下滑铲\n左键开火　{right}　R 换弹　Q 同色切枪")
                 { name = "studio-help" });
             studioTools.Add(new VisualElement { name = "studio-rule" });
             AddWeaponChoices(0, Item.红枪, Item.壹之反转, Item.沙漠之蝎红);
@@ -89,15 +113,29 @@ namespace DarkWoods
             blade.EnableInClassList("current", h.slot == 2);
             studioTools.Add(blade);
             studioTools.Add(new VisualElement { name = "studio-rule" });
-            var edit = new Button(h.OpenFraming) { text = h.slot == 2 ? "U　手模与刀具动画" : "U　手模与枪械取景" };
-            edit.SetEnabled(h.CanOpenFraming);
-            if (!h.CanOpenFraming)
-                edit.text = h.ThirdPersonPreview ? "取景需切回第一人称" : $"装备{Item.红枪.Label()}或{Item.刀.Label()}取景";
-            studioTools.Add(edit);
+            if (h.CanOpenFraming)
+            {
+                studioTools.Add(new Button(h.OpenFraming) { text = h.slot == 2 ? "U　手模与刀具动画" : "U　手模与枪械取景" });
+            }
+            else
+            {
+                var tools = new VisualElement { name = "studio-model-tools" };
+                tools.AddToClassList("studio-row");
+                tools.Add(new Button(() => { h.SelectStudioWeapon(Item.红枪, true); OpenStudioTools(); })
+                {
+                    name = "studio-orchid",
+                    text = h.ThirdPersonPreview ? "取景需切回第一人称" : "原手枪　U 取景",
+                    tooltip = "切到原版手枪，按 U 调整手模和取景"
+                });
+                if (h.HasStudioPistol && !h.ThirdPersonPreview && Studio.KV5Gait.Installed)
+                    tools.Add(new Button(Studio.KV5Gait.Launch) { text = "KV5 步态调节器", name = "studio-kv5-gait" });
+                tools.SetEnabled(!h.ThirdPersonPreview && !h.Healing);
+                studioTools.Add(tools);
+            }
             studioTools.Add(new Button(() => { h.SetThirdPersonPreview(!h.ThirdPersonPreview); OpenStudioTools(); })
                 { text = h.ThirdPersonPreview ? "C　切回第一人称" : "C　预览第三人称" });
             studioTools.Add(new Button(() => { studioGuide = !studioGuide; OpenStudioTools(); })
-                { text = studioGuide ? "H　隐藏准星与动作数据" : "H　显示准星与动作数据" });
+                { text = studioGuide ? "H　隐藏动作与命中数据" : "H　显示动作与命中数据" });
             var advanced = new Button(() =>
             {
                 settings.RemoveFromClassList("studio-open");
@@ -109,18 +147,57 @@ namespace DarkWoods
             DisableFocus(studioTools);
         }
 
+        void AddStudioGuns(int channel, Item rifle, Item pistol, Item sniper)
+        {
+            bool red = channel == 0;
+            var row = new VisualElement { name = red ? "studio-red-arms" : "studio-arms" };
+            row.AddToClassList("studio-row");
+            row.AddToClassList("studio-guns");
+            row.Add(new Label(red ? "1 红" : "2 蓝"));
+            var equipped = h.EquippedKind(channel);
+            void Gun(Item kind, string id, string title)
+            {
+                var button = new Button(() => { h.SelectStudioWeapon(kind); OpenStudioTools(); })
+                {
+                    name = (red ? "studio-red-" : "studio-") + id,
+                    text = title
+                };
+                button.EnableInClassList("current", h.HasStudioWeapon && h.slot == channel && equipped == kind);
+                row.Add(button);
+            }
+            Gun(rifle, "kv2", "KV2 步枪");
+            Gun(pistol, "kv5", "KV5 手枪");
+            Gun(sniper, "kv5r", "KV5R 狙击");
+            row.SetEnabled(!h.Healing);
+            studioTools.Add(row);
+        }
+
+        string StudioName(Item? kind)
+        {
+            string model = kind switch
+            {
+                Item.红色步枪 or Item.蓝色步枪 => "KV2",
+                Item.红狙 or Item.蓝狙 => "KV5R",
+                Item.红枪 when h.HasOrchidView => null,
+                Item.红枪 or Item.蓝枪 => "KV5",
+                _ => null
+            };
+            if (model == null) return kind?.Label() ?? "空槽";
+            return model + (kind.Value.Slot() == 0 ? "（红）" : "（蓝）");
+        }
+
         void AddWeaponChoices(int slot, Item pistol, Item orb, Item smg)
         {
             var row = new VisualElement();
             row.AddToClassList("studio-row");
             var current = h.EquippedKind(slot);
             var select = new Button(() => { h.Select(slot); OpenStudioTools(); })
-                { text = (slot + 1) + "　 " + (h.IsCarbine(slot) ? RifleName(slot) : current?.Label() ?? "空槽") };
+                { text = (slot + 1) + "　 " + StudioName(current) };
             select.EnableInClassList("current", h.slot == slot);
             row.Add(select);
             var cycle = new Button(() =>
             {
-                if (current == Item.蓝色步枪) h.CycleStudioSidearm();
+                if (current is Item.红色步枪 or Item.蓝色步枪 or Item.红狙 or Item.蓝狙) h.CycleStudioSidearm(slot);
                 else h.SetSlotWeapon(slot, current == pistol ? smg : current == smg ? orb : pistol);
                 h.Select(slot);
                 OpenStudioTools();
@@ -131,23 +208,31 @@ namespace DarkWoods
             studioTools.Add(row);
         }
 
-        static string RifleName(int slot) => slot == 0 ? "KV2（红）" : "KV2（蓝）";
-
         void UpdateStudioHUD(bool visible)
         {
             bool available = visible && !h.Frozen && !h.wheel;
             if (available && Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame)
                 studioGuide = !studioGuide;
-            Show(studioHud, available && studioGuide);
-            if (!available || !studioGuide || Time.unscaledTime < nextReadout) return;
+            bool aiming = UpdateRange(available);
+            bool throughGlass = h.StudioSniper?.Optic.Visible == true;
+            if (throughGlass != lensVisible)
+            {
+                lensVisible = throughGlass;
+                studioHud.MarkDirtyRepaint();
+            }
+            Show(studioHud, available && (studioGuide || aiming));
+            Show(studioReadout, studioGuide);
+            if (!available || !studioGuide) return;
+            if (Time.unscaledTime < nextReadout && (!aiming || h.rangePreview.HitTime != Time.time)) return;
             nextReadout = Time.unscaledTime + .05f;
-            string text = h.HasKV2 ? RifleName(h.slot) : h.WeaponName;
+            string text = h.HasStudioWeapon ? StudioName(h.EquippedKind(h.slot)) : h.WeaponName;
             if (h.Armed && h.slot < 2)
                 text += "　 " + (h.ReloadFraction >= 0 ? "换弹中" : h.AmmoReadout);
             var v = h.LocalMoveVelocity;
             float horizontal = Mathf.Sqrt(v.x * v.x + v.z * v.z);
             if (h.StudioAction.Length != 0) text += "　 " + h.StudioAction;
             text += $"　 {horizontal:0.0} m/s　 体力 {h.stamina:0}/{h.balance.体力上限:0}";
+            text += RangeSummary();
             if (studioReadout.text != text) studioReadout.text = text;
         }
     }

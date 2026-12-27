@@ -95,6 +95,8 @@ void AddLayer(inout Concrete base, PlaneUV projection, float slice, float meters
     }
 }
 
+#include "../Svalbard/Formwork.hlsl"
+
 Concrete Wall(PlaneUV uv, float3 p, float3 n, float macro, float interior)
 {
     Concrete s = ReadLayer(uv, 0, _WallMeters);
@@ -114,9 +116,9 @@ Concrete Wall(PlaneUV uv, float3 p, float3 n, float macro, float interior)
     float brushed = smoothstep(0.52, 0.75, Noise2(uv.uv / 28.0 + 18.7)) * facingSun;
     AddLayer(s, uv, 2, _BrushedMeters, brushed * _BrushedAmount);
 
-    // 向外探一小段得到相邻露天平台高度，室内和下层平台用渲染器自身墙脚。
+    // 向外探一小段得到相邻露天平台高度，室内和下层平台使用该区实际标高。
     float nextY = RoofY(p.xz + n.xz * 0.9);
-    float foot = max(unity_RendererBounds_Min.y, nextY <= p.y + 0.12 ? nextY : -1e4);
+    float foot = max(LocalFloor(p), nextY <= p.y + 0.12 ? nextY : -1e4);
     float rise = lerp(1.0, 3.0, Noise2(float2(uv.uv.x * 0.55, 48.1)));
     float damp = 1.0 - smoothstep(0.12, rise, p.y - foot);
     float capY = RoofY(p.xz - n.xz * 0.75);
@@ -125,10 +127,11 @@ Concrete Wall(PlaneUV uv, float3 p, float3 n, float macro, float interior)
     float wet = saturate((damp * (0.62 + 0.20 * interior) + runoff * 0.8) * _WetAmount);
     s.color *= 1.0 - 0.40 * wet;
     s.mask.g = lerp(s.mask.g, min(s.mask.g, 0.48h), wet);
+    FormWall(s,uv,p,n,macro,interior);
     return s;
 }
 
-Concrete FloorSurface(PlaneUV uv, float3 p, float3 n, float macro, float interior)
+Concrete FloorSurface(PlaneUV uv, float3 p, float3 n, float macro, float interior, half4 traces)
 {
     Concrete s = ReadLayer(uv, 3, _FloorMeters);
     float middle = Noise2(p.xz / 3.8 + 23.9);
@@ -144,16 +147,17 @@ Concrete FloorSurface(PlaneUV uv, float3 p, float3 n, float macro, float interio
     moss *= _MossAmount * (1.0 - interior) * smoothstep(0.70, 0.95, n.y);
     UNITY_BRANCH if (moss > 0.005)
         AddLayer(s, uv, 6, _MossMeters, moss * OpenAndLit(p,n));
+    FormFloor(s,uv,p,n,macro,interior,traces);
     return s;
 }
 
-void AccumulatePlane(inout Concrete sum, float w, PlaneUV uv, int axis, float3 p, float3 n, float macro, float inside)
+void AccumulatePlane(inout Concrete sum, float w, PlaneUV uv, int axis, float3 p, float3 n, float macro, float inside, half4 traces)
 {
     UNITY_BRANCH if (w > 0.0)
     {
         Concrete layer;
         if (axis == 1 && n.y > 0.0)
-            layer = FloorSurface(uv, p, n, macro, inside);
+            layer = FloorSurface(uv, p, n, macro, inside, traces);
         else if (axis == 1)
         {
             layer = ReadLayer(uv, 0, _WallMeters);
@@ -191,13 +195,18 @@ Concrete ProjectConcrete(float3 p, float3 n, out half3 normalWS)
     float macro = Noise2(broadUV / 34.0 + 3.25);
     float warmth = Noise2(broadUV / 52.0 - 7.4) - 0.5;
     float inside = InteriorMask(p);
+    half4 traces = VaultTrace(p,n);
     Concrete s = (Concrete)0;
-    AccumulatePlane(s,weight.x,Projection(p,px,py,half3(0,0,-side.x),half3(0,1,0)),0,p,n,macro,inside);
-    AccumulatePlane(s,weight.y,Projection(p,px,py,half3(1,0,0),half3(0,0,-side.y)),1,p,n,macro,inside);
-    AccumulatePlane(s,weight.z,Projection(p,px,py,half3(side.z,0,0),half3(0,1,0)),2,p,n,macro,inside);
+    AccumulatePlane(s,weight.x,Projection(p,px,py,half3(0,0,-side.x),half3(0,1,0)),0,p,n,macro,inside,traces);
+    AccumulatePlane(s,weight.y,Projection(p,px,py,half3(1,0,0),half3(0,0,-side.y)),1,p,n,macro,inside,traces);
+    AccumulatePlane(s,weight.z,Projection(p,px,py,half3(side.z,0,0),half3(0,1,0)),2,p,n,macro,inside,traces);
     s.color *= _OverallTint.rgb * (1.0 + (macro - 0.5) * 0.62 * _MacroAmount);
     s.color *= 1.0 + warmth * _MacroAmount * float3(0.105, 0.025, -0.075);
-    normalWS = normalize(n + 0.85 * (s.slope - n * dot(n,s.slope)));
+    half contact = 1.0 - saturate(.63*traces.r+.53*traces.g+.47*traces.b);
+    s.color *= lerp(.115,1.,contact);
+    s.mask.r *= max(.26,1.-traces.r-.43*traces.g);
+    s.mask.g = lerp(s.mask.g,.79,.62*(1.-contact));
+    normalWS = normalize(n + 1.08 * (s.slope - n * dot(n,s.slope)));
     return s;
 }
 #endif

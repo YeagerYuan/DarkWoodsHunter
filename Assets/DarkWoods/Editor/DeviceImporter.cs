@@ -22,7 +22,7 @@ namespace DarkWoods.EditorTools
 
     // DWP1 stores rigid local tracks followed by split position, normal, UV and two triangle lists.
     // The blue and white finishes occupy adjacent columns in the same trim sheet.
-    [ScriptedImporter(2, "dwprop")]
+    [ScriptedImporter(4, "dwprop")]
     sealed class DeviceImporter : ScriptedImporter
     {
         internal const string Atlas = "Assets/DarkWoods/Game/Art/Devices/";
@@ -44,6 +44,7 @@ namespace DarkWoods.EditorTools
             ctx.SetMainObject(root);
             var clip = rig.motion = new AnimationClip { name = name + " Motion", frameRate = rate, legacy = true };
             var painted = new List<Renderer>();
+            bool port = PortPrinter(ctx);
             var body = Finish(ctx, "旧漆与钢", false);
             var nodes = new Transform[parts];
 
@@ -110,47 +111,75 @@ namespace DarkWoods.EditorTools
                     renderer.shadowCastingMode = ShadowCastingMode.Off;
                 }
                 else renderer.sharedMaterials = mesh.subMeshCount == 1 ? new[] { body } : new[] { body, body };
-                if (paintCount > 0) painted.Add(renderer);
+                bool shell = port ? !glass && part != "Helix" : name == "CRT" && part == "Console";
+                if (shell || paintCount > 0) painted.Add(renderer);
                 if (name == "Pod") renderer.shadowCastingMode = ShadowCastingMode.Off;
             }
             clip.EnsureQuaternionContinuity();
             ctx.AddObjectToAsset("Motion", clip);
             rig.painted = painted.ToArray();
-            if (painted.Count != 0) rig.white = Finish(ctx, "象牙白", true);
+            if (port)
+            {
+                rig.portSage = Finish(ctx, "机修灰绿", false, "Sage");
+                rig.portHarbor = Finish(ctx, "海事蓝灰", false, "Harbor");
+            }
+            else if (name == "CRT") rig.portTerminal = Finish(ctx, "港区终端旧树脂", false, "Terminal");
+            else if (painted.Count != 0) rig.white = Finish(ctx, "象牙白", true);
         }
 
-        static Material Finish(AssetImportContext ctx, string title, bool white)
+        // 港口型有自己的旧漆、玻璃与发光分区，其余设备继续共用原图集。
+        static bool PortPrinter(AssetImportContext ctx) => ctx.assetPath.EndsWith("/PortPrinter.dwprop");
+
+        static Texture2D Texture(AssetImportContext ctx, string file)
+        {
+            string path = Atlas + (PortPrinter(ctx) ? "PortPrinter/" : "") + file + ".png";
+            ctx.DependsOnArtifact(path);
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        static Material Finish(AssetImportContext ctx, string title, bool white, string baseMap = "Foundry")
         {
             var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = title, enableInstancing = true };
-            void Map(string property, string file)
+            bool port = PortPrinter(ctx);
+            var alloy = Texture(ctx, "Alloy");
+            m.SetTexture("_BaseMap", Texture(ctx, baseMap));
+            m.SetTexture("_MetallicGlossMap", alloy);
+            m.SetTexture("_BumpMap", Texture(ctx, "Grain"));
+            m.SetTexture("_EmissionMap", Texture(ctx, "Signal"));
+            if (port)
             {
-                string path = Atlas + file + ".png";
-                ctx.DependsOnArtifact(path);
-                m.SetTexture(property, AssetDatabase.LoadAssetAtPath<Texture2D>(path));
+                // R 金属度、G 近场遮蔽、A 光滑度。
+                m.SetTexture("_OcclusionMap", alloy);
+                m.EnableKeyword("_OCCLUSIONMAP");
             }
-            Map("_BaseMap", "Foundry");
-            Map("_MetallicGlossMap", "Alloy");
-            Map("_BumpMap", "Grain");
-            Map("_EmissionMap", "Signal");
             if (white) m.SetTextureOffset("_BaseMap", new Vector2(.25f, 0));
             bool pod = ctx.assetPath.EndsWith("/Pod.dwprop");
             if (ctx.assetPath.EndsWith("/CRT.dwprop")) m.SetColor("_BaseColor", new Color(.79f,.78f,.76f));
             m.SetFloat("_Smoothness", .97f);
             m.SetFloat("_BumpScale", .77f);
-            m.SetColor("_EmissionColor", Color.white * (white ? 2.1f : pod ? 5.1f : 2.6f));
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            m.SetColor("_EmissionColor", Color.white * (white ? 2.1f : pod ? 5.1f : port ? 1.2f : 2.6f));
+            // URP 材质校验会关闭未标记自发光的关键字。只保留港口型的指示灯与舱内图案。
+            m.globalIlluminationFlags = port ? MaterialGlobalIlluminationFlags.BakedEmissive : MaterialGlobalIlluminationFlags.None;
             m.EnableKeyword("_EMISSION");
             m.EnableKeyword("_NORMALMAP");
             m.EnableKeyword("_METALLICSPECGLOSSMAP");
-            ctx.AddObjectToAsset(white ? "White" : "Finish", m);
+            ctx.AddObjectToAsset(white ? "White" : baseMap == "Foundry" ? "Finish" : baseMap, m);
             return m;
         }
 
         static Material Window(AssetImportContext ctx)
         {
             var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "耐压玻璃" };
-            m.SetColor("_BaseColor", new Color(.16f, .37f, .43f, .16f));
-            m.SetFloat("_Smoothness", .88f);
+            if (PortPrinter(ctx))
+            {
+                m.SetTexture("_BaseMap", Texture(ctx, "Glass"));
+                m.SetFloat("_Smoothness", .43f);
+            }
+            else
+            {
+                m.SetColor("_BaseColor", new Color(.16f, .37f, .43f, .16f));
+                m.SetFloat("_Smoothness", .88f);
+            }
             m.SetFloat("_Surface", 1);
             m.SetFloat("_ZWrite", 0);
             m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);

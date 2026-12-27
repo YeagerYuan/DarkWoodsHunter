@@ -24,6 +24,14 @@ Shader "DarkWoods/HypnosRuins/Surface"
         [Enum(UnityEngine.Rendering.CullMode)]_Cull("剔除",Float)=2
         [HDR]_EmissionColor("自发光",Color)=(0,0,0,0)
         _VC("使用顶点色",Range(0,1))=0
+        _HazeRelief("远雾减弱（塔身）",Range(0,.8))=0
+        [Toggle(_PORT_FACADES)]_Facade("远楼窗格",Float)=0
+        // 门牌、漏水贴片使用同一套受光和雾。实体保留原来的不透明通道。
+        [HideInInspector]_PortLayer("贴层",Float)=0
+        [HideInInspector]_PortSrc("混合源",Float)=1
+        [HideInInspector]_PortDst("混合目标",Float)=0
+        [HideInInspector]_PortWrite("深度写入",Float)=1
+        [Toggle(_PORT_SHIP)]_HullSteel("船壳钢板",Range(0,1))=0
         _Form("模板缝",Range(0,1))=0
         _FormSize("模板宽 高 缝宽（米）",Vector)=(2.4,1.2,.018,0)
     }
@@ -39,8 +47,9 @@ Shader "DarkWoods/HypnosRuins/Surface"
     half _BumpScale,_Smoothness,_Metallic,_Desat,_Contrast,_Vary,_Streak,_Moss,_Damp,_Wet,_Cutoff,_VC;
     float _Tile;
     float4 _FormSize;
-    half _Form;
-    float _Cull,_AlphaTest,_Triplanar;
+    half _Form,_HullSteel;
+    float _Cull,_AlphaTest,_Triplanar,_HazeRelief;
+    float _PortLayer, _PortSrc, _PortDst, _PortWrite;
     CBUFFER_END
     #define NZ(p) SAMPLE_TEXTURE2D(_NoiseMap,sampler_LinearRepeat,p)
 
@@ -86,6 +95,30 @@ Shader "DarkWoods/HypnosRuins/Surface"
                 c+=lerp(a1,a2,m)*w.z;tn+=half3(-b.x*s.z+ng.x,b.y+ng.y,ng.z*abs(b.z))*w.z;}
             n=normalize(tn+ng*.001);
             c.a=1;
+            // 仅船漆用真实钢板纹理。焊缝跨网格连续，水线按世界高度积锈。
+            #if defined(_PORT_SHIP)
+            {
+                float2 q=w.y>.5?i.ws.xz:(w.x>w.z?i.ws.zy:i.ws.xy);
+                q.y+=.21;
+                half waterline=1-smoothstep(.10,.74,i.ws.y);
+                float2 grid=float2(5.3,1.78);
+                float band=floor(q.y/grid.y);
+                q.x+=frac(band*.5)*grid.x*.48;
+                float2 g=q/grid;
+                float2 id=floor(g);
+                float2 edge=(.5-abs(frac(g)-.5))*grid;
+                float2 slope=max(fwidth(q),.003);
+                float2 seam=(1-smoothstep(.008,.026+slope*.6,edge))*saturate(.036/slope);
+                float2 ridge=(1-smoothstep(.012,.038+slope*.65,abs(edge-.029)))*saturate(.03/slope);
+                half sheet=frac(sin(dot(id,float2(71.93,913.271)))*836.19);
+                half3 patina=NZ(q*float2(.21,.027)+.61).rgb;
+                half bleed=smoothstep(.515,.715,patina.r*.62+NZ(q*.49).b*.32+.09);
+                bleed*=.43+.54*(1-smoothstep(-.73,1.98,i.ws.y));
+                c.rgb*=(1.54+1.05*(1-smoothstep(.48,.77,_BaseColor.g)))*(.75+sheet*.47);
+                c.rgb*=1-.75*max(seam.x,seam.y)+.57*max(ridge.x,ridge.y);
+                c.rgb=lerp(c.rgb,c.rgb*half3(1.32,.59,.31),saturate(bleed+waterline*.22));
+            }
+            #else
             if(_Form>0)
             {
                 // 清水混凝土：每块模板深浅略有不同，拼缝细而直，四角留对拉螺栓孔
@@ -102,6 +135,7 @@ Shader "DarkWoods/HypnosRuins/Surface"
                 c.rgb*=1+(tone-.5)*.20*_Form;
                 c.rgb*=1-(line1*.62+hole*.55)*_Form*fade;
             }
+            #endif
         #else
             c=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv);
             half3 b=UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,i.uv),_BumpScale);
@@ -118,6 +152,8 @@ Shader "DarkWoods/HypnosRuins/Surface"
         Pass
         {
             Name "ForwardLit"
+            ZWrite [_PortWrite]
+            Blend [_PortSrc] [_PortDst], One [_PortDst]
             Tags{"LightMode"="UniversalForward"}
             HLSLPROGRAM
             #pragma vertex RuinVert
@@ -129,6 +165,7 @@ Shader "DarkWoods/HypnosRuins/Surface"
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+            #pragma shader_feature_local_fragment _ _PORT_FACADES _PORT_OVERLAY _PORT_SHIP
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
@@ -182,6 +219,20 @@ Shader "DarkWoods/HypnosRuins/Surface"
                 a=lerp(a,mossC,moss*.93);
                 n=normalize(lerp(n,ng+(fine.aaa-.5)*half3(.5,0,.5),moss*.7));
                 a*=lerp(.42,1,i.col.r);
+                #if defined(_PORT_FACADES)
+                // 沿倾斜楼体的局部轴排布。窗洞小于像素时将窗格融入墙面，抑制远景闪烁。
+                float3 on = TransformWorldToObjectNormal(ng);
+                float2 bay = float2(abs(on.x)>abs(on.z)?i.os.z:i.os.x,i.os.y);
+                bay = bay/float2(3.45,3.35)+float2(.17,.35);
+                float2 edge = abs(frac(bay)-.5);
+                float2 fw = max(.014,fwidth(bay)*.65);
+                float2 pane=1-smoothstep(float2(.325,.30)-fw,float2(.325,.30)+fw,edge);
+                half w = saturate((.53-max(fw.x,fw.y))*3.5)*smoothstep(.77,.95,vert);
+                half ash = NZ((floor(bay)+.5)*.029 + .34).b;
+                half modulate = smoothstep(.03,.22,abs(frac((floor(bay.x)+.5)/7)-.51));
+                half windows = pane.x*pane.y*(.38+.62*modulate);
+                a *= lerp(1.0h, 1.0h - windows*(.89h-.41h*ash), w);
+                #endif
                 a=lerp(a,a*1.35+.03,(1-i.col.b)*(1-moss));
                 half wet=_Wet*saturate(up*1.2-.2)*smoothstep(.42,.62,big.r*.6+mid.r*.5)+foot*.25;
                 a*=lerp(1,.58,saturate(wet));
@@ -191,14 +242,39 @@ Shader "DarkWoods/HypnosRuins/Surface"
                 s.metallic=_Metallic*(1-moss);
                 s.smoothness=lerp(_Smoothness*(.55+.9*tone)*(1-moss),.86,saturate(wet*.95));
                 s.emission=_EmissionColor.rgb*c.rgb;
+                half coverage=1;
+                #ifdef _PORT_OVERLAY
+                {
+                    coverage=saturate(c.a*_BaseColor.a);
+                    s.smoothness=_Smoothness;
+                    if(_PortLayer>1.15&&_PortLayer<1.45)
+                    {
+                        // 水渍在门板、墙脚逐渐渗开，用世界空间的噪声打散边界。
+                        float2 t=saturate(i.uv);
+                        half side=smoothstep(0.0,.16,min(t.x,1-t.x));
+                        half bottom=smoothstep(0.0,.36,t.y+(mid.r-.51)*.23+(fine.r-.5)*.056);
+                        half top=smoothstep(0.0,.08,1-t.y);
+                        coverage*=side*bottom*top;
+                    }
+                    if(_PortLayer>1.5)
+                    {
+                        // 对喷字做与墙体共用的渗水、剥蚀，让小字的笔画仍可读。
+                        float2 chip=p.xz+p.y*float2(.41,.86);
+                        half pits=NZ(chip*.41).a*.25+NZ(chip*1.76).r*.40+NZ(chip*.09).b*.35;
+                        half wear=smoothstep(.31,.51,pits);
+                        coverage*=lerp(.26h,1.0h,wear);
+                    }
+                }
+                #endif
                 InputData d=RuinInput(i,n);
                 #ifdef RUIN_DBUFFER
                 ApplyDecalToSurfaceData(i.cs,s,d);
                 #endif
                 RuinEnclose(s,d);
                 half4 o=UniversalFragmentPBR(d,s);
-                o.rgb=RuinAir(o.rgb,i.ws);
-                return half4(o.rgb,1);
+                half4 air=RuinHaze(i.ws,1.0-_HazeRelief);
+                o.rgb=lerp(air.rgb,o.rgb,air.a);
+                return half4(o.rgb,coverage);
             }
             ENDHLSL
         }

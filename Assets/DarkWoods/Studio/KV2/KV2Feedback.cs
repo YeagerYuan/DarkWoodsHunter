@@ -6,6 +6,8 @@ namespace DarkWoods.Studio
 {
     sealed class KV2Feedback
     {
+        static readonly int GripProfile=Shader.PropertyToID("_KV5Grip");
+        static readonly int LightAccess=Shader.PropertyToID("_KV2LightAccess");
         static readonly int Ammo=Shader.PropertyToID("_Rounds");
         static readonly int Fire=Shader.PropertyToID("_KV2Fire");
         static readonly int GunMatrix=Shader.PropertyToID("_KV2GunFromWorld");
@@ -14,6 +16,7 @@ namespace DarkWoods.Studio
         readonly Transform[] fingers;
 
         readonly KV2Rig rig;
+        readonly bool pistol,sniper;
 
         readonly Transform flash;
 
@@ -23,13 +26,20 @@ namespace DarkWoods.Studio
         readonly Renderer[] parts;
         readonly MaterialPropertyBlock props=new MaterialPropertyBlock();
         readonly KV2Guard guard;
+        Vector3 sampleOrigin;
+        Vector2 lightAccess,targetAccess;
+        float nextLightSample;
 
-        public KV2Feedback(KV2Rig model)
+        public KV2Feedback(KV2Rig model,bool pistol=false,bool sniper=false)
         {
-            guard=new KV2Guard(model);
+            this.pistol=pistol;
+            this.sniper=sniper;
+            int profile=sniper?2:pistol?1:0;
+            props.SetFloat(GripProfile,profile);
+            guard=new KV2Guard(model,profile);
             rig=model;
             var parent=rig.nodes[KV2Rig.Gun];
-            fingers=new[]{parent.Find("hand_l"),parent.Find("middle_01_l"),parent.Find("thumb_03_l"),
+            fingers=new[]{guard.DisplayJoint("hand_l"),guard.DisplayJoint("middle_01_l"),guard.DisplayJoint("thumb_03_l"),
                 parent.Find("hand_r"),parent.Find("middle_01_r"),parent.Find("index_02_r")};
             // A tiny camera-facing bloom fixed to the actual muzzle marker.
             var go=new GameObject("Muzzle"){layer=KV2Rig.ViewLayer};
@@ -48,13 +58,60 @@ namespace DarkWoods.Studio
             parts=rig.transform.parent.GetComponentsInChildren<Renderer>(true);
         }
 
-        public void Reset(int channel)
+        // The first-person camera renders only the weapon layer. Probe the world
+        // near the receiver for direct sunlight and open sky, ignoring trigger volumes.
+        static Vector2 MeasureLight(Vector3 origin,Quaternion rotation)
+        {
+            const int layers=Physics.DefaultRaycastLayers & ~KV2Rig.Mask;
+            var sun=RenderSettings.sun;
+            var direction=sun ? -sun.transform.forward : new Vector3(-.32f,.56f,-.76f);
+            int direct=0,sky=0;
+            for(int x=-1;x<=1;x++)
+            for(int y=-1;y<=1;y++)
+            {
+                var offset=rotation*new Vector3(.20f*x,.12f*y,0);
+                if(!Physics.Raycast(origin+offset,direction,200f,layers,QueryTriggerInteraction.Ignore))direct++;
+                var up=new Vector3(1.17f*x,1f,1.17f*y).normalized;
+                if(!Physics.Raycast(origin,up,54f,layers,QueryTriggerInteraction.Ignore))sky++;
+            }
+            return new Vector2(direct,sky)/9f;
+        }
+
+        void UpdateLight(bool reset)
+        {
+            if(!rig.ProbePortLight)
+            {
+                if(reset)props.SetVector(LightAccess,new Vector4(1,1,0,0));
+                return;
+            }
+            var view=rig.transform.parent;
+            var rotation=view.rotation;
+            var origin=view.position+rotation*new Vector3(.13f,-.11f,.35f);
+            // Sample at most 12 times per second during ordinary movement.
+            // Snap on equip or teleport so the previous room never flashes through.
+            bool snap=reset || (origin-sampleOrigin).sqrMagnitude>4f;
+            if(snap || Time.time>=nextLightSample)
+            {
+                sampleOrigin=origin;
+                targetAccess=MeasureLight(origin,rotation);
+                nextLightSample=Time.time+1f/12f;
+            }
+            lightAccess=snap ? targetAccess : Vector2.Lerp(lightAccess,targetAccess,1f-Mathf.Exp(-14f*Time.deltaTime));
+            props.SetVector(LightAccess,new Vector4(lightAccess.x,lightAccess.y,1,0));
+        }
+
+        public void Reset()
         {
             flash.gameObject.SetActive(false);
             lit=false;
-            props.SetFloat(KV2Guard.RedChannel,channel==0 ? 1f : 0f);
             props.SetVector(Fire,Vector4.zero);
-            guard.Clear();
+            // A panel click may occur after LateUpdate. Bind the new pose before rendering.
+            guard.Follow(props,0,0,0);
+            // The panel can re-equip a cached view after LateUpdate. Set its
+            // accent before the very first draw, including the sight and cuff.
+            props.SetFloat(KV2Guard.RedChannel,rig.RedChannel?1f:0f);
+            UpdateLight(true);
+            foreach(var part in parts)part.SetPropertyBlock(props);
         }
 
         public void Shot(int index)
@@ -69,15 +126,30 @@ namespace DarkWoods.Studio
             // trigger finger and the detached magazine in gun space.
             var gun=rig.nodes[KV2Rig.Gun];
             var magazine=rig.nodes[KV2Rig.Magazine];
-            contact[0]=magazine.localPosition;
-            contact[1]=magazine.localPosition+magazine.localRotation*new Vector3(-.027f,-.157f,0);
+            if(sniper)
+            {
+                contact[0]=magazine.localPosition+magazine.localRotation*new Vector3(0,.061f,.17f);
+                contact[1]=magazine.localPosition+magazine.localRotation*new Vector3(0,-.053f,.173f);
+            }
+            else if(pistol)
+            {
+                // KV5 mechanical channels are deltas over the prefab's bind position.
+                contact[0]=magazine.localPosition+magazine.localRotation*new Vector3(0,.001f,.002f);
+                contact[1]=magazine.localPosition+magazine.localRotation*new Vector3(0,-.079f,-.025f);
+            }
+            else
+            {
+                contact[0]=magazine.localPosition;
+                contact[1]=magazine.localPosition+magazine.localRotation*new Vector3(-.027f,-.157f,0);
+            }
+            guard.AlignForearm();
+            guard.Follow(props,energy,frame,guardTime);
             for(int i=0;i<fingers.Length;i++)contact[i+2]=fingers[i].localPosition;
             props.SetMatrix(GunMatrix,gun.worldToLocalMatrix);
             props.SetVectorArray(Contact,contact);
-            guard.AlignForearm();
-            guard.Follow(props,energy,frame,guardTime);
             UpdateFlash(elapsed);
             props.SetFloat(Ammo,rounds);
+            UpdateLight(false);
             foreach(var part in parts) part.SetPropertyBlock(props);
         }
 
@@ -92,8 +164,8 @@ namespace DarkWoods.Studio
                 return;
             }
             float power=Mathf.Exp(-elapsed*68);
-            flash.position=rig.Muzzle-rig.nodes[0].right*.026f;
-            flash.localScale=Vector3.one*(.065f+power*.06f);
+            flash.position=rig.Muzzle+(sniper?rig.nodes[0].forward*.035f:pistol?rig.nodes[0].forward*.018f:-rig.nodes[0].right*.026f);
+            flash.localScale=Vector3.one*((.065f+power*.06f)*(sniper?1.8f:pistol?.76f:1f));
             var pos=rig.transform.parent.InverseTransformPoint(flash.position);
             props.SetVector(Fire,new Vector4(pos.x,pos.y,-pos.z,power));
         }

@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: 1d9da5b7d69d048cc97f421e889ce297, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _PORT_SALT
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -47,6 +48,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: f087ca23416d84bafa34bbe4fab0dca6, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _SaltN:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _SecondBump:
         m_Texture: {fileID: 2800000, guid: 9ca70202b66214b8aa012be6c3096960, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -65,6 +70,7 @@ Material:
     - _Contrast: 1
     - _Desat: 0.62
     - _Growth: 0
+    - _Salt: 1
     - _Smoothness: 0.16
     - _Tile: 0.21
     - _UseControl: 1

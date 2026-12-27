@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 冻砾 · 蓝岩层
+  m_Shader: {fileID: 4800000, guid: d8015239cce24bb86b594f0fb56241bd, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Cleft:
+        m_Texture: {fileID: 2800000, guid: 021beada01e792264086e2a769419a93, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Slate:
+        m_Texture: {fileID: 2800000, guid: 97632074dc2ae902f87359cf4f5ca9e4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SvalDiffuse:
+        m_Texture: {fileID: 2800000, guid: 8b444b9262f23a1948c808129968c872, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SvalLobe:
+        m_Texture: {fileID: 2800000, guid: 70e6c5c6fffc122e5ec606d188412de7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Cycle:
+        m_Texture: {fileID: 2800000, guid: 01343caf6e748484aba7d13d46c5521d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Stratum: 0
+    - _Cut: 2
+    m_Colors:
+    - _Pigment: {r: 0.2288626, g: 0.39834638, b: 0.58893894, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -9,13 +9,14 @@ namespace DarkWoods.Studio
     sealed class KV2Guard
     {
         readonly KV2Rig data;
+        readonly StudioArm06.Mount outfit;
         readonly Transform eye,cuff,wrist,elbow;
-        readonly Transform[] joints=new Transform[20];
+        readonly Transform[] joints=new Transform[20], visible=new Transform[20];
         readonly Vector4[] points=new Vector4[20];
         readonly float[] tip={.024f,.023f,.024f,.022f,.018f};
         readonly Mesh shell;
         readonly GameObject surface;
-        internal static readonly int RedChannel=Shader.PropertyToID("_RedChannel");
+        internal static readonly int RedChannel=Shader.PropertyToID("_StudioRed");
         static readonly int Source=Shader.PropertyToID("_GuardSource"),Local=Shader.PropertyToID("_GLocal"),
             Joints=Shader.PropertyToID("_JointsL"),
             Phase=Shader.PropertyToID("_GuardPhase");
@@ -34,7 +35,13 @@ namespace DarkWoods.Studio
             return go;
         }
 
-        public KV2Guard(KV2Rig rig)
+        public Transform DisplayJoint(string name)
+        {
+            var gun=data.nodes[KV2Rig.Gun];
+            return outfit==null?gun.Find(name):gun.Find("LX06_"+name);
+        }
+
+        public KV2Guard(KV2Rig rig,int profile)
         {
             data=rig;
             eye=rig.transform.parent;
@@ -42,14 +49,23 @@ namespace DarkWoods.Studio
             wrist=gun.Find("hand_l");
             elbow=gun.Find("lowerarm_l");
             Measure(gun);
+            outfit=StudioArm06.Attach(rig,profile);
             string[] fingers={"thumb","index","middle","ring","pinky"};
             for(int k=0;k<5;k++)
                 for(int j=0;j<4;j++)
-                    joints[k*4+j]=gun.Find(fingers[k]+"_0"+Math.Min(j+1,3)+"_l");
+                {
+                    string name=fingers[k]+"_0"+Math.Min(j+1,3)+"_l";
+                    joints[k*4+j]=gun.Find(name);
+                    visible[k*4+j]=DisplayJoint(name);
+                }
             cuff=new GameObject("左臂护盾发生器").transform;
             cuff.SetParent(rig.transform,false);
-            for(int i=0;i<data.plates.Length;i++)
-                Place(cuff,data.plates[i],data.plateMaterials[i]);
+            if(outfit==null)
+            {
+                Debug.LogWarning("06 左手外甲未能载入，沿用原护盾腕带。",rig);
+                for(int i=0;i<data.plates.Length;i++)
+                    Place(cuff,data.plates[i],data.plateMaterials[i]);
+            }
             shell=BuildCanopy();
             surface=Place(eye,shell,rig.fieldMaterial);
             surface.SetActive(false);
@@ -130,6 +146,7 @@ namespace DarkWoods.Studio
 
         public void Follow(MaterialPropertyBlock props,float energy,float frame,float seconds)
         {
+            outfit?.Follow();
             Vector3 along=(wrist.position-elbow.position).normalized;
             Vector3 palm=Vector3.Lerp(joints[8].position,joints[12].position,.45f)-wrist.position;
             Vector3 radial=joints[4].position-joints[16].position;
@@ -148,7 +165,7 @@ namespace DarkWoods.Studio
                 for(int j=0;j<4;j++)
                 {
                     int i=k*4+j;
-                    var t=joints[i];
+                    var t=visible[i];
                     var v=t.position+(j==3?tip[k]:0)*t.forward;
                     points[i]=new Vector4(v.x,v.y,v.z,thick*(1.14f-(j+1)*.065f));
                 }
@@ -156,7 +173,6 @@ namespace DarkWoods.Studio
             props.SetVectorArray(Joints,points);
         }
 
-        public void Clear()=>surface.SetActive(false);
         public void Dispose()=>Object.Destroy(shell);
     }
 }

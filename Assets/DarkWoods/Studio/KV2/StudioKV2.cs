@@ -3,6 +3,16 @@ using UnityEngine.Rendering.Universal;
 
 namespace DarkWoods.Studio
 {
+    // Shared by the first-person weapons. Only the equipped rig listens to Hunter.
+    internal interface IStudioMotion : System.IDisposable
+    {
+        string Label { get; }
+        void Jump();
+        void Shot();
+        void Reset(bool draw);
+        void Tick(float dt);
+    }
+
     // The existing body and the scene eye remain owned by the Arena. Reuse this one
     // overlay for repeated Q/1/2/3 swaps; C disables it along with the weapon mount.
     [DisallowMultipleComponent, DefaultExecutionOrder(180)]
@@ -11,9 +21,10 @@ namespace DarkWoods.Studio
         Hunter actor;
         Camera view;
         UniversalAdditionalCameraData baseData, foreground;
-        KV2Motion motion;
+        IStudioMotion motion;
         KV2Rig rig;
         bool restoreLayer, restoreTemporal, draw;
+        internal KV5RMotion Sniper => motion as KV5RMotion;
         internal string ActionName => motion.Label;
         internal Vector3 WorldMuzzle
         {
@@ -25,16 +36,17 @@ namespace DarkWoods.Studio
             }
         }
 
-        internal static StudioKV2 Create(Hunter owner,Transform parent)
+        internal static StudioKV2 Create(Hunter owner,Transform parent,Item item)
         {
-            var source=Resources.Load<GameObject>("StudioKV2");
+            var id=item switch { Item.红狙 or Item.蓝狙=>"KV5R",Item.红枪 or Item.蓝枪=>"KV5",_=>"KV2" };
+            var source=Resources.Load<GameObject>("Studio"+id);
             var data=owner.eye.GetUniversalAdditionalCameraData();
             if(!source || data.cameraStack==null || !source.TryGetComponent<KV2Rig>(out _))
             {
-                Debug.LogWarning("未能载入 KV2，沿用当前颜色的步枪外观。",owner);
+                Debug.LogWarning($"未能载入 {id}，沿用默认外观。",owner);
                 return null;
             }
-            var go=new GameObject("KV2 · 06 双臂 · 55°");
+            var go=new GameObject(id+" · 06 双臂 · 55°");
             go.SetActive(false);
             go.transform.SetParent(parent,false);
             var player=go.AddComponent<StudioKV2>();
@@ -53,14 +65,23 @@ namespace DarkWoods.Studio
             overlay.requiresDepthTexture=false;
             overlay.renderPostProcessing=false;
             var instance=Instantiate(source,go.transform,false);
-            instance.name="KV2";
+            instance.name=owner.InStudio?id+" · 摄影棚":id;
             player.rig=instance.GetComponent<KV2Rig>();
-            player.motion=new KV2Motion(owner,player.rig);
+            // The enclosed studio has its own window lights. Only the port needs
+            // world occlusion on its shadowless first-person overlay.
+            player.rig.ProbePortLight=owner.arena && owner.arena.TryGetComponent<HypnosPort>(out _);
+            player.motion=item switch
+            {
+                Item.红狙 or Item.蓝狙=>new KV5RMotion(owner,player.rig),
+                Item.红枪 or Item.蓝枪=>new KV5Motion(owner,player.rig),
+                _=>new KV2Motion(owner,player.rig)
+            };
             return player;
         }
 
         internal void Equip()
         {
+            rig.RedChannel=actor.slot==0;
             draw=true;
             gameObject.SetActive(true);
         }
@@ -69,6 +90,9 @@ namespace DarkWoods.Studio
         {
             if(!actor)return;
             var eye=actor.eye;
+            // An I-panel click can equip a weapon after this component's LateUpdate.
+            // Align immediately so even the first rendered frame has the correct origin.
+            transform.SetPositionAndRotation(eye.transform.position,eye.transform.rotation);
             restoreLayer=(eye.cullingMask & KV2Rig.Mask)!=0;
             eye.cullingMask &= ~KV2Rig.Mask;
             if(!baseData.cameraStack.Contains(view))baseData.cameraStack.Add(view);
@@ -87,6 +111,7 @@ namespace DarkWoods.Studio
                 actor.WeaponFired-=motion.Shot;
                 if(restoreLayer && actor.eye)actor.eye.cullingMask |= KV2Rig.Mask;
             }
+            Sniper?.Hide();
             if(baseData)
             {
                 baseData.cameraStack?.Remove(view);
@@ -107,7 +132,11 @@ namespace DarkWoods.Studio
 
         void OnDestroy()=>motion?.Dispose();
 
-        internal void SetRenderer(int index)=>foreground.SetRenderer(index);
+        internal void SetRenderer(int index)
+        {
+            foreground.SetRenderer(index);
+            Sniper?.Optic.SetRenderer(index);
+        }
 
         void LateUpdate()
         {

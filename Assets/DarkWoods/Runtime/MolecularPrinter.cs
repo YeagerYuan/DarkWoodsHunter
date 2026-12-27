@@ -18,9 +18,29 @@ namespace DarkWoods
             var mark = terminal.复活位置;
             printer.Position(mark ? new Pose(mark.position, mark.rotation) :
                 new Pose(terminal.transform.position + terminal.transform.forward * 1.25f, terminal.transform.rotation));
-            printer.rig = DeviceRig.Create(root.transform, "Printer");
-            if (printer.rig) printer.molecule = printer.rig.transform.Find("Helix").gameObject;
+            // 港口型沿用同一套动作和铰点。调试原版与教程仍使用原设备。
+            bool port = DeviceRig.IsPort(terminal.gameObject);
+            printer.rig = DeviceRig.Create(root.transform, port ? "PortPrinter" : "Printer");
+            if (printer.rig)
+            {
+                printer.molecule = printer.rig.transform.Find("Helix").gameObject;
+                if (port) printer.MatchStation(terminal);
+            }
             return printer;
+        }
+
+        // 取关卡已有的站点引用。改名或挪动终端不影响涂装，玻璃、灯和分子仍共用原图集。
+        void MatchStation(MemoryTerminal terminal)
+        {
+            var hero = Hunter.Current;
+            if (!hero || !hero.arena || !hero.arena.TryGetComponent<HypnosPort>(out var port)
+                || port.gameObject.scene != terminal.gameObject.scene) return;
+            int station = port.记忆体 == null ? -1 : System.Array.IndexOf(port.记忆体, terminal);
+            // 铸造厂、巴贝奇和雨后遗城 01 号门保留橙色工业漆。
+            if (station == 2 || port.bossTerminals[1] == terminal)
+                rig.Coat(rig.portHarbor);
+            else if (station is 3 or 4 || port.bossTerminals[2] == terminal || (station == 0 && port.UsesWhale))
+                rig.Coat(rig.portSage);
         }
 
         public void Position(Pose pose) =>

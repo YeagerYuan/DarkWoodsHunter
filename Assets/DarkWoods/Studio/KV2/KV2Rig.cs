@@ -13,6 +13,9 @@ namespace DarkWoods.Studio
         public enum Take { Poses, Draw, Reload, Run, Tactical, Slide, Guard }
         public enum Anchor { Ready=1, Breathe, StepL, StepR, Fire, Kick, Flight, Land }
 
+        // The red and blue slots reuse one live rig per weapon, including its optic.
+        internal bool RedChannel { get; set; }
+        internal bool ProbePortLight { get; set; }
         public Transform[] nodes;
         public AnimationClip[] clips;
         public Renderer indicator;
@@ -33,9 +36,11 @@ namespace DarkWoods.Studio
         }
 
         // Frames in the Blender source start at 1.
-        public void Sample(Take take, float frame)
+        public void Sample(Take take, float frame) => Sample((int)take, frame);
+
+        internal void Sample(int index, float frame)
         {
-            var clip = clips[(int)take];
+            var clip = clips[index];
             clip.SampleAnimation(gameObject, Mathf.Clamp((frame - 1f) / clip.frameRate, 0f, clip.length));
         }
     }

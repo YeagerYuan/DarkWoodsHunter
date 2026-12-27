@@ -1,4 +1,4 @@
-// 整张图的地面共用一个材质，按世界坐标铺：裂石板、柏油、青苔、泥沙和积水由一张总控图决定，跨区不断缝。
+// 整张图的地面共用世界坐标总控：裂石板、柏油、青苔、泥沙和积水由一张总控图决定，跨区不断缝。
 Shader "DarkWoods/HypnosRuins/Ground"
 {
     Properties
@@ -9,10 +9,15 @@ Shader "DarkWoods/HypnosRuins/Ground"
         [Normal][NoScaleOffset]_SecondBump("碎裂地面法线",2D)="bump"{}
         [NoScaleOffset]_MossMap("青苔",2D)="white"{}
         [Normal][NoScaleOffset]_MossBump("青苔法线",2D)="bump"{}
+        [Toggle(_PORT_SALT)]_Salt("盐壳",Float)=0
+        [Normal][NoScaleOffset]_SaltN("盐粒法线",2D)="bump"{}
         [NoScaleOffset]_SoilMap("泥沙",2D)="white"{}
         [NoScaleOffset]_NoiseMap("做旧噪声",2D)="gray"{}
         [NoScaleOffset]_Control("总控图 R青苔 G积水 B泥沙 A压暗",2D)="black"{}
         _ControlRect("总控图范围 x z 宽 长",Vector)=(0,0,1,1)
+        [NoScaleOffset]_PatinaMap("接触 · 滴水 · 遮雨 · 车辙",2D)="black"{}
+        _PatinaUV("接触图集缩放与偏移",Vector)=(0,0,0,0)
+        _PatinaAmount("港面风化",Range(0,1.5))=0
         [MainColor]_BaseColor("石板色调",Color)=(1,1,1,1)
         _MossColor("青苔色调",Color)=(1,1,1,1)
         _SoilColor("泥沙色调",Color)=(1,1,1,1)
@@ -29,9 +34,12 @@ Shader "DarkWoods/HypnosRuins/Ground"
     #pragma target 3.5
     #include "RuinsCore.hlsl"
     TEXTURE2D(_BaseMap);SAMPLER(sampler_BaseMap);
-    TEXTURE2D(_BumpMap);TEXTURE2D(_SecondMap);TEXTURE2D(_SecondBump);TEXTURE2D(_MossMap);TEXTURE2D(_MossBump);TEXTURE2D(_SoilMap);TEXTURE2D(_NoiseMap);TEXTURE2D(_Control);
+    TEXTURE2D(_BumpMap);TEXTURE2D(_SecondMap);TEXTURE2D(_SecondBump);TEXTURE2D(_MossMap);TEXTURE2D(_MossBump);TEXTURE2D(_SoilMap);TEXTURE2D(_SaltN);TEXTURE2D(_NoiseMap);TEXTURE2D(_Control);
+    TEXTURE2D(_PatinaMap);
     CBUFFER_START(UnityPerMaterial)
     float4 _BaseMap_ST,_ControlRect;
+    float4 _PatinaUV;
+    half _PatinaAmount;
     half4 _BaseColor,_MossColor,_SoilColor;
     float _Tile;
     half _BumpScale,_Desat,_Contrast,_Growth,_Water,_UseControl,_Smoothness;
@@ -59,6 +67,7 @@ Shader "DarkWoods/HypnosRuins/Ground"
             HLSLPROGRAM
             #pragma vertex RuinVert
             #pragma fragment frag
+            #pragma shader_feature_local_fragment _PORT_SALT
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
@@ -98,9 +107,32 @@ Shader "DarkWoods/HypnosRuins/Ground"
                 float2 cu=(w.xz-_ControlRect.xy)/_ControlRect.zw;
                 half4 k=SAMPLE_TEXTURE2D(_Control,sampler_LinearClamp,cu)*_UseControl;
                 half gap=saturate(1.15-h*2.6);
+                // 地面图集按实际建筑、上下层和设备分别投射，叠在手绘总控之上。
+                half contact=0, shelter=0, drip=0, rubber=0;
+                UNITY_BRANCH if (_PatinaAmount>0)
+                {
+                    float2 pu=w.xz*_PatinaUV.xy+_PatinaUV.zw;
+                    half4 patina=SAMPLE_TEXTURE2D(_PatinaMap,sampler_LinearClamp,pu)*_PatinaAmount*(1-side);
+                    contact=saturate(patina.r);
+                    shelter=saturate(patina.b);
+                    drip=saturate(patina.g*(.38+.86*mid.r+.25*fine.a));
+                    rubber=saturate(patina.a*(.26+.93*fine.r+.27*mid.a));
+                    k.r=saturate(k.r+drip*.18+contact*.11-rubber*.22);
+                    k.g=saturate(k.g*(1.-shelter*.29)+max(drip-rubber*.16,0)*.27);
+                    k.b=saturate(k.b+drip*.057);
+                }
                 // 泥沙先填缝，再盖面
                 half soil=smoothstep(.42,.80,(k.b+.10)*(.55+.75*mid.r)+gap*.34+(fine.a-.5)*.25+(k.b-.3)*.6)*(1-side);
                 half3 sc=TX(_SoilMap,q*.41).rgb*_SoilColor.rgb;
+                #ifdef _PORT_SALT
+                // 位移过的盐堆不再依赖旧的平面泥沙遮罩，门槛和通道仍沿用原地面。
+                half pile = smoothstep(.02,.28,w.y);
+                half salt=lerp(soil,pile,smoothstep(.02,.30,abs(w.y)));
+                salt=max(pile,salt);
+                salt*=lerp(1.0,smoothstep(3.4,5.55,abs(w.z-52.0)),smoothstep(62.1,64.1,w.x));
+                sc*=.91+.14*fine.b+.06*mid.r;
+                soil=saturate(salt);
+                #endif
                 a=lerp(a,sc,soil*.94);
                 // 青苔沿缝长，越靠墙越密
                 half g=saturate(k.r+_Growth);
@@ -110,14 +142,23 @@ Shader "DarkWoods/HypnosRuins/Ground"
                 a=lerp(a,mc,moss);
                 half3 mb=UnpackNormalScale(TX(_MossBump,q*.52),1);
                 b=lerp(b,mb,saturate(moss+soil*.6));
+                #ifdef _PORT_SALT
+                half3 grains=UnpackNormalScale(TX(_SaltN,q*.79),.42);
+                b=lerp(b,grains,soil);
+                #endif
                 a=lerp(a,Lum(a)*half3(.50,.515,.50),k.a*(.72+.28*mid.r));
                 // 积水：低处先积，水面盖住法线
                 half low=saturate(1-h*1.7);
-                half wet=saturate(k.g+_Water);
+                half wet=saturate(k.g+_Water*(1.-shelter*.44));
                 half pool=smoothstep(.47,.66,wet*(.70+.42*mid.r)+low*.16+(big.r-.5)*.25+(fine.a-.5)*.05)*step(.01,wet)*(1-side);
                 half damp=smoothstep(.10,.62,wet+low*.05+(mid.r-.5)*.10);
                 a*=lerp(1,.62,damp*(1-moss*.5));
                 a=lerp(a,a*.42,pool);
+                // 车辙只留断续的暗橡胶和磨光痕，露天雨水沿屋檐落下，在接缝中沉积。
+                half trace=rubber*(1.-pool*.84)*(1.-soil*.68);
+                a*=lerp(half3(1,1,1),half3(.55,.54,.52),trace);
+                a*=lerp(half3(1,1,1),half3(.74,.73,.68),drip*(1.-pool*.66));
+                a*=1.-.46*contact;
                 b=normalize(lerp(b,half3(0,0,1),pool*.97));
                 half3 n;
                 if(side>.5)n=normalize(ng+half3(0,b.y,0)*.7+(abs(ng.x)>abs(ng.z)?half3(0,0,b.x):half3(b.x,0,0))*.7);
@@ -125,6 +166,8 @@ Shader "DarkWoods/HypnosRuins/Ground"
                 SurfaceData s=(SurfaceData)0;
                 s.albedo=a;s.alpha=1;s.occlusion=1;
                 s.smoothness=lerp(lerp(_Smoothness*(.4+h),.42,damp*(1-moss)),.965,pool)*(1-.85*moss*(1-pool));
+                s.occlusion=1.-.59*contact;
+                if (_PatinaAmount>0) s.smoothness=saturate(s.smoothness+(.14*trace+.12*drip)*(1.-pool));
                 InputData d=RuinInput(i,n);
                 #ifdef RUIN_DBUFFER
                 ApplyDecalToSurfaceData(i.cs,s,d);

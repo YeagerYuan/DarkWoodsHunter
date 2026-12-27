@@ -133,9 +133,9 @@ namespace DarkWoods
         void ShotVisual(Vector3 endpoint)
         {
             if(FurnaceCamera)return;
-            if (HasKV2 && kv2.isActiveAndEnabled)
+            if (HasStudioWeapon && ActiveStudioWeapon.isActiveAndEnabled)
             {
-                if (showTraces) CombatVfx.Trace(kv2.WorldMuzzle,endpoint,Effects.Polar(slot));
+                if (showTraces) CombatVfx.Trace(ActiveStudioWeapon.WorldMuzzle,endpoint,Effects.Polar(slot));
                 return;
             }
             if (orchid && orchid.isActiveAndEnabled && orchid.HasMuzzleFlash)
@@ -162,6 +162,7 @@ namespace DarkWoods
         public void SetThirdPersonPreview(bool enabled)
         {
             if (ThirdPersonPreview == enabled) return;
+            if(HasStudioSniper)Scope=0;
             ThirdPersonPreview = enabled;
             if (weaponMount && !Driving) weaponMount.gameObject.SetActive(!enabled);
             Notice(enabled ? "已切换：第三人称视角预览（按 C 切回）" : "已切换：第一人称视角");
@@ -417,7 +418,7 @@ namespace DarkWoods
         float outgoingTime;
         void WeaponSound(string key)=>arena.library.Sound(key,WeaponVoice(key));
         void LowerForKnife(){
-            if(!held || orchid || HasKV2 || ThirdPersonPreview || equipEnd<=equipStart)return;
+            if(!held || orchid || HasStudioWeapon || ThirdPersonPreview || equipEnd<=equipStart)return;
             outgoing=new GameObject("收起上一件装备").transform;
             outgoing.SetParent(eye.transform,false);
             outgoing.localPosition=outgoingStart=weaponMount.localPosition;
@@ -442,6 +443,7 @@ namespace DarkWoods
             orchid = null;
             if(!Armed)return;
             if(arena.mode==Arena.Mode.基础||arena.mode==Arena.Mode.恐怖)return;
+            if((InStudio || IsCarbine(slot)) && TryEquipStudioWeapon(heldKind))return;
             // Only the two standard pistols share this rig. The orb variants still use the library meshes.
             if (heldKind == Item.红枪 || heldKind == Item.蓝枪)
             {
@@ -454,11 +456,7 @@ namespace DarkWoods
                     return;
                 }
             }
-            if(IsCarbine(slot))
-            {
-                if(!TryEquipKV2())held=BuildCarbine(weaponMount,slot,out rifleMuzzle);
-                return;
-            }
+            if(IsCarbine(slot)){held=BuildCarbine(weaponMount,slot,out rifleMuzzle);return;}
             if(IsMarksman(slot)){held=BuildMarksman(weaponMount,slot,out rifleMuzzle);return;}
             if(arena.IsPolarity && UsesScorpion(slot))
             {
@@ -526,7 +524,13 @@ if(outgoing){Destroy(outgoing.gameObject);outgoing=null;}
                     Feedback((slot==0?"红弹已耗尽":"蓝弹已耗尽")+(Prologue?"（按 3 切刀 / 终端按 F 补弹）":"（按 3 切刀近战）"),Effects.Polar(slot));
                 return;
             }
-            Scope=0;pendingReload=slot;reloadLength=magazine[slot]==0?Weapon.emptyReload:Weapon.reload;reloadEnd=Time.time+reloadLength;WeaponSound("S_Reload");
+            var sniper=StudioSniper;
+            if(sniper!=null && sniper.DeferReload())return;
+            Scope=0;pendingReload=slot;
+            bool empty=magazine[slot]==0;
+            reloadLength=sniper!=null ? Studio.KV5RMotion.ReloadTime(empty) : empty?Weapon.emptyReload:Weapon.reload;
+            reloadEnd=Time.time+reloadLength;
+            WeaponSound("S_Reload");
         }
         public void Heal(Stack item){
             if(!SonnySignals.Allow(this,"治疗"))return;
@@ -618,16 +622,23 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
                         else if(reloadEnd>0 && Time.time>=equipEnd && !wasHealing) reloadEnd=0;
                     }
                 }
-                if(!wasHealing) CycleScope();
+                if(!wasHealing && StudioSniper==null) CycleScope();
             }
             guard=Armed&&arena.IsPolarity&&slot<2&&!IsMarksman(slot)&&A("Guard").IsPressed()&&Time.time>=broken&&Time.time>=equipEnd&&!Healing&&reloadEnd==0;
             if (bayonet.UsesCharacter && (guard || Healing || ThirdPersonPreview)) inspecting=0;
-            if(A("Fire").WasPressedThisFrame() && reloadEnd>0 && slot<2 && magazine[slot]>0 && !Healing && Time.time>=equipEnd) reloadEnd=0;
-            if(A("Fire").WasPressedThisFrame() || (Automatic && A("Fire").IsPressed()))Fire();
-            var delta=Look()*(.09f*sensitivity/Magnification);transform.Rotate(0,delta.x,0);pitch=Mathf.Clamp(pitch-delta.y,-85,85);
+            var sniper=StudioSniper;
+            bool fire=A("Fire").WasPressedThisFrame();
+            if(sniper!=null)sniper.Input(fire);
+            else
+            {
+                if(fire && reloadEnd>0 && slot<2 && magazine[slot]>0 && !Healing && Time.time>=equipEnd) reloadEnd=0;
+                if(fire || (Automatic && A("Fire").IsPressed()))Fire();
+            }
+            var delta=Look()*(.09f*sensitivity/(sniper?.LookScale ?? Magnification));transform.Rotate(0,delta.x,0);pitch=Mathf.Clamp(pitch-delta.y,-85,85);
         }
         public void Fire(bool heavy=false)
         {
+            if(StudioSniper?.Cycling==true)return;
             float nextReady = arena.mode == Arena.Mode.射击 ? sampleNextShot : NextShotTime(slot);
             if(StoryLocked||Time.time<stagger||!Armed||guard||Healing||reloadEnd>0||Time.time<equipEnd||Time.time<nextReady||arena.mode==Arena.Mode.恐怖||arena.mode==Arena.Mode.基础)return;
             if(arena.mode==Arena.Mode.射击){
@@ -851,17 +862,20 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
                 if(enemy.P15Final)enemy.FurnaceImpact=hit.point;
                 float oldHP=enemy.health;bool wasImmune=enemy.Changing;bool core=enemy.Hit(hit.collider,color,scaledDamage,round.headshot);float dealt=oldHP-enemy.health;
                 attackTime=Time.time;contactPoint=hit.point;critical=core&&dealt>0;confirmed=dealt>0;
+                bool studioHit = rangePreview && HasStudioWeapon && round == Weapon &&
+                    rangePreview.Strike(enemy, hit, dealt, critical, !wasImmune && enemy.polarity != color);
                 if(confirmed){
                     if(!blade)hits++;damageDealt+=dealt;recent.Enqueue((Time.time,dealt));
                     if(enemy.firstDamage<0)enemy.firstDamage=Time.time;
                     if(enemy.health<=0){kills++;lastTTK=Time.time-enemy.firstDamage;}
                     Feedback(critical?(enemy.Major?$"核心暴击　{dealt:0}":enemy.health<=0?"爆头击杀":"爆头"):"同色穿透",critical?new Color(1,.76f,.24f):Effects.Polar(color));
 
-                    FieldSound(critical?"Head":"Body",critical?.82f:.68f);
+                    if(!studioHit)FieldSound(critical?"Head":"Body",critical?.82f:.68f);
                 }else{
                     bool bounced=!enemy.Major&&enemy.polarity!=color&&!blade&&!wasImmune;
                     if(bounced)deflected++;Feedback(bounced?"异色弹开":"免疫 · IMMUNE",bounced?new Color(1,.72f,.24f):Color.gray);
                 }return;}
+            if (rangePreview && HasStudioWeapon && round == Weapon) rangePreview.Backstop(hit);
             var prop=hit.collider.GetComponentInParent<ArenaObject>();if(prop&&prop.类型==Role.靶子){if(prop.TargetHit(hitDamage))targetsCleared++;confirmed=true;critical=false;attackTime=Time.time;Feedback("命中靶标",Color.white);}return;
         }
         bool HitBarrier(RaycastHit hit,GateColor? gun,bool blade)
@@ -1002,7 +1016,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             if (!ThirdPersonPreview || Scope > 0)
             {
                 eye.transform.localPosition = Vector3.up * (motor.height - .14f);
-                eye.transform.localRotation = Quaternion.Euler(pitch - recoil * 24, 0, HasKV2 ? 0 : -3f * slideLean);
+                eye.transform.localRotation = Quaternion.Euler(pitch - recoil * 24, 0, HasStudioWeapon ? 0 : -3f * slideLean);
                 return;
             }
 
@@ -1093,8 +1107,9 @@ if(dev && dev.Flying){ResetSlide();if(!wheel)dev.Fly(A("Move").ReadValue<Vector2
                 }
                 Sliding = false;
             }
-            if (wheel) { if (grounded) sprintToggled = false; tapMayToggle = false; }
-            bool sprintRequested = !wheel && WantsSprint(axis.y, grounded);
+            bool sighting=WantsStudioAim;
+            if (wheel || sighting) { if (grounded) sprintToggled = false; tapMayToggle = false; }
+            bool sprintRequested = !wheel && !sighting && WantsSprint(axis.y, grounded);
             bool sprintStart = sprintRequested && !wasSprintRequested;
             wasSprintRequested = sprintRequested;
             if (!grounded && !sprintRequested) airSprint = false;

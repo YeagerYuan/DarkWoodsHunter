@@ -21,6 +21,7 @@
 路径以 `Assets/DarkWoods/` 为基准。运行逻辑在 `Runtime/`，工具在 `Editor/`，关卡、数值和物资分别在 `Game/Scenes/`、`Game/Data/`、`Game/Prefabs/`。
 
 - [战斗与关卡](任务需求/Docs/Combat.md) 涵盖武器、盾、背包、敌人、机关、角色「兰」及存档待办。白色空中追踪弹与地面机械鼠的处理不同。
+- [巨构关种子库](任务需求/Docs/Svalbard.md) 记录装饰预制体、活动门与落柱绑定、急救站和分区烘焙。沿用锁定布局，移动布景后在静音副本复核接地、反射、遮挡及交互。
 - [灰潮港玩法和道路](任务需求/Docs/Harbour.md) 涵盖主场景、街区、载具、导航、首领和特殊区域。道路以 `Game/Data/OpenWorld/Resources/HarbourRoadSettings.asset` 的 `applied` 为准，使用城市道路编辑器修改。
 - [灰潮港美术与烘焙](任务需求/Docs/HarbourArt.md) 记录 BW3 通道、网格修订、反射、静态遮光和接地。移动静态环境后更新相关导航、遮挡与受影响的烘焙数据。
 - [Orchid 第一人称](任务需求/Docs/Orchid.md) 涵盖灰潮港手枪、刀具、04 双臂与 U 键取景。F 优先交互，无交互目标时才检视刀具。保持其他场景、装备、第三人称及战斗数值不变。
@@ -28,6 +29,8 @@
 - 指定用 Tripo 生成游戏模型时，按 [Tripo 道具制作](Docs/Tripo.md) 用 Studio MCP 提交、跟踪并下载。普通静态道具经后台 Blender 转换，在 Unity 预览场景中制作独立预制体。复用任务编号，避免重复计费。
 
 ## 验收和记忆
+
+代理启动的游戏测试和回放默认静音。启动 Unity 副本前用 [静音脚本](Tools/Unity/mute_test_copy.py) 关闭副本音频。保持系统音量、用户正在使用的编辑器及主工程音频配置不变。仅在用户明确要求时外放。
 
 玩法改动尽量在相关场景做 PlayMode 复测。灰潮港 LOD 与静态标记体检先看 [HarbourQualityAudit.cs](Assets/DarkWoods/Game/Data/OpenWorld/Editor/HarbourQualityAudit.cs) 的 `InspectOnly`，它也会切换或打开场景。保护未保存工作，避免误选会改写场景的 `OptimizeAll`。
 

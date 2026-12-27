@@ -9,7 +9,7 @@
 #endif
 
 // ---------- 空气 ----------
-#define RUIN_MIST_DENSITY .0052
+#define RUIN_MIST_DENSITY .0024
 #define RUIN_MIST_FALL    .085
 
 half3 RuinHazeTint(half3 dir)
@@ -20,18 +20,22 @@ half3 RuinHazeTint(half3 dir)
     return lerp(unity_FogColor.rgb,sun,g);
 }
 // xyz 雾色，w 透过率
-half4 RuinHaze(float3 ws)
+half4 RuinHaze(float3 ws,float distanceScale)
 {
     float3 v=ws-_WorldSpaceCameraPos;
     float d=length(v);
     half3 dir=v/max(d,.0001);
-    float f=d*unity_FogParams.x*.8325546;
+    float f=d*unity_FogParams.x*.8325546*distanceScale;
     float t=exp(-f*f);
     float x=RUIN_MIST_FALL*v.y;
     float k=abs(x)>.001?(1-exp(-x))/x:1-.5*x;
     float base=exp(-RUIN_MIST_FALL*max(_WorldSpaceCameraPos.y+2,0));
     t*=exp(-RUIN_MIST_DENSITY*base*k*max(d-4,0));
     return half4(RuinHazeTint(dir),saturate(t));
+}
+half4 RuinHaze(float3 ws)
+{
+    return RuinHaze(ws,1.0);
 }
 half3 RuinAir(half3 c,float3 ws)
 {

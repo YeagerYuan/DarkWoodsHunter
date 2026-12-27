@@ -39,7 +39,7 @@ namespace DarkWoods.Studio
         void LateUpdate()
         {
             if(!actor || (!actor.guard && progress<=0))return;
-            if(actor.HasKV2 || actor.slot>1 || actor.IsMarksman(actor.slot) ||
+            if(actor.HasStudioWeapon || actor.slot>1 || actor.IsMarksman(actor.slot) ||
                 !actor.Armed || (progress>0 && channel!=actor.slot))
             {
                 Hide();

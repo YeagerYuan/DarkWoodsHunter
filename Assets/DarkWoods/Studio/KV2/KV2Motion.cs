@@ -6,7 +6,7 @@ namespace DarkWoods.Studio
 {
     // All transitions observe completed Hunter actions. Neither input, damage nor ammunition
     // is simulated here. Even a cancelled reload or a shot in flight uses the gameplay clock.
-    internal sealed class KV2Motion
+    internal sealed class KV2Motion : IStudioMotion
     {
         public enum Motion
         {
@@ -16,9 +16,9 @@ namespace DarkWoods.Studio
         internal Motion State { get; private set; }
         internal float Frame { get; private set; }
         internal float Energy { get; private set; }
-        internal string Label => State switch
+        public string Label => State switch
         {
-            Motion.Draw => "拔枪", Motion.Step => hunter.StudioCrouch>.35f?"蹲行":"移动",
+            Motion.Draw => "拔枪", Motion.Step => hunter.StudioCrouch>.35f?"蹲行":"持枪慢走",
             Motion.Run => hunter.IsSprinting?"抱枪疾跑":"抱枪移动", Motion.StopRun=>"收步",
             Motion.Sprint => "竖枪疾跑", Motion.Regrip=>"回握", Motion.Slide=>"滑铲",
             Motion.Stand => hunter.StudioCrouch>.85f?"滑铲收势":"滑铲起身", Motion.SlideToRun => "滑铲接跑",
@@ -35,15 +35,16 @@ namespace DarkWoods.Studio
         readonly KV2Contact contact;
         readonly KV2Feedback feedback;
         float age, elapsed, fade, first, step, shotAge, speed, landWeight, guardTime;
-        float returnLength, phase, crouchAmount, previousY, releasedEnergy;
-        bool grounded, wasGrounded, fromSprint, jump, shot, resumeRun, regripInAir;
+        float returnLength, phase, crouchAmount, previousY, releasedEnergy, sprintRelease, handStart;
+        bool grounded, wasGrounded, fromSprint, jump, shot, resumeRun, regripInAir, shieldBlend;
         Vector2 sway;
         Quaternion lastLook;
         const float Settle = .22f;
+        // Blender 07. The first 13 frames can still retrace an incomplete lift.
+        const float GuardRaised=14, Release=103, Gripped=122, Rest=135;
         bool Moving => speed > .32f && grounded;
         bool Sprint => Moving && hunter.IsSprinting && hunter.StudioUpright;
-        bool Running => Moving && hunter.StudioCrouch < .25f &&
-            (hunter.StudioUpright ? !hunter.IsSprinting : hunter.IsSprinting);
+        bool Running => Moving && hunter.StudioCrouch < .25f && hunter.StudioUseCarry;
         bool PartialSlide => State==Motion.Slide && fromSprint && Frame<229;
         bool Braced => State==Motion.Guard || State==Motion.Lower;
         bool Planted => State==Motion.Run || State==Motion.Land && resumeRun;
@@ -70,16 +71,17 @@ namespace DarkWoods.Studio
             State=draw ? Motion.Draw : Motion.Ready;
             Frame=first=1;
             age=elapsed=fade=step=Energy=guardTime=phase=landWeight=crouchAmount=0;
+            handStart=0;
             shotAge=10;
             previousY=hunter.VerticalSpeed;
             grounded=wasGrounded=hunter.Grounded;
-            fromSprint=jump=shot=resumeRun=regripInAir=false;
+            fromSprint=jump=shot=resumeRun=regripInAir=shieldBlend=false;
             sway=Vector2.zero;
             lastLook=hunter.eye.transform.rotation;
             rig.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
             if(draw)rig.Sample(Take.Draw,1);
             air.Reset();
-            feedback.Reset(hunter.slot);
+            feedback.Reset();
             contact.Reset();
         }
 
@@ -123,6 +125,14 @@ namespace DarkWoods.Studio
             }
             if(next==Motion.Land)resumeRun=Running;
             if(next==Motion.Slide)fromSprint=contact.SupportReleased && (State==Motion.Sprint || State==Motion.Regrip);
+            handStart=0;
+            if(Braced && (next==Motion.Fire || next==Motion.Reload) && contact.SupportReleased)
+            {
+                if(Frame<GuardRaised)handStart=Frame;
+                else if(State==Motion.Guard)handStart=107;
+                else if(Frame<Gripped)handStart=Mathf.Max(107,Frame);
+            }
+            shieldBlend=Braced || next==Motion.Guard;
             previous.Save(rig);
             air.BeginArc(blend);
             State=next;
@@ -152,35 +162,69 @@ namespace DarkWoods.Studio
             }
         }
 
+        void RaiseShield()
+        {
+            if(State==Motion.Guard)return;
+            if(State==Motion.Lower)
+            {
+                // Reversing a release while the gun is high must not route through ready.
+                float start=first<Release?Mathf.Max(1,Frame-2):Mathf.Lerp(19,1,Mathf.InverseLerp(105,119,Frame));
+                Change(Motion.Guard,start>6 ? .143f : .107f,start);
+                return;
+            }
+            bool raised=State==Motion.Sprint || PartialSlide;
+            float blend=State==Motion.Reload?.203f:raised?.165f:.107f;
+            Change(Motion.Guard,blend,raised?11:1);
+        }
+
+        bool LowerShield()
+        {
+            if(State==Motion.Guard)
+            {
+                releasedEnergy=Energy;
+                if(Frame<GuardRaised)Change(Motion.Lower,.064f,Frame);
+                else
+                {
+                    // A cancelled lift joins the point where the elbow is already drawn in.
+                    float start=Release+3*(1-Ease((Frame-GuardRaised)/6));
+                    Change(Motion.Lower,Frame>=28 ? .067f : .142f,start);
+                }
+                return true;
+            }
+            if(State!=Motion.Lower || hunter.Sliding)return false;
+            if(first<Release)return Frame>1;
+            if(!grounded)return Frame<Gripped;
+            if(Sprint && Frame>=108 && Frame<116)
+            {
+                // Both poses are one-handed. Bring the free hand down into its swing
+                // and finish the remaining shield fade without dipping the muzzle.
+                sprintRelease=first+elapsed*60;
+                Change(Motion.Sprint,.25f,28);
+                return true;
+            }
+            if(Running && Frame>=Gripped)
+            {
+                // As soon as the palm locks, carry the gun into the stride.
+                Change(Motion.Run,.278f,6);
+                return true;
+            }
+            // Avoid holding the last pose an extra tick when 120 Hz sums to 134.99998.
+            float frame=first+elapsed*60;
+            return frame<Rest && !Mathf.Approximately(frame,Rest);
+        }
+
         void Choose(bool landed)
         {
             if(hunter.Healing){ Change(Motion.Heal,.17f); return; }
-            if(hunter.ReloadFraction>=0){ Change(Motion.Reload,.138f); return; }
-            if(hunter.guard)
-            {
-                if(State!=Motion.Guard)
-                {
-                    bool raised=State==Motion.Sprint || PartialSlide;
-                    float blend=State==Motion.Reload?.203f:raised?.165f:.107f;
-                    Change(Motion.Guard,blend,raised?11:1);
-                }
-                return;
-            }
+            if(hunter.ReloadFraction>=0){ Change(Motion.Reload,Braced ? .22f : .138f); return; }
+            if(hunter.guard){ RaiseShield();return; }
             if(shotAge<.216f)
             {
-                Change(Motion.Fire,State==Motion.Reload?.173f:Braced || State==Motion.Sprint?.135f:.088f);
+                float blend=(State==Motion.Reload || Braced) ? .173f : State==Motion.Sprint ? .135f : .088f;
+                Change(Motion.Fire,blend);
                 return;
             }
-            if(State==Motion.Guard)
-            {
-                // Early releases retrace the lift. Once deployed, let the authored return
-                // close the fist, power down the cells and place the hand back on the rail.
-                releasedEnergy=Energy;
-                if(Frame<20) Change(Motion.Lower,.048f,Frame);
-                else Change(Motion.Lower,Frame>=27?.098f:.122f,103);
-                return;
-            }
-            if(State==Motion.Lower && elapsed<(first<20?(first+1)/60f:32f/60f) && !hunter.Sliding && grounded)return;
+            if(LowerShield())return;
             if(State==Motion.Draw && (hunter.Equipping || elapsed<.59f && grounded && !Moving))return;
             if(hunter.Sliding && grounded)
             {
@@ -215,16 +259,36 @@ namespace DarkWoods.Studio
             Change(Moving?Motion.Step:Motion.Ready,.147f);
         }
 
+        float PrepareReturn()
+        {
+            // Use the same palm arc as F107–124 on an interruption. The right hand
+            // stays on the gameplay clock. Reload branches off with the palm open.
+            if(handStart==0)return 0;
+            bool reload=State==Motion.Reload;
+            float t=elapsed/(reload ? .226f : .211f);
+            if(t>=1)return 0;
+            bool early=handStart<GuardRaised;
+            float end=early ? (reload ? 7 : 1) : (reload ? Mathf.Max(handStart,115) : 124);
+            contact.SampleReturn(rig,Mathf.Lerp(handStart,end,reload?Ease(t):t));
+            return Ease(t/.29f)*Ease((1-t)/(reload ? .5f : .13f));
+        }
+
         void Animate(float dt)
         {
             float f=elapsed*60;
+            float returning=PrepareReturn();
             Energy=0;
             switch(State)
             {
                 case Motion.Guard:
                 case Motion.Lower:
-                    float frame=State==Motion.Guard ? Loop(first+f,31,72) :
-                        first<20?Mathf.Max(1,first-f+2-2*Mathf.Exp(-f/2)):Mathf.Min(135,103+f);
+                    float frame=Loop(first+f,31,72);
+                    if(State==Motion.Lower)
+                    {
+                        float reverse=f*Mathf.Lerp(1,.78f,Ease((first-5)/6));
+                        frame=first<Release ? Mathf.Max(1,first-reverse+2-2*Mathf.Exp(-reverse/2)) :
+                            Mathf.Min(Rest,first+f);
+                    }
                     Sample(Take.Guard,frame);
                     Energy=rig.Energy(frame);
                     if(State==Motion.Lower)Energy=Mathf.Min(releasedEnergy,Energy);
@@ -236,7 +300,7 @@ namespace DarkWoods.Studio
                     Sample(Take.Reload,1+113*hunter.ReloadFraction);
                     break;
                 case Motion.Sprint:
-                    Sample(Take.Tactical,Loop(1+phase,24,30));
+                    Sample(Take.Tactical,Loop(first+phase,24,30));
                     break;
                 case Motion.Regrip:
                     if(first>=210)Sample(Take.Slide,Mathf.Min(229,first+f*(regripInAir?1:1.5f)));
@@ -284,6 +348,8 @@ namespace DarkWoods.Studio
             if(State==Motion.Fire)Apply(Anchor.Kick,kick);
             var target=Gun();
             if(elapsed<fade)previous.Apply(rig,1-Ease(elapsed/fade));
+            if(returning>0)contact.BlendReturn(returning);
+            if(shieldBlend && (elapsed<fade || returning>0))contact.AlignSupport();
             air.FinishArc(dt,target);
             contact.Trigger(dt,State==Motion.Fire && shotAge<.148f?1:0,kick);
             contact.ClearStock();
@@ -301,7 +367,8 @@ namespace DarkWoods.Studio
             var offset=new Vector3(-sway.x*.00035f,-sway.y*.00028f,0);
             var angles=new Vector3(.05f*sway.y,-.034f*sway.x,.045f*sway.x);
             air.Inertia(dt,ref offset,ref angles);
-            crouchAmount=Mathf.MoveTowards(crouchAmount,hunter.Sliding||Braced?0:hunter.StudioCrouch,dt*6);
+            bool high=State==Motion.Guard || State==Motion.Lower && Frame>=Release && Frame<Gripped;
+            crouchAmount=Mathf.MoveTowards(crouchAmount,hunter.Sliding||high?0:hunter.StudioCrouch,dt*6);
             offset.y-=.013f*crouchAmount;
             if(hunter.Healing)
             {
@@ -340,11 +407,17 @@ namespace DarkWoods.Studio
                 float rate=Mathf.Clamp(speed/Mathf.Max(.1f,speedRef),.62f,1.15f);
                 phase+=dt*60*rate*(hunter.IsSprinting?1f:.84f);
             }
-            guardTime=Braced?guardTime+dt:0;
             Animate(dt);
+            float shieldFrame=Frame;
+            if(State==Motion.Sprint && first>=24 && elapsed<.16f)
+            {
+                shieldFrame=sprintRelease+elapsed*60;
+                Energy=Mathf.Min(releasedEnergy,rig.Energy(shieldFrame));
+            }
+            guardTime=Braced || Energy>0 ? guardTime+dt:0;
             Inertia(dt);
             bool detached=State==Motion.Reload && Frame>=29 && Frame<74;
-            feedback.Tick(shotAge,detached?-1:hunter.magazine[hunter.slot],Energy,Frame,guardTime);
+            feedback.Tick(shotAge,detached?-1:hunter.magazine[hunter.slot],Energy,shieldFrame,guardTime);
         }
     }
 }

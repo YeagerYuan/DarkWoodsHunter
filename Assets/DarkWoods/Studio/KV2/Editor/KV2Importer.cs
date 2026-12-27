@@ -135,11 +135,11 @@ namespace DarkWoods.Studio.Editor
             "m_LocalRotation.x","m_LocalRotation.y","m_LocalRotation.z","m_LocalRotation.w",
             "m_LocalScale.x","m_LocalScale.y","m_LocalScale.z"};
 
-        static AnimationClip ReadClip(BinaryReader r,AssetImportContext ctx,string[] nodes,string name)
+        internal static AnimationClip ReadClip(BinaryReader r,AssetImportContext ctx,string[] nodes,string name,string prefix="KV2_",float fps=60)
         {
             int count=r.ReadInt32(), n=nodes.Length*10;
             if(count<2 || count>4096)throw new InvalidDataException("KV2 clip length");
-            var clip=new AnimationClip{name="KV2_"+name,frameRate=60,wrapMode=WrapMode.ClampForever};
+            var clip=new AnimationClip{name=prefix+name,frameRate=fps,wrapMode=WrapMode.ClampForever};
             var rows=new float[count*n];
             for(int i=0;i<rows.Length;++i)rows[i]=r.ReadSingle();
             var bindings=new EditorCurveBinding[n];
@@ -154,16 +154,16 @@ namespace DarkWoods.Studio.Editor
                 for(int i=1;i<count && constant;i++)constant=Mathf.Abs(rows[i*n+c]-rows[c])<.0000005f;
                 Keyframe[] keys;
                 if(constant)
-                    keys=new[]{new Keyframe(0,rows[c]),new Keyframe((count-1)/60f,rows[c])};
+                    keys=new[]{new Keyframe(0,rows[c]),new Keyframe((count-1)/fps,rows[c])};
                 else
                 {
                     keys=new Keyframe[count];
                     for(int i=0;i<count;i++)
                     {
                         int k=i*n+c;
-                        float left=i==0?0:(rows[k]-rows[k-n])*60;
-                        float right=i==count-1?0:(rows[k+n]-rows[k])*60;
-                        keys[i]=new Keyframe(i/60f,rows[k],left,right);
+                        float left=i==0?0:(rows[k]-rows[k-n])*fps;
+                        float right=i==count-1?0:(rows[k+n]-rows[k])*fps;
+                        keys[i]=new Keyframe(i/fps,rows[k],left,right);
                     }
                 }
                 curves[c]=new AnimationCurve(keys);

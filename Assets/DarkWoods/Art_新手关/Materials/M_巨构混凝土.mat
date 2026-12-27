@@ -23,8 +23,32 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _Apron:
+        m_Texture: {fileID: 2800000, guid: c55700cbf187c8d0b390bffd5bce5c24, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Seep:
+        m_Texture: {fileID: 2800000, guid: 7d13039cbb04a9bbbbef744277e295fb, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SvalDiffuse:
+        m_Texture: {fileID: 2800000, guid: 8b444b9262f23a1948c808129968c872, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SvalLobe:
+        m_Texture: {fileID: 2800000, guid: 70e6c5c6fffc122e5ec606d188412de7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _AlbedoArray:
         m_Texture: {fileID: 4738237435396139916, guid: b492d862dde8b4677aac719485d69399, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Cycle:
+        m_Texture: {fileID: 2800000, guid: 01343caf6e748484aba7d13d46c5521d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Imprint:
+        m_Texture: {fileID: 2800000, guid: 59dc0050065374504ad5696cb1af0e0d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MaskArray:
@@ -39,6 +63,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: aa3c7841075584ddca98fcd193f6cd22, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Sectors:
+        m_Texture: {fileID: 2800000, guid: 7fe7b59ce49cb4638b44e7cdc4c008f9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _SunDepths:
         m_Texture: {fileID: 2800000, guid: e3e6adabba393442f93a8f76d003e871, type: 2}
         m_Scale: {x: 1, y: 1}
@@ -47,17 +75,17 @@ Material:
     m_Floats:
     - _BrushedAmount: 0.48
     - _BrushedMeters: 2.5
-    - _DamageAmount: 0.78
+    - _DamageAmount: 0.63
     - _DamagedMeters: 5
-    - _FloorMeters: 3
+    - _FloorMeters: 3.84
     - _LayerAmount: 0.62
     - _LayerMeters: 1.55
-    - _MacroAmount: 0.9
-    - _MossAmount: 0.76
+    - _MacroAmount: 1.028
+    - _MossAmount: 0.018
     - _MossMeters: 3
     - _StainedMeters: 2
     - _WallMeters: 2.71
-    - _WetAmount: 0.75
+    - _WetAmount: 0.453
     m_Colors:
     - _OverallTint: {r: 0.97999996, g: 0.98499995, b: 0.98999995, a: 1}
     - _RoofRect: {r: -401, g: -91, b: 0.0012468828, a: 0.002762431}

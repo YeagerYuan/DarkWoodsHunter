@@ -2,9 +2,16 @@ Shader "DarkWoods/MegaConcreteLit"
 {
     Properties
     {
+        [HideInInspector] _SvalDiffuse("库区返光",2D)="black"{}
+        [HideInInspector] _SvalLobe("返光方向",2D)="black"{}
+        [NoScaleOffset] _Apron("停机坪积冰与鞋印",2D)="black"{}
+        [NoScaleOffset] _Seep("地表水与盐析",2D)="black"{}
         [NoScaleOffset] _AlbedoArray ("扫描颜色", 2DArray) = "" {}
         [NoScaleOffset] _NormalArray ("扫描法线", 2DArray) = "" {}
         [NoScaleOffset] _MaskArray ("扫描遮罩（AO、粗糙度、高度）", 2DArray) = "" {}
+        [NoScaleOffset] _Cycle ("低温风化层", 2D) = "gray" {}
+        [HideInInspector] _Sectors ("库区投影索引", 2D) = "black" {}
+        [HideInInspector] _Imprint ("静态遮光与车辙", 2D) = "black" {}
         _WallMeters ("板模墙面尺寸（米）", Float) = 2.71
         _LayerMeters ("浇筑分层尺寸（米）", Float) = 1.55
         _BrushedMeters ("浅色墙面尺寸（米）", Float) = 2.5
@@ -48,6 +55,7 @@ Shader "DarkWoods/MegaConcreteLit"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _DBUFFER_MRT1 _DBUFFER_MRT2 _DBUFFER_MRT3
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
@@ -66,6 +74,8 @@ Shader "DarkWoods/MegaConcreteLit"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            #include "../Svalbard/Bounce.hlsl"
 
             struct VertexInput
             {
@@ -153,6 +163,7 @@ Shader "DarkWoods/MegaConcreteLit"
                     data.bakedGI = SampleSHPixel(i.vertexSH, data.normalWS);
                     data.shadowMask = unity_ProbesOcclusion;
                 #endif
+                data.bakedGI = ColdBounce(absolutePosition,normalWS,data.bakedGI);
                 color = UniversalFragmentPBR(data,surface);
                 color.rgb = MixFog(color.rgb, data.fogCoord);
                 #ifdef _WRITE_RENDERING_LAYERS

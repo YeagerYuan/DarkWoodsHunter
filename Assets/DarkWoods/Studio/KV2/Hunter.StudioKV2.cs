@@ -5,76 +5,122 @@ namespace DarkWoods
 {
     public partial class Hunter
     {
-        // Both channels share one first-person rig. Only the studio grants a preview rifle.
-        StudioKV2 kv2;
+        // Both channels share a KV2 rig in combat. Pistol and sniper previews stay in 零号摄影棚.
+        StudioKV2 studioRifle,studioPistol,studioSniper;
         int studioRenderer=-1;
+        internal bool StudioCarryOnMove { get; set; }
         internal bool StudioUpright { get; set; }=true;
+        internal bool StudioUseCarry=>IsSprinting ? !StudioUpright : StudioCarryOnMove;
         internal float StudioCrouch=>crouch;
         internal float StudioDraw=>Mathf.Clamp01((Time.time-equipStart)/Mathf.Max(.01f,equipEnd-equipStart));
-        internal bool HasKV2=>kv2 && held==kv2.gameObject;
-        internal string StudioAction=>HasKV2 && !ThirdPersonPreview ? kv2.ActionName : "";
+        internal bool HasStudioRifle=>studioRifle && held==studioRifle.gameObject;
+        internal bool HasStudioPistol=>studioPistol && held==studioPistol.gameObject;
+        internal bool HasStudioSniper=>studioSniper && held==studioSniper.gameObject;
+        internal bool HasStudioWeapon=>HasStudioRifle || HasStudioPistol || HasStudioSniper;
+        StudioKV2 ActiveStudioWeapon=>HasStudioSniper?studioSniper:HasStudioPistol?studioPistol:studioRifle;
+        internal KV5RMotion StudioSniper=>HasStudioSniper && !ThirdPersonPreview ? studioSniper.Sniper : null;
+        internal bool WantsStudioAim=>StudioSniper!=null && !Frozen && !wheel && !Equipping &&
+            !Sliding && !Healing && reloadEnd<=0 && A("Guard").IsPressed();
+        internal string StudioAction=>HasStudioWeapon && !ThirdPersonPreview ? ActiveStudioWeapon.ActionName : "";
 
-        // Select a spare blue equipment cell. The original blue sidearm, rounds and Q cycle survive.
-        bool ChooseStudioRifle()
+        // Keep the original red Orchid / U framing preview as an explicit choice.
+        bool previewOrchid;
+
+        bool ChooseStudioCell(Item kind)
         {
-            var gun=pack.items.Find(s=>s.cell>=pack.GearStart && s.kind==Item.蓝色步枪);
-            if(gun==null)
+            int channel=kind.Slot();
+            var gun=pack.items.Find(s=>s.cell>=pack.GearStart && s.kind==kind);
+            if(gun!=null)return pack.ChooseCell(channel,gun.cell);
+
+            // A sidearm may have been replaced by a mass weapon or an SMG.
+            // Restore just that cell, never the current rifle or its magazine.
+            if(kind is Item.红枪 or Item.蓝枪)
             {
-                for(int i=1;i<7;i++)
+                var spare=pack.items.Find(s=>s.cell>=pack.GearStart && s.kind.Slot()==channel
+                    && s.kind is Item.壹之反转 or Item.零之顺转 or Item.沙漠之蝎红 or Item.沙漠之蝎蓝);
+                if(spare!=null)
                 {
-                    if(FieldPack.Channel(i)!=1 || pack.At(pack.GearStart+i)!=null)continue;
-                    gun=new Stack{kind=Item.蓝色步枪,count=1,cell=pack.GearStart+i};
-                    pack.items.Add(gun);
-                    break;
+                    if(!pack.ChooseCell(channel,spare.cell))return false;
+                    SyncGuns();
+                    SetSlotWeapon(channel,kind);
+                    return true;
                 }
             }
-            return gun!=null && pack.ChooseCell(1,gun.cell);
+            for(int i=0;i<7;i++)
+            {
+                if(FieldPack.Channel(i)!=channel || pack.At(pack.GearStart+i)!=null)continue;
+                var entry=new Stack{kind=kind,count=1,cell=pack.GearStart+i};
+                pack.items.Add(entry);
+                return pack.ChooseCell(channel,entry.cell);
+            }
+            return false;
         }
 
         void PrepareStudioPlayer()
         {
-            // A freshly opened scene may update at t=0, before any key was pressed.
             jumpBufferUntil=slideBufferUntil=float.NegativeInfinity;
-            if(ChooseStudioRifle())slot=1;
+            // Both channels cycle rifle -> pistol -> sniper. Start on blue as before.
+            ChooseStudioCell(Item.红狙);
+            ChooseStudioCell(Item.红色步枪);
+            ChooseStudioCell(Item.蓝狙);
+            if(ChooseStudioCell(Item.蓝色步枪))slot=1;
         }
 
-        internal void SelectStudioRifle()
+        internal void SelectStudioWeapon(Item kind,bool original=false)
         {
-            if(!InStudio || (HasKV2 && slot==1) || Healing || !ChooseStudioRifle())return;
-            if(slot==1)Draw();
-            else Select(1);
+            int channel=kind.Slot();
+            if(!InStudio || Healing || StoryLocked || Time.time<stagger || (uint)channel>1)return;
+            if(slot==channel && EquippedKind(channel)==kind && (original ? orchid!=null : HasStudioWeapon))return;
+            if(!ChooseStudioCell(kind))return;
+            previewOrchid=original && kind==Item.红枪;
+            if(slot==channel)Draw();
+            else Select(channel);
         }
 
-        internal void CycleStudioSidearm()
+        internal void CycleStudioSidearm(int channel)
         {
             if(!InStudio || Healing)return;
-            if(!pack.Cycle(1)){ SetSlotWeapon(1,Item.蓝枪);return; }
-            if(slot==1)Draw();
-            else Select(1);
+            if(!pack.Cycle(channel))return;
+            if(slot==channel)Draw();
+            else Select(channel);
         }
 
         internal void ApplyStudioRenderer(int index)
         {
             studioRenderer=index;
-            if(kv2)kv2.SetRenderer(index);
+            if(studioRifle)studioRifle.SetRenderer(index);
+            if(studioPistol)studioPistol.SetRenderer(index);
+            if(studioSniper)studioSniper.SetRenderer(index);
         }
 
-        bool TryEquipKV2()
+        bool TryEquipStudioWeapon(Item? item)
         {
-            if(!kv2)
+            if(item!=Item.红枪)previewOrchid=false;
+            return item switch
             {
-                kv2=StudioKV2.Create(this,weaponMount);
-                if(kv2 && studioRenderer>=0)kv2.SetRenderer(studioRenderer);
+                Item.红色步枪 or Item.蓝色步枪=>EquipStudio(ref studioRifle,item.Value),
+                Item.红枪 or Item.蓝枪 when !previewOrchid=>EquipStudio(ref studioPistol,item.Value),
+                Item.红狙 or Item.蓝狙=>EquipStudio(ref studioSniper,item.Value),
+                _=>false
+            };
+        }
+
+        bool EquipStudio(ref StudioKV2 view,Item item)
+        {
+            if(!view)
+            {
+                view=StudioKV2.Create(this,weaponMount,item);
+                if(view && studioRenderer>=0)view.SetRenderer(studioRenderer);
             }
-            if(!kv2)return false;
-            held=kv2.gameObject;
-            kv2.Equip();
+            if(!view)return false;
+            held=view.gameObject;
+            view.Equip();
             return true;
         }
 
         void ReleaseHeldView()
         {
-            if(HasKV2)held.SetActive(false);
+            if(HasStudioWeapon)held.SetActive(false);
             else if(held)Destroy(held);
             held=null;
         }

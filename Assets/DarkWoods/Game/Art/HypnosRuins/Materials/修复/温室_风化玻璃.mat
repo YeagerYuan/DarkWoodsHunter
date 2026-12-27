@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: "\u6E29\u5BA4_\u98CE\u5316\u73BB\u7483"
+  m_Shader: {fileID: 4800000, guid: 89390ed7cb6c246f0803f5d863854e8f, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _PORT_OVERLAY
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2961
+  stringTagMap:
+    RenderType: Transparent
+  disabledShaderPasses:
+  - SHADOWCASTER
+  - DepthOnly
+  - DepthNormals
+  - DepthNormalsOnly
+  - META
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: fc7a918b8cfa24367ac554081e05b726, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: d45c40e1d08d64b9d927e5bb3171ea52, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NoiseMap:
+        m_Texture: {fileID: 2800000, guid: f087ca23416d84bafa34bbe4fab0dca6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlphaTest: 0
+    - _BumpScale: 0.33
+    - _Contrast: 1.27
+    - _Cull: 0
+    - _Cutoff: 0.4
+    - _Damp: 0.105
+    - _Desat: 0.47
+    - _Facade: 0
+    - _Form: 0
+    - _HazeRelief: 0
+    - _HullSteel: 0
+    - _Metallic: 0.26
+    - _Moss: 0.025
+    - _PortDst: 10
+    - _PortLayer: 1
+    - _PortSrc: 5
+    - _PortWrite: 0
+    - _Smoothness: 0.91
+    - _Streak: 0.345
+    - _Tile: 0.3
+    - _Triplanar: 0
+    - _VC: 0
+    - _Vary: 0.04
+    - _Wet: 0
+    m_Colors:
+    - _BaseColor: {r: 0.424, g: 0.566, b: 0.596, a: 0.405}
+    - _EmissionColor: {r: 0, g: 0, b: 0, a: 0}
+    - _FormSize: {r: 2.4, g: 1.2, b: 0.018, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

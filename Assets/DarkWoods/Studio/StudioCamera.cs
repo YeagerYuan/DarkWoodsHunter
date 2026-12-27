@@ -20,6 +20,8 @@ namespace DarkWoods
         {
             player = Hunter.Current;
             if (!player || !player.InStudio || player.gameObject.scene != gameObject.scene) return;
+            player.rangePreview = gameObject.AddComponent<StudioRange>();
+            player.rangePreview.Open(player);
             // Sample the actual animated ankles after the body rig has been bound.
             if (floor)
             {

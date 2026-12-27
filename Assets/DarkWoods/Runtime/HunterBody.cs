@@ -114,7 +114,7 @@ namespace DarkWoods
             if (!hunter || bodyRenderers.Length == 0) return;
             // First-person eye renders ShadowsOnly (full live shadow, zero camera clip);
             // Third-person preview (V) and Scene/external cameras render the full cel-shaded body.
-            bool showFullBody = (hunter.ThirdPersonPreview && hunter.Scope == 0) || cam != hunter.eye;
+            bool showFullBody = (hunter.ThirdPersonPreview && hunter.Scope == 0) || (cam != hunter.eye && cam != hunter.StudioSniper?.Optic.Camera);
             ApplyVisibility(showFullBody);
         }
 
