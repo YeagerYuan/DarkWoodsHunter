@@ -13,6 +13,7 @@ Material:
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
   - _PORT_SALT
+  - _PORT_YARD
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -24,6 +25,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _Apertures:
+        m_Texture: {fileID: 2800000, guid: b4d3ab479feb14ddcabfa864c45cac1f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BaseMap:
         m_Texture: {fileID: 2800000, guid: a5282c7155fb541ef9de1ec21ecff408, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -36,6 +41,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: 8f644b48089ea45d7aca8863796ff901, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _FloorNR:
+        m_Texture: {fileID: 2800000, guid: 04960c1e2d8d54e8ebf9224447ca880a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MossBump:
         m_Texture: {fileID: 2800000, guid: a973680bddbe94d8dac223d8d652f38c, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -46,6 +55,10 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _NoiseMap:
         m_Texture: {fileID: 2800000, guid: f087ca23416d84bafa34bbe4fab0dca6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PatinaMap:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _SaltN:
@@ -70,6 +83,8 @@ Material:
     - _Contrast: 1
     - _Desat: 0.62
     - _Growth: 0
+    - _PatinaAmount: 0
+    - _Runoff: 1
     - _Salt: 1
     - _Smoothness: 0.16
     - _Tile: 0.21
@@ -79,6 +94,7 @@ Material:
     - _BaseColor: {r: 0.62, g: 0.625, b: 0.6, a: 1}
     - _ControlRect: {r: -140, g: -105, b: 280, a: 435}
     - _MossColor: {r: 0.62, g: 0.64, b: 0.58, a: 1}
+    - _PatinaUV: {r: 0, g: 0, b: 0, a: 0}
     - _SoilColor: {r: 0.6, g: 0.605, b: 0.585, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

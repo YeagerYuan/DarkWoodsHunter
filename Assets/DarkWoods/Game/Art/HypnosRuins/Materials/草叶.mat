@@ -43,17 +43,20 @@ Material:
     - _Cull: 0
     - _Cutoff: 0.4
     - _Desat: 0
+    - _MatteBlade: 0.969
+    - _Pendant: 0
     - _Round: 0
+    - _Sprout: 0
     - _Sway: 0.05
     - _SwayFrom: 0
     - _SwayRange: 4
-    - _Trans: 0.9
-    - _UpBias: 0.75
-    - _Vary: 0.45
+    - _Trans: 0.604
+    - _UpBias: 0.615
+    - _Vary: 0.504
     m_Colors:
-    - _BaseColor: {r: 0.25, g: 0.3, b: 0.115, a: 1}
+    - _BaseColor: {r: 0.291, g: 0.337, b: 0.207, a: 1}
     - _Center: {r: 0, g: 0, b: 0, a: 0}
-    - _RootColor: {r: 0.045, g: 0.06, b: 0.02, a: 1}
-    - _TransColor: {r: 0.55, g: 0.66, b: 0.22, a: 1}
+    - _RootColor: {r: 0.146, g: 0.167, b: 0.102, a: 1}
+    - _TransColor: {r: 0.532, g: 0.614, b: 0.329, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

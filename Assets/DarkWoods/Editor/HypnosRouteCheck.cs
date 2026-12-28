@@ -567,10 +567,11 @@ namespace DarkWoods.EditorTools
             Check(port&&hero&&hero.arena.UsesMonsterGates,"port boot");
             var drops=new[]{port.工业核心掉落点,port.守卫核心掉落点,port.通讯核心掉落点};
             var items=new[]{Item.巴贝奇的工业核心,Item.利维坦的守卫核心,Item.赫尔墨斯的通讯核心};
+            bool tookIndustry = false;
             void VerifyDrops(int completed)
             {
                 Check(drops.Select((drop,i)=>drop && drop.类型==Role.散落物资 && drop.LooseKind==items[i] &&
-                    drop.gameObject.activeInHierarchy==(i<completed)).All(ok=>ok),$"首领信物按结算顺序出现 {completed}/3");
+                    drop.gameObject.activeInHierarchy==(i<completed && !(i==0 && tookIndustry))).All(ok=>ok),$"首领信物按结算顺序出现 {completed}/3");
             }
             VerifyDrops(0);
             walkedGates.Clear();
@@ -627,6 +628,33 @@ namespace DarkWoods.EditorTools
             var shutter=Object.FindFirstObjectByType<PortFoundry>().内闸;
             Check(shutter.activeSelf && shutter.GetComponent<PassageDoor>().FullyOpen && shutter.transform.localPosition.y>4.8f,"P1 战时闸上滑");
             Chest(district.铸造场奖励,"P1");
+            // 战时内闸自动上滑。通往北面的防爆闸另需工业核心，核验后要留给塔门。
+            var exit=port.闸门.Where(s=>s.解除条件=="P1").Select(s=>s.防爆门.GetComponent<PassageDoor>())
+                .Single(door=>door && door.信物门禁.所需信物==BossTokens.工业核心);
+            Vector3 inFront=exit.GetComponent<BoxCollider>().bounds.center;
+            inFront.y=.08f;
+            inFront.z-=1.7f;
+            Place(inFront);
+            yield return null;
+            Check(exit.NeedsTokens && PassageDoor.Nearby(hero)==exit && !exit.TryOpen(hero) && !exit.Opening,
+                "P1 北闸拒绝提前通过");
+            var dropPoint=drops[0].transform.position;
+            Place(new Vector3(dropPoint.x,.08f,dropPoint.z-1.6f));
+            yield return null;
+            var initialAim=hero.eye.transform.rotation;
+            hero.eye.transform.LookAt(drops[0].GetComponentInChildren<Collider>().bounds.center);
+            Check(hero.arena.Nearby(hero)==drops[0],"P1 工业核心可瞄准");
+            hero.arena.Interact(hero);
+            hero.eye.transform.rotation=initialAim;
+            int IndustryCount()=>hero.pack.items.Where(stack=>stack.kind==items[0]).Sum(stack=>stack.count);
+            tookIndustry=!drops[0].gameObject.activeSelf && Flag("taken/P1") && IndustryCount()==1;
+            Check(tookIndustry,"P1 拾取一枚工业核心");
+            Place(inFront);
+            yield return null;
+            Check(PassageDoor.Nearby(hero)==exit && exit.TryOpen(hero),"P1 北闸提交工业核心");
+            for(int j=0;j<100 && !exit.FullyOpen;j++)yield return null;
+            Check(exit.FullyOpen && exit.信物门禁.Submitted && !exit.信物门禁.提交后扣除 && IndustryCount()==1,
+                "P1 北闸核验后保留工业核心");
             var stones=port.一次物件.Where(o=>o&&o.GetComponent<BreakableBarrier>()).Select(o=>o.GetComponent<BreakableBarrier>()).OrderBy(o=>o.name).ToArray();
             Check(stones.Length==3,"3 stones");
             Stone(stones[0]);

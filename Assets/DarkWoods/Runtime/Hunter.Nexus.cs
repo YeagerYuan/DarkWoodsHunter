@@ -20,8 +20,9 @@ namespace DarkWoods
             Notice("已进入 4 区　沿箭头前往 1 区");
         }
         int lastNexusBodyFrame = -1;
-        internal void RecordNexusHit(float dealt, bool core, Vector3 point)
+        internal void RecordNexusHit(float dealt, bool core, Vector3 point, Transform target, bool killed)
         {
+            ReportDamage(target, point, dealt, core, killed);
             contactPoint = point; attackTime = Time.time; critical = core; confirmed = true;
             // 一次融合爆炸可能击中多台车。同帧只响一次车体命中，保留核心音。
             if (dealt > 0 && (core || lastNexusBodyFrame != Time.frameCount))

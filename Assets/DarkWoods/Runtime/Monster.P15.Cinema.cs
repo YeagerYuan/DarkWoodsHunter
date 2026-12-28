@@ -23,7 +23,6 @@ namespace DarkWoods
                 mountVisible=weaponMount.gameObject.activeSelf;
                 weaponMount.gameObject.SetActive(false);
                 if(outgoing)outgoing.gameObject.SetActive(false);
-                if(dressing)dressing.SetActive(false);
                 guard=false;
                 return;
             }

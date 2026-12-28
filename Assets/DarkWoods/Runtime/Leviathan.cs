@@ -369,12 +369,18 @@ namespace DarkWoods
                 nextHit=Time.time+C.激光伤害间隔;
             }
         }
-        internal bool Strike(Collider target,int gun,float damage)
+        // 保留关卡验收工具的三参数入口，实战另传射线命中点用于跳字。
+        internal bool Strike(Collider target,int gun,float damage) =>
+            StrikeAt(target,gun,damage,target.bounds.center);
+
+        internal bool StrikeAt(Collider target,int gun,float damage,Vector3 point)
         {
             if(!Alive || changingPhase)return false;
             if(target.gameObject==eye && State==Stage.僵直 && gun==0)
             {
+                float previous=Life;
                 Life=Mathf.Max(0,Life-damage*C.核心伤害倍率);
+                Player.ReportDamage(target.transform,point,previous-Life,true,Life<=0);
                 if(!Alive)
                 {
                     // 激光停止时已解除孵化怪的战斗能力。保留回海动画直到入水。
@@ -402,6 +408,7 @@ namespace DarkWoods
                 return false;
             }
             if(gun!=1)return false;
+            Player.ReportDamage(target.transform,point,Mathf.Min(hp,damage),false,hp<=damage);
             if(hp>damage)buoys[target]=hp-damage;
             else
             {

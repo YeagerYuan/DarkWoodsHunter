@@ -42,6 +42,14 @@ Material:
         m_Texture: {fileID: 2800000, guid: abc00000000017861043496766599167, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _BrickC:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BrickNR:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BumpMap:
         m_Texture: {fileID: 2800000, guid: abc00000000002110084741112463280, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -62,6 +70,22 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _FinishNR:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrainNR:
+        m_Texture: {fileID: 2800000, guid: 6c33290b7bc17483e8e439c7098b8997, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerC:
+        m_Texture: {fileID: 2800000, guid: 56dc893ab9fe440c4acd09e5aa57baff, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerNR:
+        m_Texture: {fileID: 2800000, guid: 2ed0aea9ed0094c73beb8db7e742495f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: abc00000000017861043496766599167, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -76,6 +100,10 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
         m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OldIronNR:
+        m_Texture: {fileID: 2800000, guid: bbbc5c60c2e394c04848c08535f18244, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:
@@ -119,14 +147,23 @@ Material:
     - _DstBlend: 0
     - _DstBlendAlpha: 0
     - _EnvironmentReflections: 1
+    - _Facade: 0
+    - _Forge: 0
     - _Form: 0
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
-    - _Metallic: 0.3
+    - _HazeRelief: 0
+    - _HullSteel: 0
+    - _Metallic: 0.167
+    - _Mineral: 0
     - _Moss: 0.12
     - _OcclusionStrength: 1
     - _Parallax: 0.005
+    - _PortDst: 0
+    - _PortLayer: 0
+    - _PortSrc: 1
+    - _PortWrite: 1
     - _QueueOffset: 0
     - _ReceiveShadows: 1
     - _Smoothness: 0.3
@@ -134,7 +171,7 @@ Material:
     - _SpecularHighlights: 1
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
-    - _Streak: 0.2
+    - _Streak: 0.446
     - _Surface: 0
     - _Tile: 0.3
     - _Triplanar: 0
@@ -145,9 +182,10 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 1, g: 0.96, b: 0.88, a: 1}
+    - _BaseColor: {r: 0.935, g: 0.961, b: 0.926, a: 1}
     - _Color: {r: 0.8, g: 0.8, b: 0.8, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _Finish: {r: 0, g: 0, b: 0, a: 1}
     - _FormSize: {r: 2.4, g: 1.2, b: 0.018, a: 0}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []

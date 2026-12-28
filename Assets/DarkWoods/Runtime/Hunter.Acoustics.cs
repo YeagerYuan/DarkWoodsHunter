@@ -35,11 +35,16 @@ namespace DarkWoods
             return footSeed >> 16;
         }
         FootfallClock footfalls;
+        // 每个整数表示一次落脚，左右脚合为一个循环。静音时也按实际位移推进。
+        internal float GroundStepCycle { get; private set; }
 
         struct FootfallClock
         {
             float distance, airborne, fallSpeed;
             int previousFrame;
+            bool rightFoot;
+
+            internal float Cycle(float stride) => (rightFoot ? 1f : 0f) + distance / stride;
 
             // 0 无声，1 脚步，2 落地。累积角色实际水平位移，避免顶墙、静止和滑铲时原地踏步。
             internal int Advance(int frame, float dt, bool grounded, float down, float metres,
@@ -68,6 +73,7 @@ namespace DarkWoods
                 distance += metres;
                 if (distance < stride) return 0;
                 distance = Mathf.Max(.001f, distance % stride);
+                rightFoot = !rightFoot;
                 return 1;
             }
         }
@@ -78,6 +84,7 @@ namespace DarkWoods
             float travelled = new Vector2(delta.x, delta.z).magnitude;
             int action = footfalls.Advance(Time.frameCount, Time.deltaTime, grounded, -vertical, travelled,
                 stride, !moving || suppress, out float weight);
+            GroundStepCycle = footfalls.Cycle(stride);
             if (action == 2) LandAudio(weight);
             else if (action == 1) FootAudio(duck ? .24f : sprint ? .66f : .48f, duck ? .95f : sprint ? 1.05f : 1);
         }

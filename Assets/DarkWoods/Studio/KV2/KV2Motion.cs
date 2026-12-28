@@ -34,10 +34,11 @@ namespace DarkWoods.Studio
         readonly KV2AirMotion air;
         readonly KV2Contact contact;
         readonly KV2Feedback feedback;
-        float age, elapsed, fade, first, step, shotAge, speed, landWeight, guardTime;
+        float age, elapsed, fade, first, shotAge, speed, landWeight, guardTime;
         float returnLength, phase, crouchAmount, previousY, releasedEnergy, sprintRelease, handStart;
         bool grounded, wasGrounded, fromSprint, jump, shot, resumeRun, regripInAir, shieldBlend;
         Vector2 sway;
+        Vector3 stride, strideVelocity;
         Quaternion lastLook;
         const float Settle = .22f;
         // Blender 07. The first 13 frames can still retrace an incomplete lift.
@@ -70,7 +71,7 @@ namespace DarkWoods.Studio
             Apply(Anchor.Ready);
             State=draw ? Motion.Draw : Motion.Ready;
             Frame=first=1;
-            age=elapsed=fade=step=Energy=guardTime=phase=landWeight=crouchAmount=0;
+            age=elapsed=fade=Energy=guardTime=phase=landWeight=crouchAmount=0;
             handStart=0;
             shotAge=10;
             previousY=hunter.VerticalSpeed;
@@ -115,6 +116,7 @@ namespace DarkWoods.Studio
         void Change(Motion next,float blend,float start=1)
         {
             if(State==next)return;
+            if(next==Motion.Step)stride=strideVelocity=Vector3.zero;
             if(next==Motion.Air)
             {
                 bool carried=Planted || State==Motion.Sprint || State==Motion.Slide ||
@@ -273,6 +275,33 @@ namespace DarkWoods.Studio
             return Ease(t/.29f)*Ease((1-t)/(reload ? .5f : .13f));
         }
 
+        void Walk(float dt)
+        {
+            // A small weight shift per side, with one dip and recovery per footfall.
+            float side = hunter.GroundStepCycle * Mathf.PI;
+            float beat = 2f * side;
+            float dip = .8f * Mathf.Cos(beat) + .2f * Mathf.Cos(2f * beat);
+            var step = new Vector3(Mathf.Cos(side - .42f), dip, Mathf.Sin(beat - .28f));
+            float crouch = hunter.StudioCrouch;
+            // Smooth the change in step length when crouching without delaying the player.
+            if(dt > 0)
+                stride = Vector3.SmoothDamp(stride, step * Mathf.Lerp(1f, .53f, crouch),
+                    ref strideVelocity, .07f, Mathf.Infinity, dt);
+
+            // Keep the stock near the ready pose on short taps and direction changes.
+            Apply(Anchor.StepL);
+            Apply(Anchor.StepR, .5f - .1f * stride.x);
+            Apply(Anchor.Ready, Mathf.Lerp(.6f, .76f, crouch));
+
+            // Move the gun and both grips together, before the normal action blend.
+            var gun = rig.nodes[KV2Rig.Gun];
+            gun.GetLocalPositionAndRotation(out var position, out var rotation);
+            position.y -= .0038f * stride.y;
+            position.z += .0022f * stride.z;
+            float pitch = .23f * stride.y + .09f * stride.z;
+            gun.SetLocalPositionAndRotation(position, Quaternion.AngleAxis(pitch, Vector3.right) * rotation);
+        }
+
         void Animate(float dt)
         {
             float f=elapsed*60;
@@ -332,9 +361,7 @@ namespace DarkWoods.Studio
                     }
                     break;
                 case Motion.Step:
-                    Apply(Anchor.StepL);
-                    Apply(Anchor.StepR,.5f-.5f*Mathf.Cos(step));
-                    Apply(Anchor.Ready,.41f*hunter.StudioCrouch);
+                    Walk(dt);
                     Frame=3;
                     break;
                 default:
@@ -370,12 +397,6 @@ namespace DarkWoods.Studio
             bool high=State==Motion.Guard || State==Motion.Lower && Frame>=Release && Frame<Gripped;
             crouchAmount=Mathf.MoveTowards(crouchAmount,hunter.Sliding||high?0:hunter.StudioCrouch,dt*6);
             offset.y-=.013f*crouchAmount;
-            if(hunter.Healing)
-            {
-                float u=Ease(Mathf.Min(hunter.HealFraction,1-hunter.HealFraction)*9);
-                offset.y-=.49f*u;
-                angles+=new Vector3(15,5,-8)*u;
-            }
             rig.transform.SetLocalPositionAndRotation(offset,Quaternion.Euler(angles));
         }
 
@@ -396,7 +417,6 @@ namespace DarkWoods.Studio
             jump=shot=false;
             age+=dt;
             elapsed+=dt;
-            step+=speed*dt*3.55f;
             air.Advance(grounded?0:hunter.VerticalSpeed,hunter.JumpSpeed,dt);
             var prior=State;
             Choose(landed);

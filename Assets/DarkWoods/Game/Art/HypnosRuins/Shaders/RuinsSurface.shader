@@ -32,6 +32,22 @@ Shader "DarkWoods/HypnosRuins/Surface"
         [HideInInspector]_PortDst("混合目标",Float)=0
         [HideInInspector]_PortWrite("深度写入",Float)=1
         [Toggle(_PORT_SHIP)]_HullSteel("船壳钢板",Range(0,1))=0
+        [NoScaleOffset]_FinishNR("主材 法线 / 粗糙度 / 金属度",2D)="gray"{}
+        [NoScaleOffset]_LayerC("风化层",2D)="white"{}
+        [NoScaleOffset]_LayerNR("风化层 法线 / 粗糙度 / 起伏",2D)="gray"{}
+        [NoScaleOffset]_BrickC("露砖",2D)="white"{}
+        [NoScaleOffset]_BrickNR("砌体 法线 / 粗糙度 / 起伏",2D)="gray"{}
+        [NonModifiableTextureData][NoScaleOffset]_OldIronNR("裸钢微表面",2D)="gray"{}
+        [NonModifiableTextureData][NoScaleOffset]_GrainNR("骨料微表面",2D)="gray"{}
+        _Finish("损耗、光泽补偿、绝缘层",Vector)=(0,0,0,0)
+        [Toggle(_PORT_WALL)]_Mineral("港区浇筑和砌体",Float)=0
+        [Toggle(_PORT_IRON)]_Forge("港区型钢",Float)=0
+        [Toggle(_PORT_CASING)]_Casing("活动机件",Float)=0
+        [Toggle(_PORT_FITTING)]_Fitting("船坞铸件",Float)=0
+        [Toggle(_PORT_HAWSER)]_Hawser("捻制缆绳",Float)=0
+        [NoScaleOffset]_VaultSun("封存塔 · 日光可见度",2D)="white"{}
+        [Toggle(_PORT_VAULT)]_Vault("封存塔与黑闸",Float)=0
+        [Enum(Base,0,Marine,1,Mill,2,Vault,3)]_CastArea("分区（原表面 海堤 厂区 塔区）",Float)=0
         _Form("模板缝",Range(0,1))=0
         _FormSize("模板宽 高 缝宽（米）",Vector)=(2.4,1.2,.018,0)
     }
@@ -41,16 +57,24 @@ Shader "DarkWoods/HypnosRuins/Surface"
     TEXTURE2D(_BaseMap);SAMPLER(sampler_BaseMap);
     TEXTURE2D(_BumpMap);SAMPLER(sampler_BumpMap);
     TEXTURE2D(_NoiseMap);
+    TEXTURE2D(_LayerC); TEXTURE2D(_LayerNR); TEXTURE2D(_FinishNR);
+    TEXTURE2D(_VaultSun);
+    TEXTURE2D(_BrickC); TEXTURE2D(_BrickNR);
+    TEXTURE2D(_OldIronNR); TEXTURE2D(_GrainNR);
     CBUFFER_START(UnityPerMaterial)
     float4 _BaseMap_ST;
     half4 _BaseColor,_EmissionColor;
     half _BumpScale,_Smoothness,_Metallic,_Desat,_Contrast,_Vary,_Streak,_Moss,_Damp,_Wet,_Cutoff,_VC;
     float _Tile;
-    float4 _FormSize;
-    half _Form,_HullSteel;
+    float4 _FormSize,_Finish;
+    float _Mineral,_Forge,_Casing,_Fitting,_Hawser,_Vault;
+    half _Form,_HullSteel,_CastArea;
     float _Cull,_AlphaTest,_Triplanar,_HazeRelief;
     float _PortLayer, _PortSrc, _PortDst, _PortWrite;
     CBUFFER_END
+    #include "../Furnace/PortFinish.hlsl"
+    #include "../Furnace/Fittings.hlsl"
+    #include "../BlackTower/Seal.hlsl"
     #define NZ(p) SAMPLE_TEXTURE2D(_NoiseMap,sampler_LinearRepeat,p)
 
     struct RuinA{float4 pos:POSITION;float3 n:NORMAL;float4 t:TANGENT;float2 uv:TEXCOORD0;half4 col:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID};
@@ -165,7 +189,7 @@ Shader "DarkWoods/HypnosRuins/Surface"
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
-            #pragma shader_feature_local_fragment _ _PORT_FACADES _PORT_OVERLAY _PORT_SHIP
+            #pragma shader_feature_local_fragment _ _PORT_FACADES _PORT_OVERLAY _PORT_SHIP _PORT_WALL _PORT_IRON _PORT_CASING _PORT_FITTING _PORT_HAWSER _PORT_VAULT
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
@@ -184,11 +208,29 @@ Shader "DarkWoods/HypnosRuins/Surface"
             half4 frag(RuinV i,bool front:SV_IsFrontFace):SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
+                // MSAA 在极细三角形的像素中心可能外插出负的顶点遮蔽，随后被间接光补偿放大。
+                i.col=saturate(i.col);
                 #ifdef LOD_FADE_CROSSFADE
                 LODFadeCrossFade(i.cs);
                 #endif
                 half3 ng=normalize(i.n);if(!front)ng=-ng;
-                half4 c;half3 n;
+                half3 n=ng;
+                SurfaceData s=(SurfaceData)0;
+                half coverage=1;
+                #if defined(_PORT_WALL)
+                MillWall(i,ng,s,n);
+                #elif defined(_PORT_IRON)
+                MillMetal(i,ng,s,n);
+                #elif defined(_PORT_CASING)
+                MillCasing(i,ng,s,n);
+                #elif defined(_PORT_FITTING)
+                HarbourFitting(i,ng,s,n);
+                #elif defined(_PORT_HAWSER)
+                HarbourHawser(i,ng,s,n);
+                #elif defined(_PORT_VAULT)
+                VaultSurface(i,ng,s,n);
+                #else
+                half4 c;
                 RuinBase(i,ng,c,n);
                 #ifdef _ALPHATEST_ON
                 clip(c.a-_Cutoff);
@@ -237,12 +279,50 @@ Shader "DarkWoods/HypnosRuins/Surface"
                 half wet=_Wet*saturate(up*1.2-.2)*smoothstep(.42,.62,big.r*.6+mid.r*.5)+foot*.25;
                 a*=lerp(1,.58,saturate(wet));
                 n=normalize(lerp(n,ng,saturate(wet)*.8));
-                SurfaceData s=(SurfaceData)0;
                 s.albedo=a;s.alpha=1;s.occlusion=lerp(.55,1,i.col.r);
                 s.metallic=_Metallic*(1-moss);
                 s.smoothness=lerp(_Smoothness*(.55+.9*tone)*(1-moss),.86,saturate(wet*.95));
                 s.emission=_EmissionColor.rgb*c.rgb;
-                half coverage=1;
+                #if !defined(_PORT_OVERLAY) && !defined(_PORT_FACADES)
+                // 保留旧设备 UV 的油漆、压边和色标。局部钢基裸露时才出现窄高光。
+                float3 u,v;
+                half3 on=normalize(TransformWorldToObjectNormal(ng));
+                float2 q=MillPlane(i.os,on,u,v);
+                float3 origin=TransformObjectToWorld(float3(0,0,0));
+                float2 uv=q*.843+frac(origin.xz*.091);
+                half4 scale=PORT_SAMPLE(_OldIronNR,uv);
+                half4 aggregate=PORT_SAMPLE(_GrainNR,q*.469+.18);
+                half conductor=saturate((_Metallic-.024)*4.76);
+                half4 micro=lerp(aggregate,scale,conductor);
+                half dry=(1-saturate(wet+moss))*(1-saturate(Lum(_EmissionColor.rgb)));
+                half iron=scale.a*conductor*dry;
+                half nick=saturate(.615+.54*iron+.13*(mid.a-.5));
+                s.metallic=saturate(s.metallic*nick+.51*iron);
+                s.smoothness=clamp(s.smoothness+dry*((.765-micro.b)*.575+.13*iron),.025,.913);
+                half2 slope=(micro.rg-.5)*lerp(.796,1.12,conductor)*dry;
+                half3 normal=MillNormal(on,u,v,slope);
+                half3 bump=TransformObjectToWorldNormal(normal)-ng;
+                n=normalize(n+bump);
+                UNITY_BRANCH if(_Finish.w>.5h)
+                {
+                    // 只给老式储罐补以前翻修的底漆。世界坐标分布避免相邻两罐锈斑重样。
+                    float2 panel=float2(along,p.y);
+                    half4 paint=NZ(panel*.356+p.xz*.115);
+                    half4 scratch=NZ(panel*float2(1.31,.69));
+                    half4 patch=PORT_SAMPLE(_LayerNR,panel*.694);
+                    half3 zinc=PORT_SAMPLE(_LayerC,panel*.694).rgb;
+                    half mask=.45*paint.a+.25*mid.r+.172*scratch.g+.128*fine.a;
+                    half band=smoothstep(.32,.47,p.y)*(1-smoothstep(4.44,4.72,p.y));
+                    half veil=smoothstep(.444,.59,mask+.124*band-.08*streak);
+                    half3 pigment=lerp(half3(.295,.435,.443),half3(.685,.595,.412),smoothstep(.33,.684,big.a));
+                    half strip=(1-smoothstep(.068,.089,abs(p.y-2.08)))*smoothstep(.41,.59,mask);
+                    pigment=lerp(pigment,half3(.971,.706,.262),strip);
+                    half3 enamel=zinc*pigment*(1-.33*streak-.19*foot);
+                    s.albedo=lerp(s.albedo,enamel,veil*.823);
+                    s.smoothness=lerp(s.smoothness,clamp(1-patch.b+.13,.21,.58),veil);
+                    s.metallic=lerp(s.metallic,.061+.71*patch.a,veil);
+                }
+                #endif
                 #ifdef _PORT_OVERLAY
                 {
                     coverage=saturate(c.a*_BaseColor.a);
@@ -266,13 +346,22 @@ Shader "DarkWoods/HypnosRuins/Surface"
                     }
                 }
                 #endif
+                #endif
                 InputData d=RuinInput(i,n);
                 #ifdef RUIN_DBUFFER
                 ApplyDecalToSurfaceData(i.cs,s,d);
                 #endif
                 RuinEnclose(s,d);
                 half4 o=UniversalFragmentPBR(d,s);
-                half4 air=RuinHaze(i.ws,1.0-_HazeRelief);
+                #if defined(_PORT_VAULT)
+                o.rgb=max(0,o.rgb-VaultOccludedSun(i,d,s));
+                #endif
+                float relief=_HazeRelief;
+                #if defined(_PORT_VAULT)
+                // 塔座、门楼与街区共用近地层。只在上部空气稀薄处逐渐放开塔身轮廓。
+                relief=min(relief,.76*smoothstep(7.,219.,i.ws.y));
+                #endif
+                half4 air=RuinHaze(i.ws,1.-relief);
                 o.rgb=lerp(air.rgb,o.rgb,air.a);
                 return half4(o.rgb,coverage);
             }

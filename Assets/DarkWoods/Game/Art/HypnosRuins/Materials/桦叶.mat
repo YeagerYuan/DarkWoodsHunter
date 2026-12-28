@@ -40,21 +40,24 @@ Material:
     m_Floats:
     - _AlphaTest: 1
     - _Blade: 0
-    - _Contrast: 1
+    - _Contrast: 1.023
     - _Cull: 0
     - _Cutoff: 0.36
-    - _Desat: 0.5
-    - _Round: 0.7
+    - _Desat: 0.339
+    - _MatteBlade: 0
+    - _Pendant: 0
+    - _Round: 0.43
+    - _Sprout: 0
     - _Sway: 0.08
     - _SwayFrom: 2
     - _SwayRange: 12
-    - _Trans: 0.75
+    - _Trans: 0.663
     - _UpBias: 0
-    - _Vary: 0.35
+    - _Vary: 0.451
     m_Colors:
-    - _BaseColor: {r: 0.52, g: 0.6, b: 0.44, a: 1}
+    - _BaseColor: {r: 0.47, g: 0.506, b: 0.411, a: 1}
     - _Center: {r: 0, g: 0, b: 0, a: 0}
     - _RootColor: {r: 0.03, g: 0.04, b: 0.015, a: 1}
-    - _TransColor: {r: 0.4, g: 0.47, b: 0.2, a: 1}
+    - _TransColor: {r: 0.568, g: 0.635, b: 0.365, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

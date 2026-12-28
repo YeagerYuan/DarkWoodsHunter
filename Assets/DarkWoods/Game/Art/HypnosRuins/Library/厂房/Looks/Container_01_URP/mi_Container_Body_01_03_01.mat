@@ -60,6 +60,14 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _BrickC:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BrickNR:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BumpMap:
         m_Texture: {fileID: 2800000, guid: abc00000000011442583639804660885, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -84,6 +92,14 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _FinishNR:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrainNR:
+        m_Texture: {fileID: 2800000, guid: 6c33290b7bc17483e8e439c7098b8997, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _HeightMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -94,6 +110,14 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _IridescenceThicknessMap:
         m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerC:
+        m_Texture: {fileID: 2800000, guid: 56dc893ab9fe440c4acd09e5aa57baff, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerNR:
+        m_Texture: {fileID: 2800000, guid: 2ed0aea9ed0094c73beb8db7e742495f, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
@@ -118,6 +142,10 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
         m_Texture: {fileID: 2800000, guid: abc00000000012647090995972521564, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OldIronNR:
+        m_Texture: {fileID: 2800000, guid: bbbc5c60c2e394c04848c08535f18244, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:
@@ -227,7 +255,10 @@ Material:
     - _EnableGeometricSpecularAA: 0
     - _EnergyConservingSpecularColor: 1
     - _ExcludeFromTUAndAA: 0
+    - _Facade: 0
+    - _Forge: 0
     - _Form: 0
+    - _HazeRelief: 0
     - _HeightAmplitude: 0.02
     - _HeightCenter: 0.5
     - _HeightMapParametrization: 0
@@ -237,6 +268,7 @@ Material:
     - _HeightPoMAmplitude: 2
     - _HeightTessAmplitude: 2
     - _HeightTessCenter: 0.5
+    - _HullSteel: 0
     - _InvTilingScale: 1
     - _Ior: 1.5
     - _IridescenceMask: 1
@@ -244,9 +276,10 @@ Material:
     - _LinkDetailsWithBase: 1
     - _MaterialID: 1
     - _MaterialTypeMask: 2
-    - _Metallic: 0.3
+    - _Metallic: 0.167
     - _MetallicRemapMax: 0
     - _MetallicRemapMin: 0
+    - _Mineral: 0
     - _Moss: 0.12
     - _NormalMapSpace: 0
     - _NormalScale: 1
@@ -257,6 +290,10 @@ Material:
     - _PPDPrimitiveLength: 1
     - _PPDPrimitiveWidth: 1
     - _PerPixelSorting: 0
+    - _PortDst: 0
+    - _PortLayer: 0
+    - _PortSrc: 1
+    - _PortWrite: 1
     - _QueueControl: 1
     - _QueueOffset: 0
     - _RayTracing: 0
@@ -282,7 +319,7 @@ Material:
     - _StencilWriteMaskDistortionVec: 4
     - _StencilWriteMaskGBuffer: 15
     - _StencilWriteMaskMV: 41
-    - _Streak: 0.2
+    - _Streak: 0.446
     - _SubsurfaceMask: 1
     - _SupportDecals: 1
     - _Surface: 0
@@ -315,7 +352,7 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - Color_B058D3E1: {r: 1, g: 1, b: 1, a: 0}
-    - _BaseColor: {r: 1, g: 0.96, b: 0.88, a: 1}
+    - _BaseColor: {r: 0.935, g: 0.961, b: 0.926, a: 1}
     - _BaseColorMap_MipInfo: {r: 0, g: 0, b: 0, a: 0}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _DiffusionProfileAsset: {r: 0, g: 0, b: 0, a: 0}
@@ -323,6 +360,7 @@ Material:
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _EmissiveColor: {r: 0, g: 0, b: 0, a: 1}
     - _EmissiveColorLDR: {r: 0, g: 0, b: 0, a: 1}
+    - _Finish: {r: 0, g: 0, b: 0, a: 1}
     - _FormSize: {r: 2.4, g: 1.2, b: 0.018, a: 0}
     - _InvPrimScale: {r: 1, g: 1, b: 0, a: 0}
     - _IridescenceThicknessRemap: {r: 0, g: 1, b: 0, a: 0}

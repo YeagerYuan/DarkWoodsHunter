@@ -119,10 +119,11 @@ namespace DarkWoods
         {
             ResolveWeaponHit(hit, color, false, settings, settings.damage, traveled);
         }
-        internal void RecordFusionDamage(Monster enemy, float oldHealth, Color tint)
+        internal void RecordFusionDamage(Monster enemy, float oldHealth, Color tint, Vector3 contact)
         {
             float dealt = oldHealth - enemy.health;
             if (dealt <= 0) return;
+            ReportDamage(enemy.transform, contact, dealt, false, enemy.health <= 0);
             attackTime = Time.time; critical = false; confirmed = true;
             contactPoint = enemy.transform.position; damageDealt += dealt;
             recent.Enqueue((Time.time, dealt));

@@ -93,7 +93,43 @@ namespace DarkWoods
         int shipStage;
         internal bool ShipBattle => active?.编号=="P2W" || (Met("P2W") && !Met("P2") && shipStage!=0);
         internal bool Met(string id)=>string.IsNullOrEmpty(id)||done.Contains(id);
+        // 场景可只替换打印机外壳。未指定的关卡沿用设备导入时的涂装。
+        [HideInInspector] public Material 打印机原漆, 打印机海蓝漆, 打印机灰绿漆;
+        [HideInInspector] public Mesh 记忆体机柜;
+
+        [Serializable]
+        public struct SignalFinish
+        {
+            public Material 原材质, 港区材质;
+        }
+        [HideInInspector] public SignalFinish[] 中枢外壳;
+
+        // T20 在 TrafficNexus.Awake 内装配。只换本关登记的机壳，不碰灯镜和战斗状态。
+        void DressSignalTower()
+        {
+            if (中枢外壳 == null || 中枢外壳.Length == 0 || !TryGetComponent<PortDistrict>(out var district)
+                || !district.路口 || !district.路口.机体) return;
+            var slots = new List<Material>();
+            foreach (var shell in district.路口.机体.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (!shell.enabled) continue;
+                shell.GetSharedMaterials(slots);
+                bool changed = false;
+                for (int i = 0; i < slots.Count; i++)
+                    foreach (var pair in 中枢外壳)
+                    {
+                        if (!pair.原材质 || slots[i] != pair.原材质 || !pair.港区材质) continue;
+                        slots[i] = pair.港区材质;
+                        changed = true;
+                        break;
+                    }
+                if (changed) shell.SetSharedMaterials(slots);
+            }
+        }
+
         [Header("港区镜头")]
+        [Tooltip("场景相机可见距离（米）。正式港区需覆盖南端至封存塔塔冠的最长斜距。")]
+        [Min(100)] public float 远景距离=505f;
         [Tooltip("仅调整本关的战斗相机。关闭后沿用通用战斗后处理。")]
         public bool 港区调色=true;
         [Tooltip("桌面端在单相机上平滑远处标牌、格栅和反光。关闭时使用高质量 SMAA。")]
@@ -145,8 +181,9 @@ namespace DarkWoods
             HypnosTransit.Restore(this,hero);
             RestoreTokens();
             SetUpBossRoute();
+            DressSignalTower();
             hero.eye.clearFlags=CameraClearFlags.Skybox;
-            hero.eye.farClipPlane=505f;
+            hero.eye.farClipPlane=远景距离;
             ApplyLook();
             foreach(var c in 开关)
                 if(c.门 && Met(c.编号) && !c.门.HasOpened)c.门.TryOpen(c.门.颜色);

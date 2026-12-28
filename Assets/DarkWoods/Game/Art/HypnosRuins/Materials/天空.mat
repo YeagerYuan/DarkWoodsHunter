@@ -29,12 +29,12 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Cover: 0.62
-    - _Exposure: 1
+    - _Cover: 0.536
+    - _Exposure: 1.05
     m_Colors:
-    - _Cloud: {r: 1.38, g: 1.44, b: 1.34, a: 1}
-    - _CloudDark: {r: 0.48, g: 0.59, b: 0.6, a: 1}
-    - _Mid: {r: 0.78, g: 0.9, b: 0.87, a: 1}
-    - _Top: {r: 0.38, g: 0.51, b: 0.54, a: 1}
+    - _Cloud: {r: 1.474, g: 1.423, b: 1.353, a: 1}
+    - _CloudDark: {r: 0.454, g: 0.569, b: 0.657, a: 1}
+    - _Mid: {r: 0.759, g: 0.847, b: 0.931, a: 1}
+    - _Top: {r: 0.374, g: 0.519, b: 0.662, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

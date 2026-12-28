@@ -351,7 +351,7 @@ namespace DarkWoods
             Health=Mathf.Max(配置.Remaining(PhaseIndex+1),Health-dealt);
             int previousPhase=PhaseIndex;
             PhaseIndex=配置.SelectPhase(Health);
-            h.RecordNexusHit(dealt,true,hitPoint);
+            h.RecordNexusHit(dealt,true,hitPoint,机体,Health<=0);
             if(Health<=0){h.kills++;End(true);BossSpeech.Defeated(BossSpeaker.交通中枢);}
             else if(PhaseIndex!=previousPhase){ClearTraffic(true);ResetShell(true);Yellow(false);}
         }

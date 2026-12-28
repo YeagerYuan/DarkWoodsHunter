@@ -82,7 +82,19 @@ namespace DarkWoods
             }
             else if(类型==Role.武器拾取){var rack=GetComponent<SampleProp>();if(rack)p.PickupSample(rack.武器类型);}
         }
-        float targetHP=100; public bool TargetHit(float damage){if(类型!=Role.靶子||targetHP<=0)return false;targetHP-=damage;if(targetHP<=0){foreach(var r in GetComponentsInChildren<Renderer>())r.enabled=false;foreach(var c in GetComponentsInChildren<Collider>())c.enabled=false;Invoke(nameof(ResetTarget),1.5f);return true;}return false;}
+        float targetHP=100;
+        public bool TargetHit(float damage) => TargetHit(damage,null,default);
+        internal bool TargetHit(float damage,Hunter source,Vector3 point)
+        {
+            if(类型!=Role.靶子||targetHP<=0)return false;
+            if(source)source.ReportDamage(transform,point,Mathf.Min(damage,targetHP),false,damage>=targetHP);
+            targetHP-=damage;
+            if(targetHP>0)return false;
+            foreach(var r in GetComponentsInChildren<Renderer>())r.enabled=false;
+            foreach(var c in GetComponentsInChildren<Collider>())c.enabled=false;
+            Invoke(nameof(ResetTarget),1.5f);
+            return true;
+        }
         void ResetTarget(){targetHP=100;foreach(var r in GetComponentsInChildren<Renderer>())r.enabled=true;foreach(var c in GetComponentsInChildren<Collider>())c.enabled=true;}
         bool alarm;int oldColor=-1;
         public void Alarm(bool on,int color){if(类型!=Role.弹射浮台 || alarm==on&&oldColor==color)return;alarm=on;oldColor=color;foreach(Transform t in transform)if(t.name.StartsWith("AlarmRail"))CombatVfx.Emission(t.GetComponent<Renderer>(),on?Effects.Polar(color):new Color(.05f,.55f,.48f),on?8:1.2f);}

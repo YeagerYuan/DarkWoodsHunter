@@ -13,6 +13,8 @@ Shader "DarkWoods/HypnosRuins/DockSteel"
         [NoScaleOffset]_Hull("厂区旧钢", 2D) = "gray"{}
         [NoScaleOffset]_Oak("实木纹理", 2D) = "gray"{}
         [NoScaleOffset]_Crust("盐壳纹理", 2D) = "gray"{}
+        [NonModifiableTextureData][NoScaleOffset]_OldIronNR("裸钢法线与粗糙度、金属度",2D)="gray"{}
+        [NonModifiableTextureData][NoScaleOffset]_GrainNR("断口法线与粗糙度",2D)="gray"{}
         _Shelter("积尘 · 油垢 · 苔藓 · 底缘", Vector) = (.40,.38,.33,.55)
         _Placement("底面 · 高度 · 随动 · 纹理偏移", Vector) = (0,1,0,0)
         _Washdown("甲板冲洗", Range(0,1)) = 0
@@ -29,6 +31,7 @@ Shader "DarkWoods/HypnosRuins/DockSteel"
     TEXTURE2D(_Hull);
     TEXTURE2D(_Oak);
     TEXTURE2D(_Crust);
+    TEXTURE2D(_OldIronNR); TEXTURE2D(_GrainNR);
     TEXTURE2D(_Plate);
     TEXTURE2D(_Linen);
     TEXTURE2D(_Masonry);
@@ -86,6 +89,7 @@ Shader "DarkWoods/HypnosRuins/DockSteel"
             #pragma instancing_options renderinglayer
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
             #define NOISE(x) SAMPLE_TEXTURE2D(_NoiseMap,sampler_LinearRepeat,x)
+            #include "../Furnace/PortRelief.hlsl"
             #include "DockFinish.hlsl"
             RuinV DockVert(Part a)
             {

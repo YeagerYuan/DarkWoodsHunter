@@ -23,6 +23,26 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _Aging:
+        m_Texture: {fileID: 2800000, guid: bb663496e9594fea8796cc99b4b0a139, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Crushed:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Crust:
+        m_Texture: {fileID: 2800000, guid: 808bd93536b67435fbb96fc902c13e59, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrainNR:
+        m_Texture: {fileID: 2800000, guid: 6c33290b7bc17483e8e439c7098b8997, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Hull:
+        m_Texture: {fileID: 2800000, guid: 275deea7d951bc648ae6c25455a0aa83, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _Linen:
         m_Texture: {fileID: 2800000, guid: 93f580f632ec745e3af0fd1b38c4eb9c, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -39,24 +59,16 @@ Material:
         m_Texture: {fileID: 2800000, guid: f087ca23416d84bafa34bbe4fab0dca6, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _Plate:
-        m_Texture: {fileID: 2800000, guid: 6c59272bfef1d493d96072d910b6f754, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _Aging:
-        m_Texture: {fileID: 2800000, guid: bb663496e9594fea8796cc99b4b0a139, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _Hull:
-        m_Texture: {fileID: 2800000, guid: 275deea7d951bc648ae6c25455a0aa83, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
     - _Oak:
         m_Texture: {fileID: 2800000, guid: e6f2c456beaa34f8e85da3f03882458e, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _Crust:
-        m_Texture: {fileID: 2800000, guid: 808bd93536b67435fbb96fc902c13e59, type: 3}
+    - _OldIronNR:
+        m_Texture: {fileID: 2800000, guid: bbbc5c60c2e394c04848c08535f18244, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Plate:
+        m_Texture: {fileID: 2800000, guid: 6c59272bfef1d493d96072d910b6f754, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -66,9 +78,10 @@ Material:
     - _Relief: 1.04
     - _Runoff: 1.22
     - _Salt: 1.14
+    - _Washdown: 0
     m_Colors:
-    - _Shelter: {r: 0.24, g: 0.41, b: 0.25, a: 0.98}
-    - _Placement: {r: 0.0, g: 2.207, b: 0, a: 0.61766}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _Placement: {r: 0, g: 2.207, b: 0, a: 0.61766}
+    - _Shelter: {r: 0.24, g: 0.41, b: 0.25, a: 0.98}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -1,0 +1,102 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Signal_Stone
+  m_Shader: {fileID: 4800000, guid: 89390ed7cb6c246f0803f5d863854e8f, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _PORT_WALL
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: ba76584675e6447a791ebb8a53507dce, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BrickC:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BrickNR:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _FinishNR:
+        m_Texture: {fileID: 2800000, guid: 297d0013af60843f3b132829202d2d37, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrainNR:
+        m_Texture: {fileID: 2800000, guid: 6c33290b7bc17483e8e439c7098b8997, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerC:
+        m_Texture: {fileID: 2800000, guid: b410d60d774d849e195e73d312755441, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerNR:
+        m_Texture: {fileID: 2800000, guid: 11c47c1601a104c258eeedec5b2df01d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NoiseMap:
+        m_Texture: {fileID: 2800000, guid: f087ca23416d84bafa34bbe4fab0dca6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OldIronNR:
+        m_Texture: {fileID: 2800000, guid: bbbc5c60c2e394c04848c08535f18244, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlphaTest: 0
+    - _BumpScale: 0.542
+    - _Casing: 0
+    - _Contrast: 1
+    - _Cull: 2
+    - _Cutoff: 0.4
+    - _Damp: 0
+    - _Desat: 0
+    - _Facade: 0
+    - _Forge: 0
+    - _Form: 0.713
+    - _HazeRelief: 0
+    - _HullSteel: 0
+    - _Metallic: 0
+    - _Mineral: 1
+    - _Moss: 0.09
+    - _PortDst: 0
+    - _PortLayer: 0
+    - _PortSrc: 1
+    - _PortWrite: 1
+    - _Smoothness: 0.12
+    - _Streak: 0.72
+    - _Tile: 0.3
+    - _Triplanar: 0
+    - _VC: 0
+    - _Vary: 0.573
+    - _Wet: 0
+    m_Colors:
+    - _BaseColor: {r: 0.904352, g: 0.922288, b: 0.944, a: 1}
+    - _EmissionColor: {r: 0, g: 0, b: 0, a: 0}
+    - _Finish: {r: 0, g: 0, b: 0, a: -7.65}
+    - _FormSize: {r: 2.394, g: 1.913, b: 0.01, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -25,11 +25,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 7b533adc8d8ac41dab17a7ed283e5a7f, type: 3}
+        m_Texture: {fileID: 2800000, guid: bfc06209419dc414d8c978f62849f2ca, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: cc6e938dde7c44f129c77ab123816e55, type: 3}
+        m_Texture: {fileID: 2800000, guid: 89720f863696840c0b632f77aa6a42bc, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _NoiseMap:
@@ -42,19 +42,22 @@ Material:
     - _Blade: 0
     - _Contrast: 1
     - _Cull: 0
-    - _Cutoff: 0.36
-    - _Desat: 0.28
+    - _Cutoff: 0.347
+    - _Desat: 0.375
+    - _MatteBlade: 0
+    - _Pendant: 1
     - _Round: 0.1
-    - _Sway: 0.012
+    - _Sprout: 0
+    - _Sway: 0.037
     - _SwayFrom: -6
     - _SwayRange: 1
-    - _Trans: 0.75
-    - _UpBias: 0
-    - _Vary: 0.35
+    - _Trans: 0.568
+    - _UpBias: 0.085
+    - _Vary: 0.529
     m_Colors:
-    - _BaseColor: {r: 1.18, g: 1.28, b: 0.86, a: 1}
+    - _BaseColor: {r: 0.779, g: 0.871, b: 0.736, a: 1}
     - _Center: {r: 0, g: 0, b: 0, a: 0}
     - _RootColor: {r: 0.03, g: 0.04, b: 0.015, a: 1}
-    - _TransColor: {r: 0.6, g: 0.66, b: 0.25, a: 1}
+    - _TransColor: {r: 0.594, g: 0.652, b: 0.357, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -228,7 +228,12 @@ namespace DarkWoods
             Show(settings, h.tuning); Show(wheel, h.wheel);
             bool visible = !(h.dev && (h.dev.HideHud || h.dev.Popup));
             if (studioHud != null) UpdateStudioHUD(visible);
-            else Show(battle, visible && !h.bag && !h.tuning && !h.wheel && !h.map);
+            else
+            {
+                bool playing = visible && !h.bag && !h.tuning && !h.wheel && !h.map;
+                Show(battle, playing);
+                DrawCombatNumbers(playing && !hidden && !h.Driving);
+            }
             if (h.bag && !wasBag) { packNotice = ""; RefreshPack(); }
             if (!h.bag && wasBag) { lastClicked = null; EndDrag(); ClearFocus(); }
             wasBag = h.bag; wasTuning = h.tuning;

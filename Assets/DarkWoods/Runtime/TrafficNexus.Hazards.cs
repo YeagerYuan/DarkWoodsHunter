@@ -199,7 +199,7 @@ namespace DarkWoods
                     h.Notice(tip);
                     return true;
                 }
-                h.RecordNexusHit(Mathf.Min(damage,a.life),false,hit.point);
+                h.RecordNexusHit(Mathf.Min(damage,a.life),false,hit.point,a.root.transform,damage>=a.life);
                 a.life-=damage;
                 if(a.life<=0)
                 {
@@ -219,7 +219,7 @@ namespace DarkWoods
                 var a=moving[i];
                 if((a.root.transform.position - center).sqrMagnitude > sq) continue;
                 any = true;
-                h.RecordNexusHit(Mathf.Min(damage,a.life),false,a.root.transform.position);
+                h.RecordNexusHit(Mathf.Min(damage,a.life),false,a.root.transform.position,a.root.transform,damage>=a.life);
                 a.life -= damage;
                 if(a.life <= 0)
                 {

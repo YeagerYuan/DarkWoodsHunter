@@ -125,7 +125,12 @@ public static class NyxPlayCheck
             H.pack.Add(keys[2],1,true);
             key=UnityEngine.InputSystem.Key.F;yield return null;key=0;yield return null;
             Check(gate.Playing && keys.All(k=>!H.pack.items.Any(stack=>stack.kind==k)),"F removes three keys exactly once");
-            Check(gate.左闸.Find("ForgeL") && gate.右闸.Find("ForgeR"),"port foundry door leaves");
+            // 正式港的黑色双闸和升降梁由场景实例覆盖，检查实际渲染网格。
+            bool GateMesh(Transform parent,string mesh) => parent.GetComponentsInChildren<MeshFilter>()
+                .Any(m => m.sharedMesh && m.sharedMesh.name == mesh &&
+                    m.TryGetComponent<MeshRenderer>(out var renderer) && renderer.enabled);
+            Check(GateMesh(gate.左闸,"Gate_Left") && GateMesh(gate.右闸,"Gate_Right") &&
+                GateMesh(gate.锁盘,"Gate_Rack"),"black tower door leaves and core rack");
             var seats=gate.信物.Select(t=>t.localPosition).ToArray();
             for(int i=0;i<320 && gate && gate.Playing && gate.右闸.localPosition.x<4.7f;i++)yield return null;
             Check(gate && gate.信物.Length==3 && gate.信物.Select((t,i)=>t.gameObject.activeSelf &&

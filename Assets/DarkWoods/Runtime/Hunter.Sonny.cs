@@ -16,7 +16,7 @@ namespace DarkWoods
             waitingForReply=true;
             savedReplyFov=eye.fieldOfView;
             eye.fieldOfView=BaseFov;
-            // Includes the first-person rig, outgoing weapon, dressing and preview body.
+            // Includes the first-person rig, outgoing weapon, injector and preview body.
             foreach(var renderer in GetComponentsInChildren<Renderer>(true))
             {
                 if(renderer.forceRenderingOff)continue;

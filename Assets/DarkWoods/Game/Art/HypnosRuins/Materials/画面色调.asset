@@ -15,12 +15,96 @@ MonoBehaviour:
   active: 1
   shadows:
     m_OverrideState: 1
-    m_Value: {r: 0.45, g: 0.485, b: 0.55, a: 1}
+    m_Value: {r: 0.463, g: 0.497, b: 0.54, a: 1}
   highlights:
     m_OverrideState: 1
-    m_Value: {r: 0.515, g: 0.52, b: 0.475, a: 1}
+    m_Value: {r: 0.542, g: 0.514, b: 0.482, a: 1}
   balance:
     m_OverrideState: 1
+    m_Value: -5
+--- !u!114 &-6902258390982457459
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 558a8e2b6826cf840aae193990ba9f2e, type: 3}
+  m_Name: ShadowsMidtonesHighlights
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights
+  active: 1
+  shadows:
+    m_OverrideState: 1
+    m_Value: {x: 0.985, y: 1, z: 0.997, w: 0.11}
+  midtones:
+    m_OverrideState: 1
+    m_Value: {x: 1, y: 0.999, z: 0.997, w: 0.003}
+  highlights:
+    m_OverrideState: 1
+    m_Value: {x: 1, y: 0.997, z: 0.992, w: 0.008}
+  shadowsStart:
+    m_OverrideState: 1
+    m_Value: 0.037
+  shadowsEnd:
+    m_OverrideState: 1
+    m_Value: 0.292
+  highlightsStart:
+    m_OverrideState: 1
+    m_Value: 0.516
+  highlightsEnd:
+    m_OverrideState: 1
+    m_Value: 1.041
+--- !u!114 &-6850185528151030420
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b2db86121404754db890f4c8dfe81b2, type: 3}
+  m_Name: Bloom
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.Bloom
+  active: 1
+  skipIterations:
+    m_OverrideState: 0
+    m_Value: 1
+  threshold:
+    m_OverrideState: 1
+    m_Value: 1.18
+  intensity:
+    m_OverrideState: 1
+    m_Value: 0.321
+  scatter:
+    m_OverrideState: 1
+    m_Value: 0.648
+  clamp:
+    m_OverrideState: 0
+    m_Value: 65472
+  tint:
+    m_OverrideState: 0
+    m_Value: {r: 1, g: 1, b: 1, a: 1}
+  highQualityFiltering:
+    m_OverrideState: 1
+    m_Value: 1
+  filter:
+    m_OverrideState: 0
+    m_Value: 0
+  downscale:
+    m_OverrideState: 0
+    m_Value: 0
+  maxIterations:
+    m_OverrideState: 0
+    m_Value: 6
+  dirtTexture:
+    m_OverrideState: 0
+    m_Value: {fileID: 0}
+    dimension: 1
+  dirtIntensity:
+    m_OverrideState: 0
     m_Value: 0
 --- !u!114 &-6547463105329110363
 MonoBehaviour:
@@ -37,10 +121,10 @@ MonoBehaviour:
   active: 1
   temperature:
     m_OverrideState: 1
-    m_Value: -6
+    m_Value: -2
   tint:
     m_OverrideState: 1
-    m_Value: -5
+    m_Value: 2
 --- !u!114 &-404245759227125584
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -56,16 +140,16 @@ MonoBehaviour:
   active: 1
   color:
     m_OverrideState: 1
-    m_Value: {r: 0.05, g: 0.07, b: 0.06, a: 1}
+    m_Value: {r: 0.038, g: 0.046, b: 0.059, a: 1}
   center:
     m_OverrideState: 1
     m_Value: {x: 0.5, y: 0.5}
   intensity:
     m_OverrideState: 1
-    m_Value: 0.2
+    m_Value: 0.128
   smoothness:
     m_OverrideState: 1
-    m_Value: 0.55
+    m_Value: 0.517
   rounded:
     m_OverrideState: 1
     m_Value: 0
@@ -85,3 +169,5 @@ MonoBehaviour:
   - {fileID: -6547463105329110363}
   - {fileID: -8294551740593718044}
   - {fileID: -404245759227125584}
+  - {fileID: -6902258390982457459}
+  - {fileID: -6850185528151030420}

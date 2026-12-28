@@ -326,9 +326,7 @@ namespace DarkWoods.Studio
                     Sample(Steps,timedDraw?1+36*h.StudioDraw:Mathf.Min(37,1+f));
                     break;
                 case Motion.Heal:
-                    float duration=Mathf.Max(.1f,h.balance.治疗时间);
-                    float used=duration*h.HealFraction,remaining=duration-used;
-                    Sample(Steps,remaining<.5f ? 381-72*remaining : 309+Mathf.Min(23,used*71));
+                    Sample(Base,1+Mathf.Repeat(age*22,38));
                     break;
                 case Motion.Guard:
                 case Motion.Lower:

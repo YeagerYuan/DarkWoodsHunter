@@ -12,7 +12,7 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
-  - _TRIPLANAR
+  - _PORT_WALL
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -25,40 +25,77 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 1563b55d7014543dfb5b38d00bb6ae00, type: 3}
+        m_Texture: {fileID: 2800000, guid: ba76584675e6447a791ebb8a53507dce, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BrickC:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BrickNR:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
         m_Texture: {fileID: 2800000, guid: 85c4adc66b4204591a9a50f09fe4c2cd, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _FinishNR:
+        m_Texture: {fileID: 2800000, guid: 297d0013af60843f3b132829202d2d37, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrainNR:
+        m_Texture: {fileID: 2800000, guid: 6c33290b7bc17483e8e439c7098b8997, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerC:
+        m_Texture: {fileID: 2800000, guid: b410d60d774d849e195e73d312755441, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerNR:
+        m_Texture: {fileID: 2800000, guid: 11c47c1601a104c258eeedec5b2df01d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _NoiseMap:
         m_Texture: {fileID: 2800000, guid: f087ca23416d84bafa34bbe4fab0dca6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OldIronNR:
+        m_Texture: {fileID: 2800000, guid: bbbc5c60c2e394c04848c08535f18244, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _AlphaTest: 0
-    - _BumpScale: 1.2
+    - _BumpScale: 0.613
     - _Contrast: 1
     - _Cull: 2
     - _Cutoff: 0.4
-    - _Damp: 0.6
+    - _Damp: 0.695
     - _Desat: 0.4
-    - _Form: 0.35
+    - _Facade: 0
+    - _Forge: 0
+    - _Form: 0.225
     - _HazeRelief: 0.58
+    - _HullSteel: 0
     - _Metallic: 0
-    - _Moss: 0.5
+    - _Mineral: 1
+    - _Moss: 0.309
+    - _PortDst: 0
+    - _PortLayer: 0
+    - _PortSrc: 1
+    - _PortWrite: 1
     - _Smoothness: 0.2
-    - _Streak: 0.6
+    - _Streak: 0.58
     - _Tile: 0.24
-    - _Triplanar: 1
+    - _Triplanar: 0
     - _VC: 0
-    - _Vary: 0.5
+    - _Vary: 0.573
     - _Wet: 0
     m_Colors:
-    - _BaseColor: {r: 0.62, g: 0.64, b: 0.6, a: 1}
+    - _BaseColor: {r: 0.61886805, g: 0.631142, b: 0.646, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 0}
-    - _FormSize: {r: 3.6, g: 1.8, b: 0.02, a: 0}
+    - _Finish: {r: 0, g: 0, b: 0, a: 0}
+    - _FormSize: {r: 2.544, g: 1.233, b: 0.01, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

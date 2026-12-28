@@ -34,7 +34,31 @@ Material:
         m_Texture: {fileID: 2800000, guid: 61e0e56e4d9bb49699d440b429417418, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _BrickC:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BrickNR:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _FinishNR:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrainNR:
+        m_Texture: {fileID: 2800000, guid: 6c33290b7bc17483e8e439c7098b8997, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerC:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerNR:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
@@ -42,20 +66,33 @@ Material:
         m_Texture: {fileID: 2800000, guid: f087ca23416d84bafa34bbe4fab0dca6, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _OldIronNR:
+        m_Texture: {fileID: 2800000, guid: bbbc5c60c2e394c04848c08535f18244, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VaultSun:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _AlphaTest: 0
     - _BumpScale: 1
+    - _Casing: 0
     - _Contrast: 1
     - _Cull: 2
     - _Cutoff: 0.4
     - _Damp: 0.28
     - _Desat: 0
     - _Facade: 0
+    - _Fitting: 0
+    - _Forge: 0
     - _Form: 0
+    - _Hawser: 0
     - _HazeRelief: 0
     - _HullSteel: 0
     - _Metallic: 0
+    - _Mineral: 0
     - _Moss: 0.1
     - _PortDst: 10
     - _PortLayer: 2
@@ -67,10 +104,12 @@ Material:
     - _Triplanar: 0
     - _VC: 0
     - _Vary: 0.28
+    - _Vault: 0
     - _Wet: 0
     m_Colors:
     - _BaseColor: {r: 0.965, g: 0.958, b: 0.918, a: 0.92}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 0}
+    - _Finish: {r: 0, g: 0, b: 0, a: 0}
     - _FormSize: {r: 2.4, g: 1.2, b: 0.018, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
