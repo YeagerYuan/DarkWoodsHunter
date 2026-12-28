@@ -439,6 +439,7 @@ namespace DarkWoods
 
         public void Tick(bool hidden)
         {
+            if(Projecting) {PositionFilm();return;}
             if(Choosing) {ReplyMotion();return;}
             if(hidden){bot.gameObject.SetActive(false);placed=false;flight=0;return;}
             if(tutorial)Follow();
@@ -447,6 +448,7 @@ namespace DarkWoods
 
         public void Dispose()
         {
+            EndFilm();
             if(halo)Object.Destroy(halo);
             if(speech)speech.OnPreRenderText-=ApplyWhenRebuilt;
             if(bot)Object.Destroy(bot.gameObject);

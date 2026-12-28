@@ -192,6 +192,7 @@ namespace DarkWoods
         {
             // 回复期间仍允许玩家单独打开暂停菜单或调试面板。
             if (replyScore) replyScore.AllowDuringReply(!MenuOpen && !h.tuning);
+            if (MenuOpen || h.tuning) sonny?.SuspendFilm();
             if (root == null || !h.arena || h.pack == null || MenuOpen) return;
             if (h.tuning)
             {

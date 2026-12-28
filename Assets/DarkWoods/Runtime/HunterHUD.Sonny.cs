@@ -101,8 +101,9 @@ namespace DarkWoods
         }
         void EndReply()
         {
-            if (sonny == null || !sonny.Choosing) return;
-            sonny.EndChoice();
+            if (sonny == null || (!sonny.Choosing && !sonny.Projecting)) return;
+            if (sonny.Projecting) sonny.EndFilm();
+            else sonny.EndChoice();
             AudioListener.pause = savedAudioPause;
             if (replyScore) replyScore.AllowDuringReply(false);
             replyScore = null;
@@ -229,6 +230,11 @@ namespace DarkWoods
             {
                 if (!closing)
                 {
+                    if (sonny != null && sonny.Projecting)
+                    {
+                        FilmInput();
+                        return true;
+                    }
                     if (sonny != null && sonny.Choosing)
                     {
                         h.TurnForReply();
@@ -259,6 +265,7 @@ namespace DarkWoods
                 return false;
             }
             var entry = script[line].Trim();
+            if (TryStartFilm(entry)) return modal;
             if (entry.StartsWith("@"))
             {
                 var id = entry.Substring(1);
