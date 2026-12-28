@@ -217,6 +217,11 @@ namespace DarkWoods
         {
             if (HypnosTransit.TryLeave() || SpecialZoneSession.TryAbandon()) return;
             Time.timeScale = 1f; Time.fixedDeltaTime = .02f;
+            if (InCampaign && (Prologue || gameObject.scene.name == Opening.OpeningMenu.Harbour))
+            {
+                ChapterEntry.Load(gameObject.scene.name);
+                return;
+            }
             string target = gameObject.scene.path;
             if (string.IsNullOrEmpty(target)) target = gameObject.scene.name;
             SceneManager.LoadScene(target);
@@ -368,12 +373,16 @@ namespace DarkWoods
             motor.slopeLimit = Mathf.Clamp(balance.最大步行坡度, 5, 80);
             if(arena.mode==Arena.Mode.射击 && arena.射击示例本地玩家数>1){controls.devices=new UnityEngine.InputSystem.InputDevice[]{Keyboard.current,Mouse.current};}
             health=balance.生命上限;stamina=balance.体力上限;
-            bool useStartingGuns=arena.IsPolarity && !Prologue && !InStudio;
-            pack=new FieldPack(balance,Prologue,(InHarbour || InNexus || arena.Nyx)?2:0,useStartingGuns);
-            if(Prologue) slot=2;
-            else if(useStartingGuns)slot=(int)balance.开局手持武器;
-            if(InStudio) PrepareStudioPlayer();
-            lastGun=slot==2?-1:slot;
+            ChapterEntry.Arrive(this);
+            if (pack == null)
+            {
+                bool useStartingGuns=arena.IsPolarity && !Prologue && !InStudio;
+                pack=new FieldPack(balance,Prologue,(InHarbour || InNexus || arena.Nyx)?2:0,useStartingGuns);
+                if(Prologue) slot=2;
+                else if(useStartingGuns)slot=(int)balance.开局手持武器;
+                if(InStudio) PrepareStudioPlayer();
+                lastGun=slot==2?-1:slot;
+            }
             SyncGuns();
             if(arena.mode==Arena.Mode.经典靶场){magazine[0]=30;magazine[1]=12;}sensitivity=PlayerPrefs.GetFloat("DarkWoods.Mouse",1);
             audioOut=gameObject.AddComponent<AudioSource>();weaponAudio=gameObject.AddComponent<AudioSource>();weaponAudio.playOnAwake=false;weaponMount=new GameObject("第一人称装备").transform;weaponMount.SetParent(eye.transform,false);

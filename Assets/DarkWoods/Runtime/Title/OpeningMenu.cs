@@ -3,7 +3,6 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 using UnityEngine.Video;
 
 namespace DarkWoods.Opening
@@ -18,7 +17,7 @@ namespace DarkWoods.Opening
         public enum PistolStyle { 单独渲染, 融入人物剪影 }
         [HideInInspector] public PistolStyle pistolStyle=PistolStyle.单独渲染;
         public enum Page { 首页, 章节选择, 游戏设置, 退出确认 }
-        public enum ActionId { 开始游戏, 游戏设置, 退出游戏, 序章, 港区, 返回, 灵敏度, 环境音量, 语音, 分辨率, 全屏, 应用显示, 确认退出 }
+        public enum ActionId { 开始游戏, 游戏设置, 退出游戏, 序章, 港区, 返回, 灵敏度, 环境音量, 语音, 分辨率, 全屏, 应用显示, 确认退出, 新游戏, 大师模式, 普通模式, 剧情模式 }
         [Serializable] public class Entry
         {
             public ActionId action;
@@ -54,7 +53,7 @@ namespace DarkWoods.Opening
         static readonly Color ivory=new Color32(239,235,223,255),ink=new Color32(28,28,25,255), muted=new Color32(156,155,148,255);
         static readonly string[] Prefs={"DarkWoods.Mouse","DWH.Sound","DWH.Sonny"};
         readonly float[] amounts=new float[3];
-        Sheet Active=>pages[(int)Current];
+        Sheet Active=>Current==Page.章节选择 && chapterSheet!=null ? chapterSheet : pages[(int)Current];
         Vector2Int[] sizes;
         int size,drag=-1;
         bool full,started,loading;
@@ -159,6 +158,7 @@ namespace DarkWoods.Opening
             logo.gameObject.SetActive(page!=Page.游戏设置);
             for(int i=0;i<pages.Length;i++)pages[i].rect.gameObject.SetActive(i==(int)page);
             if(page==Page.游戏设置)Options();
+            if(Application.isPlaying && page==Page.章节选择)ConfigureChapters();
             Refresh();
         }
         static int Index(Entry e)=>(int)e.action-(int)ActionId.灵敏度;
@@ -200,9 +200,10 @@ namespace DarkWoods.Opening
             PlayerPrefs.Save();
             loading=true;
             Loading?.Invoke(name);
-            SceneManager.LoadScene(name);
+            if(!ChapterEntry.Load(name, pendingMode))loading=false;
         }
         void Return(){
+            if(Current==Page.章节选择 && BackFromChapters())return;
             if(Current==Page.游戏设置)PlayerPrefs.Save();
             if(Current==Page.首页)Show(Page.退出确认);
             else Show(Current==Page.退出确认?back:Page.首页);
@@ -210,7 +211,10 @@ namespace DarkWoods.Opening
         public void Press(ActionId id,int dir=1)
         {
             switch(id){
-                case ActionId.开始游戏: Show(Page.章节选择);break;
+                case ActionId.开始游戏: StartCampaign();break;
+                case ActionId.新游戏: ChooseDifficulty();break;
+                case ActionId.大师模式: case ActionId.普通模式: case ActionId.剧情模式:
+                    SelectMode(id);break;
                 case ActionId.游戏设置: Show(Page.游戏设置);break;
                 case ActionId.退出游戏: Show(Page.退出确认);break;
                 case ActionId.序章: Load(Prologue);break;

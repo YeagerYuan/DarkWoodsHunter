@@ -64,6 +64,7 @@ namespace DarkWoods
             if(fly)
             {
                 h.cinematic=true;controller.enabled=false;
+                while (PortLoadingScreen.Active) yield return null;
                 var seat=着陆点.position-pad;
                 bool aboard=接驳机.左舱门 && 接驳机.右舱门;
                 for(float t=0;t<1;t+=Time.deltaTime/5.2f)
