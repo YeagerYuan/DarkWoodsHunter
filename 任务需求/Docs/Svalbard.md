@@ -43,7 +43,9 @@
 3. 巨构关保留 6 处原探针的 GUID，另有 13 处预制体局部探针。记忆殿为 512，其余为 256。调灯或移动遮光件后在隔离副本更新受影响的反射，核对全部 19 处绑定。保留主工程的全局 URP 及港区烘焙。
 4. [遮挡数据](../../Assets/DarkWoods/Game/Scenes/新手教程关_巨构版/OcclusionCullingData.asset) 使用 13 个玩家视域和 180 个静态遮挡体。隔离烘焙采用最小遮挡体 3 米、最小孔洞 0.125 米、背面阈值 100。场景序列化仍沿用原设置。用默认精度直接重烘会在部分机位漏掉断桥投影。烘焙后在相同位置对照开关遮挡的画面，重点看断桥上下、检疫厅、落井、方塔和天台。
 
-## 后勤箱
+## 双枪和后勤箱
+
+种子库预制体上的 [SvalbardCases](../../Assets/DarkWoods/Runtime/SvalbardCases.cs) 在播放时将巨构关里的两把拾取枪换成 [KV5](../../Assets/DarkWoods/Studio/KV5/KV5.prefab)。与手持枪共用 StudioKV5 材质和红蓝色道，按原物资的长度、中心和底面平放。拾取碰撞、物资类型及引导目标保持不变。旧教程仍用原外观。
 
 巨构关用[密封后勤箱](../../Assets/DarkWoods/Art_新手关/Svalbard/Models/SvalSupply.prefab)替换宝箱外壳。[SvalbardCases](../../Assets/DarkWoods/Runtime/SvalbardCases.cs) 隐藏通用箱身与箱盖，在现有物资上绑定后铰链。箱体与箱盖沿原有接缝分开，三个细节等级共用一个枢轴。首次搜索时启盖、抬起、回落到位，开盖角度和时长读取原箱的 LootContainer。再次查看保留打开姿态和已搜格数。其他关卡沿用通用宝箱。
 

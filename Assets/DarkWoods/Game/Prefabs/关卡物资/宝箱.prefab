@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 7116768073794143413}
   - component: {fileID: 4717218611389958095}
   - component: {fileID: 8596225321460071890}
+  - component: {fileID: 6289802519645882270}
   m_Layer: 0
   m_Name: "\u5B9D\u7BB1"
   m_TagString: Untagged
@@ -89,6 +90,19 @@ MonoBehaviour:
   "\u7BB1\u76D6": {fileID: 6271938063119895693}
   "\u5F00\u76D6\u89D2\u5EA6": 94
   "\u5F00\u76D6\u79D2\u6570": 0.52
+--- !u!114 &6289802519645882270
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3690755154508843925}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 850fac11c01d45d18e5592da1367c67c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::DarkWoods.ChestOutline
+  pickup: {fileID: 2100000, guid: 307ea9393eeba4441a28030d8bf567cb, type: 2}
 --- !u!65 &8596225321460071890
 BoxCollider:
   m_ObjectHideFlags: 0
