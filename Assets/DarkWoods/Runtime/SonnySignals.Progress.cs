@@ -9,11 +9,10 @@ namespace DarkWoods
         ArenaObject[] guns;
         BreakableBarrier threshold;
         Vector3? doorway;
-        bool destroyedColor, searched, readyForGuards;
+        bool searched, readyForGuards;
         readonly RaycastHit[] sight=new RaycastHit[16];
         internal bool ReadyToBoard;
         internal bool Done(string name)=>seen.Contains(name);
-        string Guidance=>waiting==null?"先听完 Sonny 的提示":Tip(waiting);
         static SonnySignals For(Hunter p)=>active!=null && active.h && active.h==p && p.Prologue?active:null;
         void PrepareTutorial()
         {
@@ -87,6 +86,7 @@ namespace DarkWoods
                 if(id=="治疗")h.PracticedKit=false;
                 if(id=="守卫")readyForGuards=true;
             }
+            if(id is "急救包" or "治疗")RestorePracticeKit();
             bool ok=id switch {
                 "终端一"=>first && first.Uploaded,
                 "风道"=>!threshold && InZone(id),
@@ -94,14 +94,16 @@ namespace DarkWoods
                 "取枪"=>h.pack.Equipped(0)!=null && h.pack.Equipped(1)!=null,
                 "首门"=>door && door.HasOpened,
                 "尾门"=>InsideLastRoom(),
-                "拆障"=>destroyedColor,
                 "备弹"=>searched && h.pack.Count(Item.红弹)+h.pack.Count(Item.蓝弹)>0,
                 "换弹"=>h.Reloaded,
-                "守卫"=>gate && gate.Unlocked && gate.WavesStarted>0,
+                "守卫"=>gate && gate.Unlocked && gate.WavesStarted>0 && guardDoor.FullyOpen,
                 "终端二"=>LandedBelowTerminal(),
                 "红盾"=>h.guard && h.slot<2,
                 "急救包"=>h.pack.Count(Item.急救包)>0,
                 "治疗"=>h.PracticedKit,
+                "通过怪物门"=>CrossedMachineRoom(),
+                "塔顶"=>ReachRoof(),
+                "直升机"=>RoofCleared(),
                 _=>InZone(id)
             };
             if(!ok)return false;
@@ -110,7 +112,7 @@ namespace DarkWoods
         }
         bool Permit(bool condition)
         {
-            if(!condition)h.Notice(Guidance);
+            if(!condition && h.TryGetComponent<HunterHUD>(out var hud))hud.ShowPreviousStep();
             return condition;
         }
         internal static bool AllowTerminal(Hunter p,MemoryTerminal terminal)
@@ -129,7 +131,10 @@ namespace DarkWoods
                 if(!s.Permit(s.waiting=="备弹" || s.Done("备弹")))return false;
                 s.searched=true;
             }
-            if(loot.类型==Role.急救包)return s.Permit(s.waiting=="急救包" || s.Done("急救包"));
+            if(loot.类型==Role.急救包 || loot.类型==Role.散落物资 && loot.LooseKind==Item.急救包)
+                return s.Permit(s.waiting=="急救包" || s.Done("急救包"));
+            if(loot.类型==Role.搜索容器 || loot.类型==Role.散落物资 && loot.LooseKind is Item.红弹 or Item.蓝弹)
+                return s.Permit(s.waiting=="备弹" || s.Done("备弹"));
             if(loot.类型==Role.散落物资 && loot.LooseKind is Item.红枪 or Item.蓝枪)
                 return s.Permit(s.waiting=="取枪");
             return true;
@@ -146,19 +151,16 @@ namespace DarkWoods
         {
             var s=For(Hunter.Current);
             if(s==null || b.gameObject.scene!=s.h.gameObject.scene)return true;
-            if(b.颜色!=BarrierColor.黑色)return s.Permit(s.waiting=="拆障" || s.Done("拆障"));
-            return s.Permit(s.Done("终端一"));
-        }
-        internal static void Broken(BreakableBarrier b)
-        {
-            var s=For(Hunter.Current);
-            if(s!=null && b.gameObject.scene==s.h.gameObject.scene && b.颜色!=BarrierColor.黑色)s.destroyedColor=true;
+            // 黑障在风道和密室的触发区之前。红蓝障碍紧接最后一道按钮门，无独立等待事件。
+            return s.Permit(s.Done("终端一") && (b.颜色==BarrierColor.黑色 || s.Done("尾门")));
         }
         internal static bool AllowPassage(Hunter p,PassageDoor door)
         {
             var s=For(p);
             if(s==null)return true;
-            return s.Permit(s.Done(door.GetComponent<MonsterGate>()==s.gate?"守卫":"治疗"));
+            if(door==s.guardDoor)return s.Permit(s.Done("守卫"));
+            if(door==s.roomExit)return s.Permit(s.roomGate.Unlocked && s.Done("治疗"));
+            return s.Permit(s.waiting=="通过怪物门" || s.Done("通过怪物门"));
         }
         internal static bool Allow(Hunter p,string step)
         {
@@ -172,7 +174,7 @@ namespace DarkWoods
             var at=p.transform.position;var to=at+step;
             if(!s.readyForGuards && at.x<=43 && to.x>43 && at.z>106 && at.z<150)
             {
-                step.x=43-at.x;p.Notice(s.Guidance);
+                step.x=43-at.x;s.Permit(false);
             }
             return step;
         }
@@ -186,14 +188,19 @@ namespace DarkWoods
             "取枪"=>"对准两把枪，分别按 F 拾取并装备",
             "尾门" when last && last.HasOpened=>"穿过最后一道蓝门，进入下一个房间",
             "首门" or "尾门"=>"用同色枪射击按钮开门",
-            "拆障"=>"用同色枪击破红蓝障碍",
-            "弹药"=>"前往补给台",
-            "备弹"=>"按 F 搜索补给台，将子弹放到装备区",
+            "弹药"=>"用同色枪击破红蓝障碍，前往补给台",
+            "备弹" when searched && h.pack.CountStorage(Item.红弹)+h.pack.CountStorage(Item.蓝弹)>0=>"按 B 将仓储中的备弹移入装备区",
+            "备弹"=>"按 F 搜索补给台，拾取子弹",
             "换弹"=>"切换到有备弹的枪，弹匣未满时按 R 换弹",
             "守卫"=>"清除门前守卫",
             "红盾"=>"按 1 或 2 切枪，按住鼠标右键展开护盾",
             "通过"=>"通过弹幕走廊，前往尽头的补给处",
-            "急救包"=>"拾取急救包，按 B 将它放入装备区",
+            "急救包" or "治疗" when h.pack.Count(Item.急救包)==0 && h.pack.CountStorage(Item.急救包)>0=>"按 B 将仓储中的急救包移入装备区",
+            "急救包"=>"拾取急救包",
+            "通过怪物门"=>roomGate && roomGate.Unlocked?"按 F 打开怪物门并通过":"进入机房，清除守卫",
+            "塔顶"=>"前往塔顶停机坪",
+            "直升机" when !ReadyToBoard=>roof && roof.WavesStarted>0?"清除停机坪守卫":"前往塔顶停机坪",
+            "治疗" when h.pack.Count(Item.急救包)==0=>"拾取急救包，确保装备区有空位",
             "治疗"=>"按住 Tab 选择急救包，松开使用（满血可演练）",
             "直升机"=>"前往楼顶停机坪，靠近直升机按 F 登机",
             _=>"先完成当前教学"
