@@ -20,13 +20,16 @@ namespace DarkWoods
         bool loaded,returning,sawPillar;
         float leaveAt=-1;
         Arena arena;
-        float health,stamina;
+        float health,stamina,maximum;
+        bool campaign;
         int slot;
         readonly int[] selected=new int[3];
         readonly List<Stack> pack=new();
         void Snapshot(Hunter h)
         {
             health=h.health;stamina=h.stamina;slot=h.slot;
+            campaign=h.InCampaign;
+            maximum=h.balance.生命上限;
             pack.Clear();
             foreach(var it in h.pack.items)
                 pack.Add(new Stack{cell=it.cell,kind=it.kind,count=it.count,vertical=it.vertical,rounds=it.rounds});
@@ -39,6 +42,8 @@ namespace DarkWoods
                 h.pack.items.Add(new Stack{cell=it.cell,kind=it.kind,count=it.count,vertical=it.vertical,rounds=it.rounds});
             for(int i=0;i<selected.Length;i++)if(selected[i]>=0)h.pack.ChooseCell(i,selected[i]);
             h.SyncGuns();h.RestoreSlotSilent(slot);
+            h.InCampaign=campaign;
+            if(campaign)h.balance.生命上限=maximum;
             h.health=Mathf.Clamp(health,1,h.balance.生命上限);
             h.stamina=Mathf.Clamp(stamina,0,h.balance.体力上限);
         }

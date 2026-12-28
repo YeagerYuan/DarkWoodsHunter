@@ -10,7 +10,6 @@ namespace DarkWoods
 {
     public partial class HunterHUD
     {
-        const string PortUnlocked = DarkWoods.Opening.OpeningMenu.Unlock;
         VisualElement menu;
         bool previousPause;
         float previousScale;

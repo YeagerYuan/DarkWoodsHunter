@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 namespace DarkWoods
@@ -354,7 +353,14 @@ namespace DarkWoods
             var dialog = SonnyDialogue.Load();
             var lineLbl = Node(sheet, new Label(dialog.登机提示), "voice-line");
             EndflowerUI.ApplySerif(lineLbl);
-            Action goPort = () => { if (!closing && Time.unscaledTime >= acceptAt) { ReleaseStory(); PlayerPrefs.SetInt(PortUnlocked, 1); PlayerPrefs.Save(); PortDistrict.FromTutorial = true; SceneManager.LoadScene("Assets/DarkWoods/Game/Scenes/修普诺斯港.unity"); } };
+            Action goPort = () =>
+            {
+                if (closing || Time.unscaledTime < acceptAt) return;
+                if (!ChapterEntry.Load(Opening.OpeningMenu.Harbour, boarding: h)) return;
+                // Keep the existing modal pause until the outgoing scene is destroyed.
+                acceptAt = float.PositiveInfinity;
+                h.Lock(true);
+            };
             Action replay = () => { if (!closing && Time.unscaledTime >= acceptAt) { ReleaseStory(); h.ReloadCurrentScene(); } };
             Action stay = () => { if (!closing && Time.unscaledTime >= acceptAt) Resume(); };
             modalChoices = new[] { goPort, replay, stay };
