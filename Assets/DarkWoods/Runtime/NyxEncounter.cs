@@ -8,12 +8,15 @@ namespace DarkWoods
     public sealed partial class NyxEncounter : MonoBehaviour
     {
         public const string ScenePath = "Assets/DarkWoods/Game/Scenes/修普诺斯塔.unity";
+        const float DormantSeconds=3f;
         [Header("每阶段独立血量 · 红蓝锁环用同色武器击破")]
         [Min(1)] public float 每阶段核心生命 = 520, 单环耐久 = 95, 蓄能眼耐久 = 80;
         [Min(2)] public float 核心暴露秒数 = 7.5f;
         [Range(.15f,.9f)] public float 反射体力比例 = .6f;
         [Range(.5f,2)] public float 预警时间倍率 = 1f;
         [Range(.1f,3)] public float 伤害倍率 = 1f;
+        [Tooltip("Sonny 接管后的巡游和招式速度，保留完整核心暴露时间。")]
+        [Range(1,1.5f)] public float 第四阶段节奏倍率 = 1.2f;
         [Header("颈甲、躯干、锁环与尾尖按从头到尾的顺序排列")]
         public Transform 头, 下颚;
         public Transform[] 脊节;
@@ -21,10 +24,12 @@ namespace DarkWoods
         public Move Action { get; private set; }
         public int Phase { get; private set; }
         public float Life { get; private set; }
-        public bool Cleared => Action == Move.沉眠 && elapsed >= 3;
+        int CombatPhase => Phase == 4 ? 3 : Phase;
+        public bool Cleared => Action == Move.沉眠 && resolved;
         public float Progress => Mathf.Clamp01(elapsed / Mathf.Max(.01f,duration));
         public float Shield => (locks[0]/单环耐久 + locks[1]/单环耐久 + (echo ? 1 : 0)) / (Phase==1 ? 2 : 3);
-        public string Title => "尼克斯";
+        public string Title => Phase==4 ? "Sonny" : "尼克斯";
+        public string Epithet => Phase==4 ? "为了你的全部幸福" : "名为人类之梦的守护者";
         static string Hue(int i) => i==0 ? "红" : "蓝";
         static string Key(int i) => i==0 ? "红枪 1" : "蓝枪 2";
         public string Hint
@@ -42,7 +47,7 @@ namespace DarkWoods
                     case Move.潮汐: return "双重过载　·　进白色通道，准备换边";
                     case Move.露核: return "射击张开的咽喉　·　"+Key(signal)+"  "+Mathf.CeilToInt(Mathf.Max(0,duration-elapsed))+" 秒";
                     case Move.蜕甲: return Phase==1 ? "用同色盾反射回声或击破亮眼" : "注意连击与换色";
-                    case Move.沉眠: return "封存解除　·　尼克斯已离线";
+                    case Move.沉眠: return Phase==4 ? "Sonny 已离线" : "封存解除　·　尼克斯已离线";
                 }
                 if(locks[0]+locks[1]<=0) return "准备回声反射　·　松开护盾恢复体力";
                 return locks[0]>0 && locks[1]>0 ? "击破两枚锁环　△ 红枪 1　◇ 蓝枪 2" :
@@ -77,9 +82,23 @@ namespace DarkWoods
         }
         void ResetBattle()
         {
-            ClearShots();clock=0;cycle=0;counterAt=0;
+            ClearShots();clock=0;
             ResetPose();
-            PhaseStart(1);Enter(Move.苏醒,4.5f);
+            Wake(Phase==4 ? 4 : 1);
+        }
+        public void TakeOver()
+        {
+            if(!Cleared || Phase!=3 || !hero || hero.health<=0)return;
+            // Capture once at the handoff. A failed attempt must never overwrite this snapshot.
+            hero.SaveSupplies();
+            saved=true;
+            Wake(4);
+        }
+        void Wake(int phase)
+        {
+            cycle=0;counterAt=0;
+            PhaseStart(phase);
+            Enter(Move.苏醒,phase==4?2.5f:4.5f);
         }
         void PhaseStart(int next)
         {
@@ -102,7 +121,7 @@ namespace DarkWoods
         }
         void ChooseAttack()
         {
-            var sequence=Patterns[Phase-1];
+            var sequence=Patterns[CombatPhase-1];
             Move next;
             do next=sequence[patternIndex++%sequence.Length];while(next==Move.回声&&!echo);
             if(echo && patternIndex>1 && locks[0]+locks[1]<=0)next=Move.回声;
@@ -111,8 +130,8 @@ namespace DarkWoods
         }
         void BeginAttack(Move next)
         {
-            float warn=预警时间倍率*(Phase==3?.91f:1);
-            signal=(cycle++ + Phase)%2;
+            float warn=预警时间倍率*(CombatPhase==3?.91f:1);
+            signal=(cycle++ + CombatPhase)%2;
             aim=hero.transform.position;aim.y=.06f;
             switch(next)
             {
@@ -133,7 +152,7 @@ namespace DarkWoods
                     impact=1.62f*warn;Enter(next,impact+3.5f);break;
                 default: impact=1.25f*warn;Enter(next,impact+1.7f);break;
             }
-            hero.Sound("S_PillarAlarm",.8f+Phase*.09f);
+            hero.Sound("S_PillarAlarm",.8f+CombatPhase*.09f);
         }
         void CheckOpen(int color)
         {
@@ -150,9 +169,10 @@ namespace DarkWoods
         internal void DevFinish()
         {
             if(Action==Move.沉眠)return;
-            Life=0;
-            Enter(Move.沉眠,3.4f);
-            elapsed=3;
+            Phase=Mathf.Max(3,Phase);
+            Life=0;locks[0]=locks[1]=0;echo=false;
+            Enter(Move.沉眠,DormantSeconds);
+            elapsed=DormantSeconds;
         }
         void Expose()
         {
@@ -168,7 +188,7 @@ namespace DarkWoods
         }
         void Update()
         {
-            if(!hero || Time.timeScale<=0)return;
+            if(!hero || Time.timeScale<=0 || Cleared)return;
             if(hero.health<=0 || hero.Reconstructing)
             {
                 if(!dead){ClearShots();HideMarks();dead=true;}
@@ -179,16 +199,18 @@ namespace DarkWoods
             if(dead){dead=false;ResetBattle();}
             if(!saved){hero.SaveSupplies();saved=true;}
             float dt=Time.deltaTime;
+            if(Phase==4 && Action!=Move.苏醒 && Action!=Move.露核 && Action!=Move.沉眠)
+                dt*=Mathf.Clamp(第四阶段节奏倍率,1f,1.5f);
             elapsed+=dt;clock+=dt;
-            if(!Cleared)PoseRig(dt);
+            PoseRig(dt);
             if(Action==Move.沉眠)
             {
                 if(elapsed<2.7f && elapsed>=volley*.11f && volley<脊节.Length)
                     CombatVfx.Burst(脊节[volley++].position,Gold,24,.19f);
-                if(!resolved && Cleared){resolved=true;hero.Notice("尼克斯已离线　·　封存解除");}
+                if(elapsed>=duration){resolved=true;NyxFinale.Begin(this,Phase==4);}
                 return;
             }
-            Attack();
+            Attack(dt);
             if(elapsed<duration)return;
             if(pending)
             {
@@ -206,12 +228,12 @@ namespace DarkWoods
                 default: Enter(Move.巡游,Phase==1?2.6f:Phase==2?2:1.4f);break;
             }
         }
-        void Attack()
+        void Attack(float dt)
         {
             switch(Action)
             {
                 case Move.霰射:
-                    if(elapsed>=impact+volley*.39f && volley<2+Phase)
+                    if(elapsed>=impact+volley*.39f && volley<2+CombatPhase)
                     {
                         Vector3 to=hero.transform.position+Vector3.up*hero.BodyCenterHeight;
                         var origin=Throat;
@@ -221,10 +243,10 @@ namespace DarkWoods
                     }
                     break;
                 case Move.扑咬:
-                    Lane();
+                    Lane(dt);
                     break;
                 case Move.抽尾:
-                    TailWave();
+                    TailWave(dt);
                     break;
                 case Move.潮汐:
                     Cross();
@@ -237,7 +259,7 @@ namespace DarkWoods
         void Fire(Vector3 from,Vector3 to)
         {
             shots.RemoveAll(b=>!b);
-            shots.Add(EnemyBolt.FireFrom(transform,Shot.直线,-1,from,to,14+Phase,9*伤害倍率,0));
+            shots.Add(EnemyBolt.FireFrom(transform,Shot.直线,-1,from,to,14+CombatPhase,9*伤害倍率,0));
         }
         void ClearShots()
         {
@@ -258,7 +280,11 @@ namespace DarkWoods
                 float dealt=Mathf.Min(Life,damage);Life-=dealt;
                 player.NyxHit(dealt,true);
                 CombatVfx.Burst(Throat,Effects.Polar(color),5);
-                if(Life<=0) Enter(Phase==3?Move.沉眠:Move.蜕甲,3.4f);
+                if(Life<=0)
+                {
+                    if(Phase>=3)Enter(Move.沉眠,DormantSeconds);
+                    else Enter(Move.蜕甲,3.4f);
+                }
                 return true;
             }
             if(Action==Move.回声 && id==3+signal && !resolved && elapsed<impact)

@@ -10,7 +10,7 @@ namespace DarkWoods.Opening
 {
     // All dimensions live on the scene's RectTransforms. The scene owns its own input and time.
     [ExecuteAlways, DisallowMultipleComponent]
-    public sealed class OpeningMenu : MonoBehaviour
+    public sealed partial class OpeningMenu : MonoBehaviour
     {
         public const string Path="Assets/DarkWoods/Game/Scenes/开始界面.unity";
         public const string Prologue="新手教程关_巨构版", Harbour="修普诺斯港";
@@ -47,6 +47,7 @@ namespace DarkWoods.Opening
         [HideInInspector] public float editTime=2.6f;
         public Page Current{get;private set;}
         public int Selected{get;private set;}
+        public bool EndingPlaying {get; private set;}
         public bool PlayingFilm=>player && player.isPlaying && player.frame>=0;
         public float Clock{get;private set;}
         public bool Unlocked=>PlayerPrefs.GetInt(Unlock)==1;
@@ -109,10 +110,11 @@ namespace DarkWoods.Opening
                 player.playOnAwake=false;
                 player.renderMode=VideoRenderMode.APIOnly;player.source=VideoSource.VideoClip;
                 player.clip=harbourLoop;player.audioOutputMode=VideoAudioOutputMode.None;
-                player.timeUpdateMode=VideoTimeUpdateMode.GameTime;
+                player.timeUpdateMode=arrival.HasValue?VideoTimeUpdateMode.UnscaledGameTime:VideoTimeUpdateMode.GameTime;
                 player.isLooping=true;player.skipOnDrop=true;player.waitForFirstFrame=true;
                 player.errorReceived+=VideoError;player.Play();
             }
+            Arrival();
             Show(Application.isPlaying?Page.首页:editPage);
             Paint(Application.isPlaying?0:editTime,new(-2000,-2000));
         }
@@ -276,13 +278,15 @@ namespace DarkWoods.Opening
                 return;
             }
             Vector2 point=Mouse.current!=null?Mouse.current.position.ReadValue():new(-2000,-2000);
-            InputTick(point);
-            if(!loading)Paint(Clock+Mathf.Min(Time.unscaledDeltaTime,.08f),point);
+            float dt=Mathf.Min(EndingPlaying?Time.deltaTime:Time.unscaledDeltaTime,.08f);
+            if(EndingPlaying)filmTime+=dt;
+            else InputTick(point);
+            if(!loading)Paint(Clock+dt,point);
         }
         public void Paint(float time,Vector2 pointer){
             Clock=time;
             float t=time*tempo;
-            stage.Pose(t);
+            stage.Pose(t,EndingPlaying?filmTime:-1,lostCity,ui.aspect);
             if(PlayingFilm && player.texture)paper.SetTexture("_Harbour",player.texture);
             var r=backdrop.rectTransform;
             Vector2 span=r.rect.size;
@@ -306,6 +310,7 @@ namespace DarkWoods.Opening
             Flap(tail,3.4f*Mathf.Sin(3.3f*time),1);
             chassis.anchoredPosition=new Vector2(4*Mathf.Cos(time*1.82f),6*Mathf.Sin(time*2.34f)+1.5f*beat);
             chassis.localScale=Vector3.one*birdSize;
+            if(EndingPlaying)CloseUp();
             chassis.localRotation=Quaternion.Euler(0,0,2.5f*Mathf.Cos(time*3.1f));
         }
     }

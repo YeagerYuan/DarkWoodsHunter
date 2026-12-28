@@ -7,15 +7,6 @@ namespace DarkWoods
         float introAt,pausedAt=-1;
 
         internal enum PortCue { Furnace, Deck, Signal, Door, Stone }
-        static readonly string[] PortWords={
-            "兰，等眼罩滑开，盯住最亮的那只眼，用同色的枪打它。",
-            "兰，站进蓝线，举蓝盾把激光反射到那只眼睛上。破盾后换红枪！",
-            "站到斑马线上，用红枪打亮起的红灯。碰上护盾，就用同色盾把车弹回去。",
-            "门开了，兰。我们走吧。",
-            "兰，前面这块石头有点奇怪。怎么才能把它弄开呢？",
-            SonnyVoiceBank.FieldWarning,
-            SonnyVoiceBank.CoreWarning
-        };
         // Field timing belongs to each boss instance, independent of the port's once-per-map cues.
         internal void WarnFurnaceField()=>PlayLine(BossSpeech.Load()?.逻辑强力场);
         readonly System.Collections.Generic.HashSet<string> heard=new();
@@ -120,15 +111,20 @@ namespace DarkWoods
             if(!introPending){
                 if(waitingCues.Count==0 || sonny.Speaking)return;
                 var cue=waitingCues.Dequeue();
-                var selected=SonnyVoiceBank.Load()?.Current;
-                var clip=cue!=PortCue.Deck && selected!=null && selected.港区对话!=null && (int)cue<selected.港区对话.Length ? selected.港区对话[(int)cue]:null;
-                Say(PortWords[(int)cue],false,clip!=null,clip);
+                var dialog=SonnyDialogue.Load();
+                PlayLine(cue switch
+                {
+                    PortCue.Door => dialog.机关开门,
+                    PortCue.Stone => dialog.初见障碍石,
+                    PortCue.Deck => dialog.旧港运输船,
+                    _ => null
+                });
                 return;
             }
             if(Time.time<introAt)return;
             introPending=false;
             var bank=SonnyVoiceBank.Load();
-            Say(bank?bank.入港台词:"兰，远处那座修普诺斯塔，就是我们的目的地。",false,true);
+            if(bank && !string.IsNullOrWhiteSpace(bank.入港台词))Say(bank.入港台词,false,SonnyDialogue.Load().入港录音);
         }
     }
 }

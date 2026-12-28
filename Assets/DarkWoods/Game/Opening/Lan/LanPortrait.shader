@@ -17,8 +17,10 @@ Shader "Endflower/LanPortrait"
    CBUFFER_START(UnityPerMaterial)
     float4 _Map_ST;
     float _Ink;
+    float4 _Tear;
+    float4x4 _Face;
    CBUFFER_END
-   struct V {float4 pos:SV_POSITION; float3 n:TEXCOORD0; float2 uv:TEXCOORD1;float4 tint:TEXCOORD2;};
+   struct V {float4 pos:SV_POSITION; float3 n:TEXCOORD0; float2 uv:TEXCOORD1;float4 tint:TEXCOORD2;float3 face:TEXCOORD3;};
    V vert(float3 v:POSITION, float3 n:NORMAL, float2 uv:TEXCOORD0, float2 rg:TEXCOORD1, float2 blueGroup:TEXCOORD2){
     V o;
     o.n=TransformObjectToWorldNormal(n);
@@ -26,6 +28,7 @@ Shader "Endflower/LanPortrait"
     if(_Ink>0)p+=(o.n-GetWorldSpaceNormalizeViewDir(p)*.55)*_Ink;
     o.pos=TransformWorldToHClip(p);
     o.uv=uv;
+    o.face=mul(_Face,float4(p,1)).xyz;
     o.tint=float4(rg.xy,blueGroup.x,blueGroup.y*64);
     return o;
    }
@@ -65,6 +68,23 @@ Shader "Endflower/LanPortrait"
      float3 shade=lerp(float3(.40,.35,.47),float3(.76,.72,.79),smoothstep(.34,.409,k));
      c*=lerp(shade,float3(.98,.968,.965),smoothstep(.416,.85,k));
      c+=.006*f;
+    }
+    if(id==5 && _Tear.x>0 && i.face.z>.03){
+     // Distance on the actual skinned cheek, in millimetres, independent of camera zoom.
+     float2 cheek=float2(i.face.x+.063,.044-i.face.y)*1000;
+     float y=cheek.y,tip=_Tear.y*1000;
+     float side=cheek.x-.118*y-.0046*y*y;
+     float2 d=float2(side,y-tip)/float2(2.54,3.27);
+     float bead=1-smoothstep(.67,1,length(d));
+     float rim=exp(-20*abs(length(d)-.82));
+     float trail=(1-smoothstep(.27,1.28,abs(side)))*smoothstep(-1,3,y)*(1-smoothstep(tip,tip+.4,y));
+     float pool=1-smoothstep(.12,1,length(float2((cheek.x-3.4)/6,(y-.25-.29*cheek.x)/1.68)));
+     float spec=exp(-17*dot(d-float2(.3,-.37),d-float2(.3,-.37)));
+     spec+=exp(-90*(d.y-.52)*(d.y-.52))*bead*.48+pool*.5;
+     float glint=.28+.19*sin(cheek.y*.49+_Tear.z*1.5);
+     float3 water=lerp(c,float3(.27,.5,.71),bead*.61+trail*.21);
+     water+=float3(.69,.86,1)*(spec+rim*.57+trail*glint);
+     c=lerp(c,water,_Tear.x);
     }
     return half4(c,1);
    }

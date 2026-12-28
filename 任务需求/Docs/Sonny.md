@@ -2,6 +2,16 @@
 
 [返回战斗与关卡](Combat.md) · [故事背景](../任务需求/游戏故事背景设定.md) · [新手对白](../Assets/DarkWoods/Game/Resources/Sonny01.txt)
 
+## 修改台词和选项
+
+在 Unity 顶栏打开「工具 → Sonny → 全部台词与录音」。第一行「修普诺斯港 → 入港 · 进入修普诺斯港后」就是抵达港区时介绍远方高塔的对白。可按分组浏览或搜索正文。选中一行，编辑右侧文字，点「保存全部」。在「尼克斯终局」中可改提议、两个选项及拒绝后的回应，选项序号由界面生成。编辑文字不改变分支对应关系。
+
+Sonny 说的每一句都能单独指定 AudioClip，点击「试听这一句」核对。优先使用本句录音，其次查找当前音色中匹配原文的录音，最后沿用原有语音合成。字幕会按录音时长分页。玩家选项和登机提示只改文字。整套音色的选择仍在「声音试听与选择」。
+
+- 巨构序章正文与选项沿用 [Sonny01.txt](../../Assets/DarkWoods/Game/Resources/Sonny01.txt)，每个步骤一行，用 `<beat>` 分页。保存时保留动作、区域、发卡及选项标记。逐句录音按脚本位置和原文核对。
+- 入港正文沿用 [SonnyVoiceBank](../../Assets/DarkWoods/Game/Resources/SonnyVoiceBank.asset)，首领和复活台词沿用 [BossSpeech](../../Assets/DarkWoods/Game/Resources/BossSpeech.asset)。入港和序章的逐句录音、随行提示、登机与终局使用 [SonnyDialogue](../../Assets/DarkWoods/Game/Resources/SonnyDialogue.asset)。
+- 在静音测试工程运行 `DarkWoods.EditorTools.SonnyDialogueCheck.Run`，用内存副本核对字段回读、序章脚本还原、录音匹配和合成波形。
+
 ## 试听、选用和替换
 
 打开 Unity 菜单「工具 → Sonny → 声音试听与选择」，在检查器试听开场、开门后、初战、力场、炉顶和教学。听完点「使用」，选择随[声音方案](../../Assets/DarkWoods/Game/Resources/SonnyVoiceBank.asset)保存，下一句对白生效。试音不会更换当前版本。若想撤销使用，可在编辑器撤销后再保存。

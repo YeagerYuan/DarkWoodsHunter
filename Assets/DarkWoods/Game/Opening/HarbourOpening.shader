@@ -18,7 +18,7 @@ Shader "Endflower/HarbourOpening"
    TEXTURE2D(_Figure); SAMPLER(sampler_Figure);
    TEXTURE2D(_Harbour); SAMPLER(sampler_Harbour);
    CBUFFER_START(UnityPerMaterial)
-    float4 _Placement,_Size,_Lens,_Logo;
+    float4 _Placement,_Size,_Lens,_Logo,_Ending;
     float _Sheet,_MergeWeapon;
    CBUFFER_END
    struct V{float4 pos:SV_POSITION; float2 uv:TEXCOORD0;};
@@ -118,7 +118,34 @@ Shader "Endflower/HarbourOpening"
     base+=grain*.019;
     float2 corner=abs(abs(p)-(_Size.xy*.5-39));
     base=lerp(base,rim,1-smoothstep(4.85,5.65,max(corner.x,corner.y)));
-    return float4(SRGBToLinear(saturate(base)),1);
+    if(_Ending.x>0){
+     float2 screen=i.uv-.5;
+     float2 sky=screen*float2(1.6,1);
+     float hot=step(0,_Ending.w);
+     // A slow moving bank of smoke catches the last light behind the portrait.
+     float2 drift=sky*4+float2(t*.072,t*-.025);
+     float haze=noise(drift)*.57+noise(drift*2.27)*.29+noise(drift*7.7)*.14;
+     float3 tint=lerp(float3(.26,.56,.7),float3(.98,.51,.24),hot);
+     float3 mist=float3(.049,.071,.096)+tint*(.18+.6*haze)*exp(-length((sky-float2(.34,.06))*1.85));
+     [unroll]for(int b=0;b<3;b++){
+       float2 tile=sky*(5+3*b)+float2(t*.018,2.3*b-t*.048);
+       float2 cell=floor(tile);
+       float f=hash(cell+float2(b*13,7));
+       float2 delta=frac(tile)-.5-.31*sin(f*float2(24,57));
+       float rad=length(delta)/(.11+.21*f);
+       mist+=tint*smoothstep(.71,.96,f)*(.115*(1-smoothstep(.74,1,rad))+.22*exp(-rad*rad*6));
+     }
+     float3 skin=painted*float3(.92,.94,.97);
+     float shadow=smoothstep(-.38,.26,screen.x);
+     skin*=lerp(float3(.52,.61,.78),float3(1,.95,.93),shadow);
+     skin+=tint*(.26*saturate(1-edge*.146)+.11*pow(saturate(screen.x+.46),3));
+     float3 film=lerp(mist,skin,cover);
+     film=lerp(film,dot(film,float3(.249,.65,.101))*float3(.98,.98,.94),_Ending.y);
+     film=film*(1-.52*dot(screen,screen))+grain*.027;
+     film*=1-smoothstep(.392,.393,abs(screen.y));
+     base=lerp(base,film,_Ending.x);
+    }
+    return float4(SRGBToLinear(saturate(base))*(1-_Ending.z),1);
    }
    ENDHLSL
   }

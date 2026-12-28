@@ -7,6 +7,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UIElements;
+using UnityEngine.SceneManagement;
+using DarkWoods.Opening;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using Object=UnityEngine.Object;
@@ -51,7 +53,7 @@ public static class NyxPlayCheck
         EditorApplication.playModeStateChanged+=s=>{
             if(s!=PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Key,false))return;
             SessionState.EraseBool(Key);Time.captureDeltaTime=1f/40;
-            deadline=EditorApplication.timeSinceStartup+200;
+            deadline=EditorApplication.timeSinceStartup+600;
             Application.logMessageReceived+=(m,st,t)=>{if(t==LogType.Exception||t==LogType.Error||t==LogType.Assert)errors++;};
             script=Tests();EditorApplication.update+=Step;
         };
@@ -59,7 +61,7 @@ public static class NyxPlayCheck
     static void Step()
     {
         try {
-            if(EditorApplication.timeSinceStartup>deadline)throw new Exception("timeout");
+            if(EditorApplication.timeSinceStartup>deadline)throw new Exception("timeout in "+SceneManager.GetActiveScene().name+" frame "+Time.frameCount);
             if(frame==Time.frameCount)return;
             frame=Time.frameCount;
             if(script.MoveNext())return;
@@ -152,12 +154,147 @@ public static class NyxPlayCheck
         var pos=H.transform.position;
         Debug.Log("NX player "+pos+" hp "+H.health+" gun "+H.slot+" nyx "+N.头.position);
         foreach(var s in FightTest())yield return s;
-        if(!direct){
-            for(int i=0;i<40000 && (!H||!H.arena||!H.arena.GetComponent<HypnosPort>());i++)yield return null;
-            for(int i=0;i<12;i++)yield return null;
-            Check(H && H.arena.GetComponent<HypnosPort>() && Object.FindFirstObjectByType<NyxPortal>().Open,"return and gate open");
-            Check((bool)Call(H.arena.GetComponent<HypnosPort>(),"Met","Nyx"),"victory persists");
+        foreach(var s in Defeat(false))yield return s;
+        foreach(var s in Finale(direct))yield return s;
+    }
+    static IEnumerable Finale(bool direct)
+    {
+        var body=N;
+        var hero=H;
+        var bones=body.脊节.Concat(new[]{body.头,body.下颚}).ToArray();
+        var rest=bones.Select(t=>new Pose(t.position,t.rotation)).ToArray();
+        NyxFinale ending=null;
+        double waitUntil=EditorApplication.timeSinceStartup+100;
+        while(EditorApplication.timeSinceStartup<waitUntil){
+            if(!ending)ending=Object.FindFirstObjectByType<NyxFinale>();
+            if(ending && ending.Choosing)break;
+            yield return null;
         }
+        Check(ending && ending.Choosing && H.Frozen,"tower choice holds player after Nyx falls "+
+            (ending?$"beat={Get<object>(ending,"beat")} t={Get<float>(ending,"time")} frozen={H.Frozen}":"missing director"));
+        // Wait past the previous automatic return timer, including when the dialogue pauses combat.
+        float until=Time.unscaledTime+3;
+        while(Time.unscaledTime<until)yield return null;
+        Check(SceneManager.GetActiveScene().path==NyxEncounter.ScenePath && body && body.Cleared &&
+            ending && ending.Choosing && bones.Select((t,i)=>t && t.position==rest[i].position &&
+                Quaternion.Angle(t.rotation,rest[i].rotation)<.1f).All(v=>v),"body stays still and no automatic return");
+        var labels=Get<UnityEngine.UI.Text[]>(ending,"names");
+        var dialogue=Get<SonnyDialogue>(ending,"dialogue");
+        Check(labels.Length==2 && labels.All(l=>l.isActiveAndEnabled && !string.IsNullOrWhiteSpace(l.text)) &&
+            labels[0].text==dialogue.毁灭选项 && labels[1].text==dialogue.拒绝选项,"both choices use the editable script");
+        key=direct?UnityEngine.InputSystem.Key.Digit2:UnityEngine.InputSystem.Key.Digit1;
+        yield return null;key=0;yield return null;
+        Check(!ending || !ending.Choosing,direct?"digit 2 refuses destruction":"digit 1 confirms destruction");
+        if(direct){
+            foreach(var s in RetrySonny(body))yield return s;
+            foreach(var s in Defeat(true))yield return s;
+        }
+        waitUntil=EditorApplication.timeSinceStartup+150;
+        bool outside=false,inside=false,after=false;
+        while(SceneManager.GetActiveScene().path!=OpeningMenu.Path && EditorApplication.timeSinceStartup<waitUntil)
+        {
+            var active=SceneManager.GetActiveScene();
+            if(!direct && active.name=="修普诺斯港" && (!outside || (inside && !after)))
+            {
+                CheckBackdrop(active,hero);
+                outside=true;after=inside;
+            }
+            if(!inside && ending && active.path==NyxEncounter.ScenePath && Get<object>(ending,"vault")!=null &&
+                (direct || Get<float>(ending,"time")>=4.5f))
+            {
+                CheckVault(active,direct);
+                inside=true;
+            }
+            yield return null;
+        }
+        Check(inside && (direct || (outside && after)),"ending passes through the expected camera locations");
+        var menu=Object.FindFirstObjectByType<OpeningMenu>();
+        Check(menu && SceneManager.GetActiveScene().path==OpeningMenu.Path,
+            direct?"refusal reaches opening":"destruction reaches opening");
+        for(int i=0;i<15;i++)yield return null;
+        waitUntil=EditorApplication.timeSinceStartup+45;
+        while(menu && menu.EndingPlaying && EditorApplication.timeSinceStartup<waitUntil)yield return null;
+        Check(menu && menu.isActiveAndEnabled && !menu.EndingPlaying && menu.Current==OpeningMenu.Page.首页 &&
+            menu.pages[0].rect.gameObject.activeInHierarchy && Time.timeScale>0 && !body,
+            "opening home page active after cutscene");
+    }
+    static void CheckBackdrop(Scene port,Hunter hero)
+    {
+        var players=Object.FindObjectsByType<Hunter>(FindObjectsInactive.Include,FindObjectsSortMode.None);
+        Check(players.Length==1 && players[0]==hero && H==hero && hero.gameObject.scene.path==NyxEncounter.ScenePath,
+            "additive city keeps the sole tower player");
+        bool Running<T>() where T:Behaviour=>Object.FindObjectsByType<T>(FindObjectsSortMode.None)
+            .Any(b=>b.gameObject.scene==port && b.isActiveAndEnabled);
+        Check(!Running<Arena>() && !Running<HypnosPort>() && !Running<Monster>() && !Running<MonsterGate>() &&
+            !Running<TrafficNexus>() && !Running<EnemyBolt>(),"city backdrop has no second battle");
+    }
+    static void CheckVault(Scene tower,bool intact)
+    {
+        var wall=tower.GetRootGameObjects().Select(root=>root.transform.Find("环形封存架")).FirstOrDefault(t=>t);
+        Check(wall && wall.childCount==18,"all eighteen vault racks are present");
+        Mesh shared=null;
+        int cells=0,activeShards=0;
+        foreach(Transform rack in wall)
+        {
+            var fluid=rack.Find("培养液");
+            var mesh=fluid.GetComponent<MeshFilter>().sharedMesh;
+            var debris=rack.Find("封存舱碎片");
+            if(mesh.vertexCount<30*48 || fluid.GetComponent<Renderer>().enabled!=intact ||
+                rack.Find("神经组织").GetComponent<Renderer>().enabled!=intact ||
+                rack.Find("导光标与舱灯").GetComponent<Renderer>().enabled!=intact ||
+                !rack.Find("维生舱外壳").GetComponent<Renderer>().enabled ||
+                !rack.Find("承重肋拱").GetComponent<Renderer>().enabled || (intact && debris) || (!intact && !debris))
+                throw new Exception("incorrect chamber state on "+rack.name);
+            cells+=30;
+            if(!debris)continue;
+            var pieces=debris.GetComponent<MeshFilter>().sharedMesh;
+            if(!shared)shared=pieces;
+            if(!pieces || shared!=pieces || pieces.vertexCount<30*48)
+                throw new Exception("invalid shared fracture mesh on "+rack.name);
+            if(debris.GetComponent<Renderer>().enabled)activeShards++;
+        }
+        Check(cells==540 && (intact || activeShards>0),
+            intact?"540 chambers and brains intact":"540 chambers and brains shattered, metal frames remain");
+    }
+    static int[] Supplies()=>new[]{Item.红弹,Item.蓝弹,Item.急救包}
+        .Select(k=>H.pack.Count(k)+H.pack.CountStorage(k)).Concat(H.magazine.Take(2)).ToArray();
+    static IEnumerable RetrySonny(NyxEncounter body)
+    {
+        double waitUntil=EditorApplication.timeSinceStartup+90;
+        while(body && (body.Phase!=4 || H.Frozen) && EditorApplication.timeSinceStartup<waitUntil)yield return null;
+        Check(body && body==N && N.Phase==4 && !N.Cleared && !H.Frozen,"Sonny takes over the same body");
+        var supplies=Supplies();
+        for(int i=0;i<240 && N.Action==NyxEncounter.Move.苏醒;i++)yield return null;
+        var labels=Get<System.Collections.Generic.Dictionary<string,Label>>(H.GetComponent<HunterHUD>(),"labels");
+        Check(N.Action==NyxEncounter.Move.巡游 && N.Title=="Sonny" && N.Epithet=="为了你的全部幸福" && labels["bossSub"].text==N.Epithet &&
+            labels["bossTitle"].text==N.Title,"phase IV HUD");
+        float start=Time.time,begin=Get<float>(N,"elapsed");
+        for(int i=0;i<12;i++)yield return null;
+        float pace=(Get<float>(N,"elapsed")-begin)/(Time.time-start);
+        Check(pace>1 && Mathf.Abs(pace-N.第四阶段节奏倍率)<.02f,"phase IV speed multiplier "+pace);
+        int color=H.magazine[0]>0?0:1;
+        var target=Get<Transform[]>(N,"zones")[color];
+        var seals=Get<float[]>(N,"locks");
+        for(int i=0;i<250 && seals[color]==N.单环耐久;i++){
+            key=H.slot==color?0:color==1?UnityEngine.InputSystem.Key.Digit2:UnityEngine.InputSystem.Key.Digit1;
+            if(H.slot==color && H.magazine[color]==0)key=UnityEngine.InputSystem.Key.R;
+            Aim(target.position);
+            fire=H.slot==color && i%3!=0 && BurstReady();yield return null;
+        }
+        key=0;fire=false;yield return null;
+        Check(seals[color]<N.单环耐久 && H.magazine[color]!=supplies[3+color],"phase IV gun and seal depleted");
+        Check(H.pack.Spend(Item.红弹,1)==1 && H.pack.Spend(Item.蓝弹,1)==1 && H.pack.Spend(Item.急救包,1)==1,
+            "consume reserves and medkit before retry");
+        int deaths=H.Deaths;
+        H.Kill();yield return null;
+        waitUntil=EditorApplication.timeSinceStartup+35;
+        while(H.Frozen && EditorApplication.timeSinceStartup<waitUntil)yield return null;
+        for(int i=0;i<8;i++)yield return null;
+        Check(H.Deaths==deaths+1 && !H.Frozen && body==N && N.Phase==4 && N.Action==NyxEncounter.Move.苏醒 &&
+            N.Life==N.每阶段核心生命 && N.Shield==1 && !Object.FindObjectsByType<NyxFinale>(FindObjectsSortMode.None).Any(f=>f.Choosing),
+            "retry phase IV with full seals, echo and core, no repeated choice");
+        Check(supplies.SequenceEqual(Supplies()),"restore phase IV red/blue reserves, medkits and both magazines "+
+            string.Join(",",supplies)+" => "+string.Join(",",Supplies()));
     }
     static void Put(object obj,string field,object value)=>obj.GetType().GetField(field,B).SetValue(obj,value);
     static IEnumerable Probes()
@@ -211,9 +348,7 @@ public static class NyxPlayCheck
     }
     static IEnumerable FightTest()
     {
-        var zones=Get<Transform[]>(N,"zones");var seals=Get<float[]>(N,"locks");
         var seen=new System.Collections.Generic.HashSet<NyxEncounter.Move>();
-        int loops=0;float maxError=0;bool reflected=false,interrupted=false;
         for(int i=0;i<1150;i++)
         {
             seen.Add(N.Action);
@@ -227,8 +362,13 @@ public static class NyxPlayCheck
         for(int i=0;i<35000 && H.Frozen;i++)yield return null;
         for(int i=0;i<8;i++)yield return null;
         Check(H.health>0 && N.Phase==1 && N.Action==NyxEncounter.Move.苏醒 && Object.FindObjectsByType<EnemyBolt>(FindObjectsSortMode.None).Length==0,"death resets all attacks");
-        float hp=H.health;
-        bool tried=false,wrong=false;
+    }
+    static IEnumerable Defeat(bool sonny)
+    {
+        var zones=Get<Transform[]>(N,"zones");var seals=Get<float[]>(N,"locks");
+        int loops=0,deaths=H.Deaths;
+        float hp=H.health,maxError=0;
+        bool tried=false,wrong=false,reflected=false,interrupted=false;
         NyxEncounter.Move old=N.Action;
         while(!N.Cleared && loops++<5200)
         {
@@ -245,11 +385,11 @@ public static class NyxPlayCheck
                 if(N.Phase==2){target=-1;guard=true;}else target=3+color;
             }
             if(N.Phase==2 && !echo)reflected=true;
-            if(N.Phase==3 && !echo)interrupted=true;
+            if(N.Phase==(sonny?4:3) && !echo)interrupted=true;
             if(target>=0 && N.Action is not (NyxEncounter.Move.沉眠 or NyxEncounter.Move.蜕甲 or NyxEncounter.Move.苏醒))
             {
                 if(target<2)color=target;
-                if(!tried && target==0 && N.Action==NyxEncounter.Move.巡游){
+                if(!sonny && !tried && target==0 && N.Action==NyxEncounter.Move.巡游){
                     color=1;
                     if(H.spent[1]>0){tried=true;wrong=seals[0]==N.单环耐久;}
                 }
@@ -263,10 +403,13 @@ public static class NyxPlayCheck
             yield return null;
         }
         key=0;fire=guard=false;
-        Check(N.Cleared,"full three phases via keyboard and mouse minimum health="+hp);
-        Check(wrong,"wrong gun cannot break seal");
-        Check(reflected && H.blocks>0,"phase II matched shield");
-        Check(interrupted,"phase III eye interruption");
+        Check(N.Cleared && N.Phase==(sonny?4:3) && H.Deaths==deaths,
+            (sonny?"phase IV":"full three phases")+" via keyboard and mouse minimum health="+hp);
+        if(!sonny){
+            Check(wrong,"wrong gun cannot break seal");
+            Check(reflected && H.blocks>0,"phase II matched shield");
+        }
+        Check(interrupted,sonny?"phase IV eye interruption":"phase III eye interruption");
         Check(maxError<.01f,"joint pitch max error "+maxError);
     }
 }

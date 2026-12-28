@@ -42,6 +42,7 @@ namespace DarkWoods
         // 西舷封锁只限制玩家移动，允许瞄准另一侧的孵化仓和跨船独眼。
         internal bool IsDeckBoundary(Collider hit)=>Whale && hit==Whale.BridgeWall;
         void Awake(){
+            if(NyxFinale.IsBackdrop(gameObject.scene)){enabled=false;return;}
             Whale=GetComponent<Leviathan>();
             Nyx=GetComponent<NyxEncounter>();
             if(IsPolarity && gameObject.scene.name!="零号摄影棚")gameObject.AddComponent<BattleScore>();

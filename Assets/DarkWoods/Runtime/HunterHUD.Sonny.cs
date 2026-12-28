@@ -311,7 +311,8 @@ namespace DarkWoods
                 modalChoices = new Action[] { () => Pick(0), () => Pick(1), () => Pick(2) };
                 return true;
             }
-            line++; Say(entry, true); return false;
+            var recording = SonnyDialogue.Load().TutorialClip(line, entry);
+            line++; Say(entry, true, recording); return false;
         }
         void EnsureSpeaker()
         {
@@ -326,7 +327,7 @@ namespace DarkWoods
         {
             if (!modal && !string.IsNullOrWhiteSpace(text)) Say(text, false);
         }
-        void Say(string text, bool recordPrompt = true, bool arrival = false, AudioClip cueClip = null)
+        void Say(string text, bool recordPrompt = true, AudioClip cueClip = null)
         {
             var message = new SonnyLine(text);
             if (string.IsNullOrWhiteSpace(message.Plain)) return;
@@ -335,21 +336,10 @@ namespace DarkWoods
             if (recordPrompt) lastText = text;
             if (captions != null) Show(captions, false);
             spokenText = message.Plain;
-            var bank = SonnyVoiceBank.Load();
-            var take = bank ? bank.Current : null;
             voice.Stop();
             if (phrase) Destroy(phrase);
-            phrase = null;
-            voice.pitch = take?.音高 ?? 1f;
-            baseVoiceVolume = (take?.音量 ?? .37f) * .65f;
-            voice.volume = baseVoiceVolume * speechLevel;
-            bool recorded = false;
-            if (cueClip) { voice.clip = cueClip; recorded = true; }
-            else if (arrival && take != null && take.塔的介绍) { voice.clip = take.塔的介绍; recorded = true; }
-            else if (take != null && take.FindClip(message.Plain) is AudioClip lineClip && lineClip) { voice.clip = lineClip; recorded = true; }
-            else
-                voice.clip = phrase = take?.Render(message) ?? SonnySpeech.Make(spokenText, message.Duration - .28f);
-            if (recorded) message.VoiceDuration = voice.clip.length / Mathf.Max(.1f, voice.pitch) + .25f;
+            baseVoiceVolume = SonnyDialogue.Configure(message, cueClip, voice, speechLevel, out bool generated);
+            phrase = generated ? voice.clip : null;
             sonny.Say(message);
             untilSpeech = Time.time + message.Duration;
             voice.Play();
@@ -361,7 +351,8 @@ namespace DarkWoods
             var sheet = Node(overlay, new VisualElement(), "choices");
             sheet.generateVisualContent += ctx => EndflowerUI.DrawArchitecturalFrame(ctx.painter2D, EndflowerUI.Box(sheet), true, 0.56f);
             Node(sheet, new Label("◆   序章完成   /   逃离斯瓦尔巴"), "source-id");
-            var lineLbl = Node(sheet, new Label("旋翼已经启动。下一站，修普诺斯港。"), "voice-line");
+            var dialog = SonnyDialogue.Load();
+            var lineLbl = Node(sheet, new Label(dialog.登机提示), "voice-line");
             EndflowerUI.ApplySerif(lineLbl);
             Action goPort = () => { if (!closing && Time.unscaledTime >= acceptAt) { ReleaseStory(); PlayerPrefs.SetInt(PortUnlocked, 1); PlayerPrefs.Save(); PortDistrict.FromTutorial = true; SceneManager.LoadScene("Assets/DarkWoods/Game/Scenes/修普诺斯港.unity"); } };
             Action replay = () => { if (!closing && Time.unscaledTime >= acceptAt) { ReleaseStory(); h.ReloadCurrentScene(); } };
@@ -369,9 +360,9 @@ namespace DarkWoods
             modalChoices = new[] { goPort, replay, stay };
             modalConfirm = goPort;
             modalCancel = stay;
-            Node(sheet, new Button(goPort) { text = "■   [1]  飞往修普诺斯港" }, "ivory-button");
-            Node(sheet, new Button(replay) { text = "[2]  重玩新手教程关" }, "answer");
-            Node(sheet, new Button(stay) { text = "[3]  留在停机坪继续探索（Esc）" }, "answer");
+            Node(sheet, new Button(goPort) { text = "■   [1]  " + dialog.飞往港区 }, "ivory-button");
+            Node(sheet, new Button(replay) { text = "[2]  " + dialog.重玩序章 }, "answer");
+            Node(sheet, new Button(stay) { text = "[3]  " + dialog.留在停机坪 + "（Esc）" }, "answer");
         }
         void OpenIndex()
         {
@@ -441,12 +432,25 @@ namespace DarkWoods
         }
     }
 
-    static class SonnySpeech
+    public static class SonnySpeech
     {
-        // Granular voiced syllables with alternating resonant bands, a short vocoder echo and punctuation rests.
-        internal static AudioClip Make(string text, float span)
+        public const int SampleRate = 16000;
+
+        internal static AudioClip Clip(string name, float[] samples, int rate)
         {
-            const int rate = 16000;
+            var clip = AudioClip.Create(name, samples.Length, 1, rate, false);
+            // 禁用音频的测试副本仍有 AudioClip 对象，但引擎不分配样本缓冲区。
+            if (clip.samples > 0) clip.SetData(samples, 0);
+            return clip;
+        }
+
+        internal static AudioClip Make(string text, float span) =>
+            Clip("Sonny · 私密频道", Samples(text, span), SampleRate);
+
+        // Granular voiced syllables with alternating resonant bands, a short vocoder echo and punctuation rests.
+        public static float[] Samples(string text, float span)
+        {
+            const int rate = SampleRate;
             var samples = new float[(int)(span * rate)];
             var rng = new System.Random(text.GetHashCode());
             int n = Mathf.Clamp(Mathf.RoundToInt(span * 4.8f), 5, 65);
@@ -468,7 +472,7 @@ namespace DarkWoods
                 }
             }
             for (int i = 911; i < samples.Length; i++) samples[i] += .185f * samples[i - 911];
-            var clip = AudioClip.Create("Sonny · 私密频道", samples.Length, 1, rate, false); clip.SetData(samples, 0); return clip;
+            return samples;
         }
     }
 }

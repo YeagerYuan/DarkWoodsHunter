@@ -293,7 +293,7 @@ namespace DarkWoods
             if (nyx)
             {
                 Write("bossTitle", nyx.Title);
-                Write("bossSub", "名为人类之梦的守护者");
+                Write("bossSub", nyx.Epithet);
                 Write("bossAction", nyx.Hint);
                 UpdateBossTrack(nyx.GetInstanceID() + nyx.Phase, nyx.Life / nyx.每阶段核心生命);
                 Show(bossShieldWrap, nyx.Shield > .001f);

@@ -46,7 +46,7 @@ namespace DarkWoods.EditorTools
             Selection.activeObject=bank;
             EditorGUIUtility.PingObject(bank);
         }
-        void Stop()
+        internal void Stop()
         {
             if(!demo)return;
 #if UNITY_EDITOR_WIN
@@ -99,6 +99,17 @@ namespace DarkWoods.EditorTools
                 try { demo=WithBackground(dry,sample); }
                 finally { DestroyImmediate(dry); }
             }
+            StartPreview();
+        }
+        internal void Play(string words, AudioClip clip)
+        {
+            Stop();
+            var bank = (SonnyVoiceBank)target;
+            demo = bank.Preview(bank.使用版本, words, clip);
+            StartPreview();
+        }
+        void StartPreview()
+        {
             if(!demo){Debug.LogWarning("请检查音频导入，试听需要载入时解压的本地音频。");return;}
 #if UNITY_EDITOR_WIN
             var bytes=Wave(demo);
@@ -118,6 +129,7 @@ namespace DarkWoods.EditorTools
         public override void OnInspectorGUI()
         {
             var bank=(SonnyVoiceBank)target;
+            if(GUILayout.Button("编辑全部台词与录音（含入港）"))SonnyDialogueWindow.Open();
             EditorGUILayout.HelpBox("点「使用」保存全局声音，下一句对白生效。教学和港区共用此版本、音高及音量。未录制的台词从通用音色或开场取样。",MessageType.Info);
             EditorGUILayout.LabelField("正在使用",bank.Current?.名称??"默认电子音");
             mix=GUILayout.Toolbar(mix?1:0,new[]{"单独试听","环境混音"})==1;

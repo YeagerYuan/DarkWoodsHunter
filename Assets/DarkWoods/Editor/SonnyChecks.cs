@@ -161,19 +161,21 @@ namespace DarkWoods.EditorTools
                     canvas.renderMode==RenderMode.WorldSpace && canvas.worldCamera==hero.eye,"not a world-space companion line");
                 Require(paper.gameObject.activeInHierarchy==speaking,"caption lifetime");
                 Require(!Read<bool>(hud,"introPending"),"arrival repeated");
-                var arrival=script==SonnyVoiceBank.Load().入港台词.Replace("**","");
-                var approved=(string[])typeof(HunterHUD).GetField("PortWords",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
+                bool Match(string text)=>script==new SonnyLine(text??"").Plain;
+                var arrival=Match(SonnyVoiceBank.Load().入港台词);
+                var other=SonnyDialogue.Load();
+                var approved=new[]{other.机关开门,other.初见障碍石,other.旧港运输船,other.首次轰炸};
                 var bank=BossSpeech.Load();
                 bool configured=false;
                 if(bank)
                 {
                     foreach(var sceneScript in new[]{bank.巴贝奇,bank.利维坦,bank.交通中枢})
-                        configured|=script==sceneScript.击败.台词 || System.Array.Exists(sceneScript.各阶段,l=>l.台词==script);
-                    configured|=script==bank.逻辑强力场.台词 || script==bank.出舱.台词;
+                        configured|=Match(sceneScript.击败.台词) || System.Array.Exists(sceneScript.各阶段,l=>Match(l.台词));
+                    configured|=Match(bank.逻辑强力场.台词) || Match(bank.出舱.台词);
                 }
-                Require(arrival || (encounter!="start" && (configured || System.Array.IndexOf(approved,script)>=0)),"unexpected route advice: "+script);
+                Require(arrival || (encounter!="start" && (configured || System.Array.Exists(approved,l=>Match(l.台词)))),"unexpected route advice: "+script);
                 if(encounter=="P1Field")
-                    Require(hero.arena.Boss.Pulsing && speaking && script==bank.逻辑强力场.台词,"missing first field warning");
+                    Require(hero.arena.Boss.Pulsing && speaking && Match(bank.逻辑强力场.台词),"missing first field warning");
                 if(encounter=="start")
                     Require(speaking && paper.gameObject.activeInHierarchy && speech.isActiveAndEnabled,"no arrival line: "+script);
                 if(encounter=="end")Require(!airborne && shown==0,"Sonny must return to shoulder at vault");

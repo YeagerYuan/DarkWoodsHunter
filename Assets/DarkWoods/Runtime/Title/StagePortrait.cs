@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace DarkWoods.Opening
 {
     // Only the current player prefab and its sidearm are rendered. No animation from the reference video is played back.
-    internal sealed class StagePortrait
+    internal sealed partial class StagePortrait
     {
         public GameObject Root{get;}
         public RenderTexture Frame{get;}
@@ -68,7 +68,7 @@ namespace DarkWoods.Opening
             c.allowHDR=false;c.clearFlags=CameraClearFlags.SolidColor;c.backgroundColor=Color.clear;
             c.targetTexture=Frame;c.aspect=2304f/1536;return c;
         }
-        public void Pose(float time){
+        public void Pose(float time,float film=-1,bool lostCity=false,float aspect=1.778f){
             float phase=Mathf.Repeat(time,Cycle)*Mathf.PI*2/Cycle;
             float breath=Mathf.Cos(phase);
             body.localRotation=Quaternion.Euler(0,.82f*Mathf.Sin(phase-.57f),0);
@@ -84,6 +84,7 @@ namespace DarkWoods.Opening
             metal.SetVector("_Slide",Hold*Vector3.up);
             var basis=Hold*Quaternion.Euler(0,90,0);
             gun.SetPositionAndRotation(grip-basis*new Vector3(.021f,.084f,0)*.723f,basis);
+            if(film>=0)Portrait(film,lostCity,aspect);
             camera.Render();
         }
         void AimArm(Vector3 target,Vector3 fingers){

@@ -35,14 +35,28 @@ namespace DarkWoods
             static string Normalize(string text)
             {
                 if (string.IsNullOrWhiteSpace(text)) return "";
+                if (text.IndexOf('<') < 0 && !text.Contains("**")) return text.Trim();
                 return new SonnyLine(text).Plain.Trim();
             }
 
             internal AudioClip FindClip(string text)
             {
-                if (按句配音 == null || 按句配音.Length == 0 || string.IsNullOrWhiteSpace(text)) return null;
                 string key = Normalize(text);
                 if (key.Length == 0) return null;
+                // 旧版按用途命名的录音只与原句配对。改写文字后不再播放旧台词。
+                if (key == "兰，看见远处那座塔了吗？那是修普诺斯塔。" && 塔的介绍) return 塔的介绍;
+                if (key == FieldWarning && 逻辑强力场) return 逻辑强力场;
+                if (key == CoreWarning && 炉顶核心) return 炉顶核心;
+                int slot = key switch
+                {
+                    "兰，等眼罩滑开，盯住最亮的那只眼，用同色的枪打它。" => 0,
+                    "站到斑马线上，用红枪打亮起的红灯。碰上护盾，就用同色盾把车弹回去。" => 2,
+                    "门开了，兰。我们走吧。" => 3,
+                    "兰，前面这块石头有点奇怪。怎么才能把它弄开呢？" => 4,
+                    _ => -1
+                };
+                if (港区对话 != null && slot >= 0 && slot < 港区对话.Length && 港区对话[slot]) return 港区对话[slot];
+                if (按句配音 == null) return null;
                 for (int i = 0; i < 按句配音.Length; i++)
                 {
                     var entry = 按句配音[i];
@@ -88,8 +102,7 @@ namespace DarkWoods
                         result[i+j]+=pcm[(at+j)*channels]*fade;
                     }
                 }
-                var clip=AudioClip.Create("Sonny · "+名称,result.Length,1,rate,false);
-                clip.SetData(result,0);return clip;
+                return SonnySpeech.Clip("Sonny · "+名称,result,rate);
             }
         }
         [TextArea] public string 入港台词 = "兰，看见远处那座塔了吗？那是**修普诺斯塔**。人类最后的梦，都锁在里面。我们得去那儿。";
@@ -106,20 +119,46 @@ namespace DarkWoods
         public AudioClip Preview(int index, Sample sample)
         {
             if(版本==null || (uint)index>=(uint)版本.Length || 版本[index]==null)return null;
-            var v=版本[index];
-            AudioClip Cue(int slot) => v.港区对话!=null && slot<v.港区对话.Length ? v.港区对话[slot] : null;
+            var dialog = SonnyDialogue.Load();
+            var bosses = BossSpeech.Load();
             string line;
             AudioClip clip;
-            switch(sample)
+            if (sample == Sample.Tower)
             {
-                case Sample.Tower: line=入港台词; clip=v.塔的介绍; break;
-                case Sample.Door: line="门开了，兰。我们走吧。"; clip=Cue(3); break;
-                case Sample.Furnace: line="兰，等眼罩滑开，盯住最亮的那只眼，用同色的枪打它。"; clip=Cue(0); break;
-                case Sample.Field: line=FieldWarning; clip=v.逻辑强力场; break;
-                case Sample.Core: line=CoreWarning; clip=v.炉顶核心; break;
-                default: line="兰，听得见吗？是我，Sonny。"; clip=null; break;
+                line = 入港台词;
+                clip = dialog.入港录音;
             }
-            if(!clip) clip=v.FindClip(line);
+            else if (sample == Sample.Tutorial)
+            {
+                var chapter = Resources.Load<SonnyChapter>("Sonny");
+                var script = chapter.对话.text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                int first = Array.FindIndex(script, row => !string.IsNullOrWhiteSpace(row) &&
+                    !row.TrimStart().StartsWith("@") && !row.TrimStart().StartsWith("+") && !SonnyLine.IsAnswer(row.Trim()));
+                if (first < 0) return null;
+                line = script[first].Trim();
+                clip = dialog.TutorialClip(first, line);
+            }
+            else
+            {
+                var cue = sample switch
+                {
+                    Sample.Door => dialog.机关开门,
+                    Sample.Furnace => bosses.巴贝奇.各阶段.Length > 0 ? bosses.巴贝奇.各阶段[0] : null,
+                    Sample.Field => bosses.逻辑强力场,
+                    _ => bosses.巴贝奇.各阶段.Length > 3 ? bosses.巴贝奇.各阶段[3] : null
+                };
+                line = cue?.台词;
+                clip = cue?.录音;
+            }
+            return Preview(index, line, clip);
+        }
+
+        public AudioClip Preview(int index, string line, AudioClip clip)
+        {
+            if (版本 == null || (uint)index >= (uint)版本.Length || 版本[index] == null ||
+                string.IsNullOrWhiteSpace(new SonnyLine(line ?? "").Plain)) return null;
+            var v = 版本[index];
+            clip = SonnyDialogue.Recording(line, clip, v);
             bool recorded=clip;
             if(!recorded)
             {

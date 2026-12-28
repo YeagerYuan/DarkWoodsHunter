@@ -111,19 +111,22 @@ LV01 部分双面装甲的顶点法线会相互抵消。鲸体材质仅在法线
 
 塔外保留九层封存环、144 组外置保存单元、引桥和前厅台阶。正式港区的「P4 · 封存库三联锁」使用[独立预制体](../../Assets/DarkWoods/Game/Prefabs/封存库三联锁.prefab)。R2、B3 完成后走到塔门，背包和仓储里凑齐[三枚核心](#首领信物与门禁)，按 F 提交。缺件时只提示，集齐后塔门默认每种扣一枚。塔门沿用一号铸铁厂的 [ForgeL](../../Assets/DarkWoods/Game/Art/HypnosRuins/Dockyard/Models/ForgeL.prefab) 和 [ForgeR](../../Assets/DarkWoods/Game/Art/HypnosRuins/Dockyard/Models/ForgeR.prefab) 两扇门。工业、守卫、通讯核心从左到右逐一对准槽口，压入后分别亮灯。塔门专用的近、中、远三级门板网格都开了槽，铸铁厂的原件保持不变。中央锁芯沿门板法线退出后升起，另两枚核心随左右门扇分开。门洞用大厅入口的实景投影衔接[塔内场景](../../Assets/DarkWoods/Game/Scenes/修普诺斯塔.unity)。
 
-从港区入塔会携带当前装备、生命和体力。战败后恢复到本次入塔时的弹药与急救包，首领回到第一阶段。中途在暂停菜单选择「系统控制 → 重新挑战」可撤回塔门，再按 F 重进，同一局不用再交信物。击败尼克斯后返回塔门，记录本局完成。直接从调试选关打开「修普诺斯塔」可单独试战，没有港区回程。
+从港区入塔会携带当前装备、生命和体力。前三阶段战败，恢复本次入塔时的物资并重打第一阶段。战斗中从暂停菜单选择「系统控制 → 重新挑战」可撤回塔门，再按 F 重进，同一局不用再交信物。直接从调试选关进入塔内没有港区回程。两种入口都可体验完整终局。
+
+第三阶段结束后，尼克斯留在中庭，听完 Sonny 的提议后再选择。按 1 毁灭修普诺斯塔，按 2 拒绝，也可点击或触摸选项。方向键上下选择，回车或手柄南键确认。毁塔演出临时加载正式港的场景，只显示外景模型，停用关卡、战斗与玩家生成。拒绝后 Sonny 接管倒下的尼克斯。第四阶段战败，恢复交接时的物资，直接重试本阶段。两条结局都进入开始界面。台词与选项见 [Sonny 编辑指南](Sonny.md)。
 
 | 阶段 | 玩家操作 |
 | --- | --- |
 | Ⅰ 封存 | 红枪打三角锁环，蓝枪打菱形锁环。正面举盾抵挡白色霰射，蛇首锁定时横移离开橙色走廊。扑咬穿盾。 |
 | Ⅱ 回声 | 尾尖抬起后会砸出金环，迎着波前起跳。面向蓄能眼，留足体力用同色盾反射回声，或用同色枪提前击破标记眼。锁环和回声均解除后才露核。 |
 | Ⅲ 永夜 | 双拍过载时站入白线所在的安全通道，第一拍落下后移向相邻的白线。继续按颜色处理锁环、回声与咽喉。 |
+| Ⅳ Sonny · 为了你的全部幸福 | 延续第三阶段的攻击顺序、锁环、回声和咽喉弱点。巡游和攻击加快，咽喉可攻击时间保持不变。 |
 
 露核时跟随首领栏的颜色和倒计时射击咽喉。超时会重新点亮一个锁环，已造成的核心伤害保留。入口左右有红蓝步枪，沿环廊可找到补给台和急救包。
 
-在塔内场景选中「尼克斯 · 守梦之蛇」，通过 [NyxEncounter](../../Assets/DarkWoods/Runtime/NyxEncounter.cs) 调整核心生命、锁环与蓄能眼耐久、反射体力比例、暴露时间、预警时长和伤害倍率。头颚独立，脊节数组从颈到尾共 24 节，红蓝锁环分别为第 6 和第 15 节。交付模型和封存库分别放在 [Ophion](../../Assets/DarkWoods/Game/Art/Ophion/) 与 [NyxVault](../../Assets/DarkWoods/Game/Art/NyxVault/)。本机 Blender 母版、联动说明和实拍在 [终焉蛇神](../../美术素材/终焉蛇神/README.md)。
+在塔内场景选中「尼克斯 · 守梦之蛇」，通过 [NyxEncounter](../../Assets/DarkWoods/Runtime/NyxEncounter.cs) 调整核心生命、锁环与蓄能眼耐久、反射体力比例、暴露时间、预警时长、伤害倍率和第四阶段节奏倍率。头颚独立，脊节数组从颈到尾共 24 节，红蓝锁环分别为第 6 和第 15 节。交付模型和封存库分别放在 [Ophion](../../Assets/DarkWoods/Game/Art/Ophion/) 与 [NyxVault](../../Assets/DarkWoods/Game/Art/NyxVault/)。本机 Blender 母版、联动说明和实拍在 [终焉蛇神](../../美术素材/终焉蛇神/README.md)。
 
-在隔离工程用 Windows Unity 批处理入口 `DarkWoods.EditorTools.NyxPlayCheck.Run` 验证塔门、撤回、重入、复活、走位、反射和击败返港。入口 `DarkWoods.EditorTools.NyxPlayCheck.Fight` 只跑塔内战斗。港区掉落顺序由 `DarkWoods.EditorTools.HypnosRouteCheck.Run` 单独验证。
+在隔离工程用 Windows Unity 批处理入口 `DarkWoods.EditorTools.NyxPlayCheck.Run` 验证塔门、撤回、重入、复活、走位、反射、毁塔演出、外景隔离与返回首页。入口 `DarkWoods.EditorTools.NyxPlayCheck.Fight` 从塔内直接开战，覆盖拒绝、接管、第四阶段战败重试、物资恢复和返回首页。港区掉落顺序由 `DarkWoods.EditorTools.HypnosRouteCheck.Run` 单独验证。
 
 ## 空间和尺度
 

@@ -12,6 +12,7 @@ namespace DarkWoods
         float stroke, travel, watch;
         bool warm;
         float wingTuck;
+        internal float Perch { get; set; }
         // Only the field escort asks to glide. Tutorial, previews and the idle rig retain the original cycle.
         internal void Tuck(float amount)=>wingTuck=Mathf.Clamp01(amount);
         public static void Attach(Transform root)
@@ -62,8 +63,9 @@ namespace DarkWoods
             tipL.localRotation = Quaternion.Euler(0, 0, -flex);
             tipR.localRotation = Quaternion.Euler(0, 0, flex);
             head.localRotation = Quaternion.Euler(-4 + 4 * Mathf.Cos(watch * 2), yaw * 27, 6 * Mathf.Sin(watch * 3));
-            tailL.localRotation = Quaternion.Euler(lift * 5, 8 + 4 * yaw, -7);
-            tailR.localRotation = Quaternion.Euler(lift * 5, -8 + 4 * yaw, 7);
+            float tail = Mathf.Lerp(lift * 5,29,Perch);
+            tailL.localRotation = Quaternion.Euler(tail, 8 + 4 * yaw, -7);
+            tailR.localRotation = Quaternion.Euler(tail, -8 + 4 * yaw, 7);
             // Inertial pendant. Bottle and flower inherit its single constrained joint.
             var target = new Vector2(2 * lift + acc.z * .95f, yaw * 2 - acc.x * 1.28f);
             int steps = Mathf.CeilToInt(dt * 120);

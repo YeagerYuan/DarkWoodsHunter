@@ -32,6 +32,7 @@ namespace DarkWoods
 
         internal bool MenuInput()
         {
+            if (h.FurnaceCamera && h.arena && h.arena.Nyx && h.arena.Nyx.Cleared) return true;
             if (dismissed == Time.frameCount) return true;
             bool esc = Keyboard.current?.escapeKey.wasPressedThisFrame == true;
             if (MenuOpen)

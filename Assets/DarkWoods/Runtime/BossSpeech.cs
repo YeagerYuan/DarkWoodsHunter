@@ -41,28 +41,13 @@ namespace DarkWoods
         BossSpeech.Line pendingLine;
 
         internal void AfterBoss(BossSpeaker boss)=>pendingLine=BossSpeech.Load()?.For(boss).击败;
-        internal void WarnNexusStrike()
-        {
-            pendingLine=new BossSpeech.Line { 台词="在信号灯闪烁的时候一定要站在安全区内，否则赫尔墨斯会对你造成轰炸伤害！" };
-        }
+        internal void WarnNexusStrike()=>pendingLine=SonnyDialogue.Load().首次轰炸;
         internal void AfterPrinter()=>pendingLine=BossSpeech.Load()?.出舱;
 
         void PlayLine(BossSpeech.Line line)
         {
             if(line==null || string.IsNullOrWhiteSpace(line.台词))return;
-            // Existing recordings stay paired to their original words.
-            AudioClip clip=line.录音;
-            var take=SonnyVoiceBank.Load()?.Current;
-            if(!clip && take!=null)
-            {
-                if(line.台词==SonnyVoiceBank.CoreWarning)clip=take.炉顶核心;
-                else if(line.台词==SonnyVoiceBank.FieldWarning)clip=take.逻辑强力场;
-                else if(take.FindClip(line.台词) is AudioClip matched && matched)clip=matched;
-                else if(take.港区对话!=null)
-                    foreach(int i in new[]{0,2})
-                        if(i<take.港区对话.Length && line.台词==PortWords[i])clip=take.港区对话[i];
-            }
-            Say(line.台词,false,clip!=null,clip);
+            Say(line.台词,false,line.录音);
         }
 
         internal void ResetBossSpeech()

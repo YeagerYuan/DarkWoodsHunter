@@ -10,6 +10,7 @@ namespace DarkWoods
         static readonly Color Idle=new(.25f,.75f,.83f);
         static readonly Color Dark=new(.025f,.045f,.055f);
         static readonly Vector3 Mouth=new(0,-.38f,4.4f);
+        static readonly Vector3 DormantHead=new(0,1.8f,7);
         public Vector3 Throat=>头.TransformPoint(Mouth);
         readonly Transform[] zones=new Transform[5];
         readonly LineRenderer[] icons=new LineRenderer[2];
@@ -98,8 +99,8 @@ namespace DarkWoods
         void ResetPose()
         {
             frame=Quaternion.identity;
-            pivot=new Vector3(-2,4,8);
-            heading=Vector3.back;gape=0;
+            pivot=Phase==4 ? DormantHead : new Vector3(-2,4,8);
+            heading=Vector3.back;gape=Phase==4 ? 4 : 0;
         }
         float BiteReach=>Mathf.Max(5.5f,Vector3.Distance(laneOrigin,aim)+1.35f);
         float DriveAt(float at)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(impact,impact+.55f,at));
@@ -118,14 +119,21 @@ namespace DarkWoods
             Vector3 facing=new Vector3(-player.x,0,-player.z);
             if(facing.sqrMagnitude>9 && (Action==Move.巡游 || Action==Move.霰射 || Action==Move.蜕甲))
                 frame=Quaternion.RotateTowards(frame,Quaternion.LookRotation(facing),dt*28);
-            float w=clock*(.63f+.07f*Phase);
+            float w=clock*(.63f+.07f*CombatPhase);
+            float slump=Action==Move.沉眠 ? Mathf.SmoothStep(0,1,Progress) :
+                Phase==4 && Action==Move.苏醒 ? 1-Mathf.SmoothStep(0,1,Progress*1.25f) : 0;
             var target=frame*new Vector3(3.5f*Mathf.Sin(w),5.8f+1.2f*Mathf.Sin(w*1.52f),8+1.3f*Mathf.Cos(w));
             float jaw=5+3*Mathf.Cos(w*3);
             if(Action==Move.露核){target=frame*new Vector3(2*Mathf.Sin(w*.6f),4.3f,4.8f);jaw=32;}
             if(Action==Move.回声){target=frame*new Vector3(0,5.7f,8);jaw=23;}
             if(Action==Move.霰射)jaw=21+6*Mathf.Sin(elapsed*16);
             if(Action==Move.蜕甲){target.y+=5*Mathf.Sin(Progress*Mathf.PI);jaw=30;}
-            if(Action==Move.沉眠){target=frame*new Vector3(0,1.8f,7);jaw=4;}
+            if(Action==Move.沉眠 || slump>0)
+            {
+                float rest=Action==Move.沉眠 ? 1 : slump;
+                target=Vector3.Lerp(target,frame*DormantHead,rest);
+                jaw=Mathf.Lerp(jaw,4,rest);
+            }
             float blend=1-Mathf.Exp(-dt*4);
             Vector3 look=player+Vector3.up*1.4f;
             if(Action==Move.扑咬)
@@ -138,22 +146,23 @@ namespace DarkWoods
                 jaw=elapsed<impact+.45f?29:3;
                 if(elapsed>=impact && elapsed<impact+.74f)blend=1;
             }
+            if(slump>=1)blend=1;
             pivot=Vector3.Lerp(pivot,target,blend);
             var dir=(look-pivot).normalized;
             if(Action==Move.沉眠 || Action==Move.蜕甲)dir=frame*Vector3.back;
+            else if(slump>0)dir=Vector3.Slerp(dir,frame*Vector3.back,slump);
             dir.y=Mathf.Clamp(dir.y,-.44f,.2f);
-            heading=Vector3.RotateTowards(heading,dir.normalized,dt*3,1);
-            头.SetPositionAndRotation(pivot,Quaternion.LookRotation(heading)*Quaternion.Euler(0,0,5*Mathf.Sin(w)));
-            gape=Mathf.Lerp(gape,jaw,1-Mathf.Exp(-dt*9));
+            heading=slump>=1 ? frame*Vector3.back : Vector3.RotateTowards(heading,dir.normalized,dt*3,1);
+            头.SetPositionAndRotation(pivot,Quaternion.LookRotation(heading)*Quaternion.Euler(0,0,5*Mathf.Sin(w)*(1-slump)));
+            gape=slump>=1 ? jaw : Mathf.Lerp(gape,jaw,1-Mathf.Exp(-dt*9));
             下颚.localRotation=Quaternion.Euler(gape,0,0);
             // Follow a moving cubic spine by arc length, keeping the vertebral pitch constant.
             var start=Quaternion.Inverse(frame)*pivot;
-            float lift=Mathf.Sin(w*1.3f);
+            float lift=Mathf.Sin(w*1.3f)*(1-slump);
             float tail=Action==Move.抽尾 ? Mathf.Sin(Mathf.PI*Mathf.Clamp01(elapsed/impact)):0;
             var right=new Vector3(9+1.4f*lift,8+lift,8);
             var crown=new Vector3(0,11+lift,12);
             var left=new Vector3(-10.4f+lift,3.4f+tail*3,7);
-            float slump=Action==Move.沉眠?Mathf.SmoothStep(0,1,elapsed/3):0;
             int count=0;
             void Curve(Vector3 a,Vector3 b,Vector3 c,Vector3 d)
             {
@@ -183,7 +192,7 @@ namespace DarkWoods
             for(int i=0;i<脊节.Length;i++)
             {
                 var forward=(i==0?pivot:joints[i-1])-joints[i+1];
-                var rotation=Quaternion.LookRotation(forward)*Quaternion.Euler(0,0,7*Mathf.Sin(w-i*.35f));
+                var rotation=Quaternion.LookRotation(forward)*Quaternion.Euler(0,0,7*Mathf.Sin(w-i*.35f)*(1-slump));
                 脊节[i].SetPositionAndRotation(joints[i],rotation);
             }
             for(int i=0;i<2;i++)

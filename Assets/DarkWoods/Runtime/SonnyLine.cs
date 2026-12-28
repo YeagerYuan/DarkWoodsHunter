@@ -8,7 +8,7 @@ using UnityEngine;
 namespace DarkWoods
 {
     /// <summary>Simple dialogue markup. Timing is based on spoken text, never on tag length.</summary>
-    internal sealed class SonnyLine
+    public sealed class SonnyLine
     {
         [Flags] enum Accent { None=0, Gold=1, Big=2, Tilt=4, Shake=8, Glitch=16, Warn=32 }
         // The per-glyph animation writes over TMP's base color. Keep tones legible on dark outlines.

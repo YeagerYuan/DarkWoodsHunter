@@ -53,9 +53,9 @@ namespace DarkWoods
             }
             line.widthMultiplier=width;CombatVfx.Emission(line,tint,1.8f);
         }
-        void Lane()
+        void Lane(float dt)
         {
-            if(elapsed>impact+.62f && elapsed-Time.deltaTime>=impact+.55f){if(marks[0].enabled)HideMarks();return;}
+            if(elapsed>impact+.62f && elapsed-dt>=impact+.55f){if(marks[0].enabled)HideMarks();return;}
             var side=Vector3.Cross(Vector3.up,laneDirection);
             float left=Mathf.Clamp01(elapsed/impact);
             for(int i=0;i<2;i++)
@@ -73,13 +73,13 @@ namespace DarkWoods
             var rel=hero.transform.position-laneOrigin;
             float along=Vector3.Dot(rel,laneDirection);
             float nose=5+(BiteReach-5)*BiteDrive;
-            float previous=5+(BiteReach-5)*DriveAt(elapsed-Time.deltaTime);
+            float previous=5+(BiteReach-5)*DriveAt(elapsed-dt);
             if(Mathf.Abs(Vector3.Dot(rel,side))<=2.8f && along>=Mathf.Max(-.1f,Mathf.Min(previous,nose-6))&& along<=nose)
             {
                 laneHit=true;Hurt(35,laneDirection);hero.NexusPush(laneDirection,2.3f);
             }
         }
-        void TailWave()
+        void TailWave(float dt)
         {
             if(!resolved)
             {
@@ -94,7 +94,7 @@ namespace DarkWoods
             Ring(1,source,r-.64f,Gold,.07f);
             var delta=hero.transform.position-source;
             delta.y=0;
-            if(!waveHit && delta.magnitude<=r+.7f && delta.magnitude>=Mathf.Max(0,r-12*Time.deltaTime-1.8f) && hero.transform.position.y<.64f)
+            if(!waveHit && delta.magnitude<=r+.7f && delta.magnitude>=Mathf.Max(0,r-12*dt-1.8f) && hero.transform.position.y<.64f)
             {
                 waveHit=true;Hurt(26,delta.normalized);
             }

@@ -21,6 +21,7 @@ namespace DarkWoods.EditorTools
         }
         public override void OnInspectorGUI()
         {
+            if(GUILayout.Button("编辑全部台词与录音（含入港）"))SonnyDialogueWindow.Open();
             serializedObject.Update();
             EditorGUILayout.HelpBox("进入阶段时说一次。留空即静音。可挂对应录音，未指定时沿用匹配原文的录音或当前 Sonny 音色。修改后保存项目。",MessageType.Info);
             foreach(string title in System.Enum.GetNames(typeof(BossSpeaker)))

@@ -36,7 +36,7 @@ namespace DarkWoods
         }
         string Pick()
         {
-            if(arena.Nyx && !arena.Nyx.Cleared)return arena.Nyx.Phase==3?"goliath":"eyes-in-the-void";
+            if(arena.Nyx && !arena.Nyx.Cleared)return arena.Nyx.Phase>=3?"goliath":"eyes-in-the-void";
             if(arena.Whale && arena.Whale.Alive)return "monomyth-the-fury";
             if(TrafficNexus.Instance && TrafficNexus.Instance.Active)return "simulacra";
             if(port && port.ShipBattle)return "terminus";
