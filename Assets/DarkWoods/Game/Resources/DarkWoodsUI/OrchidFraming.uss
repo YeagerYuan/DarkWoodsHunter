@@ -93,6 +93,7 @@
     border-color: rgba(239, 235, 223, 0.22);
     border-radius: 0;
 }
+#knife-clips.of-studio-clips { height: 214px; }
 #knife-clips .unity-scroller--vertical { margin-left: 3px; }
 #orchid-panel Button.of-clip {
     flex-direction: row;

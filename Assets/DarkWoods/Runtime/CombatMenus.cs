@@ -419,7 +419,8 @@ namespace DarkWoods
             root.Q<Button>("hitboxes").text = "碰撞框  " + (h.showHitboxes ? "开" : "关");
             for (int i = 0; i < root.Q("tabs").childCount; i++) root.Q("tabs")[i].EnableInClassList("selected", i == tab);
             if (tab == 1 && h.CanOpenFraming)
-                ActionButton((h.HasOrchidView ? "第一人称取景  ·  调整手模与角度" : "战斗刀  ·  手模与动画方案") + (DebugPlay.Enabled ? "  U" : ""), h.OpenFraming);
+                ActionButton((h.HasOrchidView ? "第一人称取景  ·  调整手模与角度" :
+                    h.StudioKnife != null ? "归零之刃  ·  06 双臂动画测试" : "战斗刀  ·  手模与动画方案") + (DebugPlay.Enabled ? "  U" : ""), h.OpenFraming);
             if (h.dev) h.dev.BuildPage(tab, area, BuildOptions);
             if (tab >= 4) return;
             var b = h.balance;

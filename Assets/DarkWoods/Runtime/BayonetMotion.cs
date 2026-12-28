@@ -59,16 +59,23 @@ namespace DarkWoods
             new Frame(.53f,-.045f,.02f,.193f,-3,-10,-32),
             new Frame(.79f,.012f,-.021f,-.022f,8,4,-9),rest);
 
+        Studio.StudioKnifeMotion studio;
         UTLView character;
         SciFiHandsView original;
-        public bool UsesCharacter => original || character;
-        public bool UsesClips => original || (character && character.UsesClips);
-        public float InspectDuration => original ? original.InspectDuration : 1.4f;
-        public float ContactDelay => original ? original.ContactDelay : 0;
+        public bool UsesCharacter => studio != null || original || character;
+        public bool UsesClips => studio != null || original || (character && character.UsesClips);
+        public float InspectDuration => original ? original.InspectDuration : studio?.InspectDuration ?? 1.4f;
+        public float ContactDelay => original ? original.ContactDelay : studio?.ContactDelay ?? 0;
         Transform support;
         Mesh glove;
         Vector3[] bindPositions,bindNormals,positions,normals;
         float[] wristWeights;
+
+        public void Bind(Studio.StudioKnifeMotion view)
+        {
+            Release();
+            studio = view;
+        }
 
         public void Bind(GameObject view)
         {
@@ -98,7 +105,7 @@ namespace DarkWoods
         }
         public void Release(){
             if(glove)Object.Destroy(glove);
-            glove=null;support=null;character=null;original=null;
+            glove=null;support=null;character=null;original=null;studio=null;
         }
 
         void PoseArms(Vector3 p,Vector3 r)
@@ -134,11 +141,18 @@ namespace DarkWoods
             if(!heavy)cutIndex=(cutIndex+1)%4;
             carryPosition=lastP;carryAngles=lastR;
             began=Time.time;duration=heavy?.64f:.39f;carryUntil=began+.085f;
+            if(studio!=null)duration=studio.Attack(swing==back);
             if(original)duration=original.Gesture(heavy,swing==back);
             return heavy?"S_Stab":swing==cross?"S_Swing":"S_SwingBack";
         }
         public void Apply(Hunter player, Transform grip, float drawRemaining, float inspectPhase)
         {
+            if (studio != null)
+            {
+                // StudioKV2 samples camera-space poses in LateUpdate.
+                studio.InspectPhase = inspectPhase;
+                return;
+            }
             if (original)
             {
                 original.Sample(player, inspectPhase);

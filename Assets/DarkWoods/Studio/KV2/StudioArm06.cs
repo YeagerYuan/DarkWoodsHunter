@@ -24,6 +24,12 @@ namespace DarkWoods.Studio
         }
         public Clearance[] fits;
 
+        internal static float SleeveTravel(Transform shoulder,Transform hand)
+        {
+            float distance=Vector3.Distance(shoulder.localPosition,hand.localPosition);
+            return 100f*Mathf.Pow(Mathf.Clamp01((.437f-distance)/.202f),1.65f);
+        }
+
         internal static Mount Attach(KV2Rig rig,int profile)
         {
             var asset=Resources.Load<StudioArm06>("StudioArm06");
@@ -106,8 +112,7 @@ namespace DarkWoods.Studio
             public void Follow()
             {
                 // Match the cuff's shoulder-to-wrist driver in the Blender master.
-                float distance=Vector3.Distance(shoulder.localPosition,hand.localPosition);
-                float travel=100f*Mathf.Pow(Mathf.Clamp01((.437f-distance)/.202f),1.65f);
+                float travel=SleeveTravel(shoulder,hand);
                 if(Mathf.Abs(travel-stroke)>.01f)
                 {
                     armour.SetBlendShapeWeight(0,travel);

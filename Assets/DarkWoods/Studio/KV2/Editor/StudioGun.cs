@@ -48,26 +48,19 @@ namespace DarkWoods.Studio.Editor
             renderer.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
         }
 
-        static void Arms(KV2Rig model,KV2Rig source)
+        internal static void Arms(Transform root,Transform[] bones,KV2Rig source)
         {
-            var bones=new Transform[model.nodes.Length-KV2Rig.FirstBone];
-            Array.Copy(model.nodes,KV2Rig.FirstBone,bones,0,bones.Length);
             foreach(var mesh in source.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                var skin=Child(mesh.name,model.transform).AddComponent<SkinnedMeshRenderer>();
+                var skin=Child(mesh.name,root).AddComponent<SkinnedMeshRenderer>();
                 skin.sharedMesh=mesh.sharedMesh;
                 skin.bones=bones;
-                skin.rootBone=model.transform;
+                skin.rootBone=root;
                 skin.localBounds=mesh.localBounds;
                 skin.quality=SkinQuality.Bone4;
                 skin.updateWhenOffscreen=true;
                 Finish(skin,mesh.sharedMaterial);
             }
-            model.plates=source.plates;
-            model.plateMaterials=source.plateMaterials;
-            model.emitter=source.emitter;
-            model.fieldMaterial=source.fieldMaterial;
-            model.flashMaterial=source.flashMaterial;
         }
 
         internal static KV2Rig Create(BinaryReader r,AssetImportContext ctx,string id,string header,
@@ -90,7 +83,14 @@ namespace DarkWoods.Studio.Editor
                 if(names[i]!=expected)throw new InvalidDataException(id+" 缺少节点 "+expected);
                 model.nodes[i]=Child(names[i],i==0?root.transform:model.nodes[0]).transform;
             }
-            Arms(model,source);
+            var bones=new Transform[model.nodes.Length-KV2Rig.FirstBone];
+            Array.Copy(model.nodes,KV2Rig.FirstBone,bones,0,bones.Length);
+            Arms(root.transform,bones,source);
+            model.plates=source.plates;
+            model.plateMaterials=source.plateMaterials;
+            model.emitter=source.emitter;
+            model.fieldMaterial=source.fieldMaterial;
+            model.flashMaterial=source.flashMaterial;
             return model;
         }
 

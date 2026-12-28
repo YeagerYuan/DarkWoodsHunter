@@ -419,7 +419,7 @@ namespace DarkWoods
         float outgoingTime;
         void WeaponSound(string key)=>arena.library.Sound(key,WeaponVoice(key));
         void LowerForKnife(){
-            if(!held || orchid || HasStudioWeapon || ThirdPersonPreview || equipEnd<=equipStart)return;
+            if(!held || orchid || HasStudioOverlay || ThirdPersonPreview || equipEnd<=equipStart)return;
             outgoing=new GameObject("收起上一件装备").transform;
             outgoing.SetParent(eye.transform,false);
             outgoing.localPosition=outgoingStart=weaponMount.localPosition;

@@ -18,7 +18,7 @@ namespace DarkWoods
             combatImpact.OpenCombat(this);
         }
 
-        StudioKV2 studioRifle,studioPistol,studioSniper;
+        StudioKV2 studioRifle,studioPistol,studioSniper,studioKnife;
         int studioRenderer=-1;
         internal bool StudioCarryOnMove { get; set; }
         internal bool StudioUpright { get; set; }=true;
@@ -29,11 +29,15 @@ namespace DarkWoods
         internal bool HasStudioPistol=>studioPistol && held==studioPistol.gameObject;
         internal bool HasStudioSniper=>studioSniper && held==studioSniper.gameObject;
         internal bool HasStudioWeapon=>HasStudioRifle || HasStudioPistol || HasStudioSniper;
+        // Firearm HUD, tracers and aim logic must stay off while the knife is equipped.
+        internal StudioKnifeMotion StudioKnife=>studioKnife && held==studioKnife.gameObject ? studioKnife.Knife : null;
+        internal bool HasStudioOverlay=>HasStudioWeapon || StudioKnife!=null;
         StudioKV2 ActiveStudioWeapon=>HasStudioSniper?studioSniper:HasStudioPistol?studioPistol:studioRifle;
         internal KV5RMotion StudioSniper=>HasStudioSniper && !ThirdPersonPreview ? studioSniper.Sniper : null;
         internal bool WantsStudioAim=>StudioSniper!=null && !Frozen && !wheel && !Equipping &&
             !Sliding && !Healing && reloadEnd<=0 && A("Guard").IsPressed();
-        internal string StudioAction=>HasStudioWeapon && !ThirdPersonPreview ? ActiveStudioWeapon.ActionName : "";
+        internal string StudioAction=>ThirdPersonPreview ? "" :
+            HasStudioWeapon ? ActiveStudioWeapon.ActionName : StudioKnife?.Label ?? "";
 
         // Keep the original red Orchid / U framing preview as an explicit choice.
         bool previewOrchid;
@@ -103,6 +107,7 @@ namespace DarkWoods
             if(studioRifle)studioRifle.SetRenderer(index);
             if(studioPistol)studioPistol.SetRenderer(index);
             if(studioSniper)studioSniper.SetRenderer(index);
+            if(studioKnife)studioKnife.SetRenderer(index);
         }
 
         bool TryEquipStudioWeapon(Item? item)
@@ -110,6 +115,7 @@ namespace DarkWoods
             if(item!=Item.红枪)previewOrchid=false;
             return item switch
             {
+                Item.刀 when InStudio=>EquipStudio(ref studioKnife,item.Value),
                 Item.红色步枪 or Item.蓝色步枪=>EquipStudio(ref studioRifle,item.Value),
                 Item.红枪 or Item.蓝枪 when !previewOrchid=>EquipStudio(ref studioPistol,item.Value),
                 Item.红狙 or Item.蓝狙=>EquipStudio(ref studioSniper,item.Value),
@@ -127,12 +133,13 @@ namespace DarkWoods
             if(!view)return false;
             held=view.gameObject;
             view.Equip();
+            if(view.Knife!=null)bayonet.Bind(view.Knife);
             return true;
         }
 
         void ReleaseHeldView()
         {
-            if(HasStudioWeapon)held.SetActive(false);
+            if(HasStudioOverlay)held.SetActive(false);
             else if(held)Destroy(held);
             held=null;
         }

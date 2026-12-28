@@ -24,6 +24,7 @@ namespace DarkWoods.Studio
         IStudioMotion motion;
         KV2Rig rig;
         bool restoreLayer, restoreTemporal, draw;
+        internal StudioKnifeMotion Knife => motion as StudioKnifeMotion;
         internal KV5RMotion Sniper => motion as KV5RMotion;
         internal string ActionName => motion.Label;
         internal Vector3 WorldMuzzle
@@ -38,10 +39,11 @@ namespace DarkWoods.Studio
 
         internal static StudioKV2 Create(Hunter owner,Transform parent,Item item)
         {
-            var id=item switch { Item.红狙 or Item.蓝狙=>"KV5R",Item.红枪 or Item.蓝枪=>"KV5",_=>"KV2" };
+            var id=item switch { Item.刀=>"Knife06",Item.红狙 or Item.蓝狙=>"KV5R",Item.红枪 or Item.蓝枪=>"KV5",_=>"KV2" };
             var source=Resources.Load<GameObject>("Studio"+id);
             var data=owner.eye.GetUniversalAdditionalCameraData();
-            if(!source || data.cameraStack==null || !source.TryGetComponent<KV2Rig>(out _))
+            if(!source || data.cameraStack==null || (item==Item.刀
+                ? !source.TryGetComponent<StudioKnifeRig>(out _) : !source.TryGetComponent<KV2Rig>(out _)))
             {
                 Debug.LogWarning($"未能载入 {id}，沿用默认外观。",owner);
                 return null;
@@ -66,6 +68,11 @@ namespace DarkWoods.Studio
             overlay.renderPostProcessing=false;
             var instance=Instantiate(source,go.transform,false);
             instance.name=owner.InStudio?id+" · 摄影棚":id;
+            if(item==Item.刀)
+            {
+                player.motion=new StudioKnifeMotion(owner,instance.GetComponent<StudioKnifeRig>());
+                return player;
+            }
             player.rig=instance.GetComponent<KV2Rig>();
             // The enclosed studio has its own window lights. Only the port needs
             // world occlusion on its shadowless first-person overlay.
@@ -81,7 +88,7 @@ namespace DarkWoods.Studio
 
         internal void Equip()
         {
-            rig.RedChannel=actor.slot==0;
+            if(rig)rig.RedChannel=actor.slot==0;
             draw=true;
             gameObject.SetActive(true);
         }

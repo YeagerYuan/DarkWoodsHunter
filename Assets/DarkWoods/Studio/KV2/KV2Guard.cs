@@ -13,7 +13,7 @@ namespace DarkWoods.Studio
         readonly Transform eye,cuff,wrist,elbow;
         readonly Transform[] joints=new Transform[20], visible=new Transform[20];
         readonly Vector4[] points=new Vector4[20];
-        readonly float[] tip={.024f,.023f,.024f,.022f,.018f};
+        static readonly float[] tip={.024f,.023f,.024f,.022f,.018f};
         readonly Mesh shell;
         readonly GameObject surface;
         internal static readonly int RedChannel=Shader.PropertyToID("_StudioRed");
@@ -158,7 +158,12 @@ namespace DarkWoods.Studio
             float open=Mathf.SmoothStep(0,1,Mathf.Min((frame-13.6f)/10.2f,(113-frame)/9.4f));
             SetField(props,emitter,energy,open,seconds);
             props.SetMatrix(Local,cuff.worldToLocalMatrix*eye.localToWorldMatrix);
-            // Extra contact occlusion between curled fingers.
+            FingerOcclusion(props,visible,points);
+        }
+
+        // Both firearm and knife skins shade the gaps between the visible fingers.
+        internal static void FingerOcclusion(MaterialPropertyBlock props,Transform[] visible,Vector4[] points)
+        {
             for(int k=0;k<5;k++)
             {
                 float thick=k==0?.0105f:.0094f-.00055f*(k-1);

@@ -16,16 +16,19 @@ namespace DarkWoods
         bool waitForRelease;
         internal bool SupportsOrchidFraming => InHarbour || InStudio;
         internal bool HasOrchidView => orchid && orchid.isActiveAndEnabled && orchid.CanFrame && !ThirdPersonPreview && !Driving;
-        HarbourKnifeHands KnifeHands => slot == 2 && SupportsOrchidFraming && held && !ThirdPersonPreview && !Driving &&
+        bool CanPreviewKnife => slot == 2 && !ThirdPersonPreview && !Driving;
+        Studio.StudioKnifeMotion PreviewStudioKnife => CanPreviewKnife && InStudio ? StudioKnife : null;
+        HarbourKnifeHands KnifeHands => CanPreviewKnife && InHarbour && held &&
             held.TryGetComponent<HarbourKnifeHands>(out var knife) && knife.isActiveAndEnabled ? knife : null;
-        internal bool CanOpenFraming => HasOrchidView || KnifeHands;
+        internal bool CanOpenFraming => HasOrchidView || PreviewStudioKnife != null || KnifeHands;
 
         // Runs before vehicle, debug and player actions. UI event propagation alone cannot
         // suppress bindings that poll the Input System directly.
         bool FramingInput()
         {
             var keys = Keyboard.current;
-            bool toggle = DebugPlay.Enabled && keys != null && keys.uKey.wasPressedThisFrame;
+            bool toggle = keys != null && keys.uKey.wasPressedThisFrame &&
+                (DebugPlay.Enabled || (framingPanel != null && PreviewStudioKnife != null));
             if (framingPanel != null)
             {
                 if (health <= 0 || !CanOpenFraming || toggle || (keys != null && keys.escapeKey.wasPressedThisFrame))
@@ -52,13 +55,19 @@ namespace DarkWoods
             if (TrafficNexus.Instance && TrafficNexus.Instance.Active) { Notice("首领战中无法打开取景面板"); return; }
             if (dev && dev.Popup) return;
             if (dev && dev.Flying) { Notice(DebugPlay.Enabled ? "请先按 V 退出自由飞行" : "请先在调试面板关闭穿墙飞行"); return; }
+            if (PreviewStudioKnife != null)
+            {
+                inspecting = 0;
+                knifeContactAt = -1f;
+            }
             tuning = guard = false;
             reloadEnd = 0;
             healStart = -100;
             selectedKit = null;
             Scope = 0;
             Lock(false);
-            framingPanel = new OrchidFramingPanel(GetComponent<HunterHUD>().FramingRoot, orchid, KnifeHands, CloseFraming);
+            framingPanel = new OrchidFramingPanel(GetComponent<HunterHUD>().FramingRoot, orchid, KnifeHands,
+                PreviewStudioKnife, CloseFraming);
         }
 
         internal void CancelFraming() => CloseFraming(false);
@@ -91,6 +100,7 @@ namespace DarkWoods
         readonly OrchidView view;
         readonly OrchidViews original;
         readonly HarbourKnifeHands knife;
+        readonly Studio.StudioKnifeMotion studioKnife;
         readonly bool originalSleeves, originalFpp;
         readonly Button align;
         readonly VisualElement layer, canvas;
@@ -101,18 +111,20 @@ namespace DarkWoods
         int mode, dragMode, pointer = -1;
         Vector2 last;
 
-        public OrchidFramingPanel(VisualElement root, OrchidView view, HarbourKnifeHands knife, System.Action<bool> close)
+        public OrchidFramingPanel(VisualElement root, OrchidView view, HarbourKnifeHands knife,
+            Studio.StudioKnifeMotion studioKnife, System.Action<bool> close)
         {
             this.view = view;
             this.knife = knife;
+            this.studioKnife = studioKnife;
             layer = new VisualElement { name = "orchid-framing" };
             layer.AddToClassList("stretch");
             layer.styleSheets.Add(Resources.Load<StyleSheet>("DarkWoodsUI/OrchidFraming"));
             var panel = new VisualElement { name = "orchid-panel" };
-            if (knife)
+            if (knife || studioKnife != null)
             {
-                originalSleeves = knife.Sleeves;
-                originalFpp = knife.UseFpp;
+                originalSleeves = knife && knife.Sleeves;
+                originalFpp = knife && knife.UseFpp;
                 layer.Add(panel);
                 BuildKnifePanel(panel, close);
                 root.Add(layer);
@@ -231,18 +243,28 @@ namespace DarkWoods
 
         void BuildKnifePanel(VisualElement panel, System.Action<bool> close)
         {
+            bool studio = studioKnife != null;
+            string ClipLabel(int id) => studio ? studioKnife.ClipLabel(id) : knife.ClipLabel(id);
+            float ClipLength(int id) => studio ? studioKnife.ClipLength(id) : knife.ClipLength(id);
+
             panel.AddToClassList("of-knife");
             var header = Row(panel, "of-top");
             Text(header, "归零之刃", "of-title");
-            Text(header, knife.gameObject.scene.name + "   /   03", "of-id");
+            Text(header, (studio ? "零号摄影棚" : knife.gameObject.scene.name) + "   /   03", "of-id");
             AddCollapse(panel, header, "展开面板（U / Esc 退出）");
-            var selectHands = Choice(Row(panel, "of-choice"), "手模", "紫袖手", "04 双臂",
-                use04 => knife.Preview(!use04));
-            selectHands(!originalSleeves);
-            var schemes = Row(panel, "of-choice");
+            VisualElement schemes = null;
+            if (studio)
+                Text(panel, "06 双臂　·　独立武器相机 55°", "of-secondary");
+            else
+            {
+                var selectHands = Choice(Row(panel, "of-choice"), "手模", "紫袖手", "04 双臂",
+                    use04 => knife.Preview(!use04));
+                selectHands(!originalSleeves);
+                schemes = Row(panel, "of-choice");
+            }
 
             var heading = Row(panel, "of-clip-heading");
-            Text(heading, "动作预览", "of-section");
+            Text(heading, studio ? "动画测试" : "动作预览", "of-section");
             var title = Text(heading, "", "of-clip-title");
             var count = Text(heading, "", "of-clip-count");
             var track = new VisualElement { name = "knife-track" };
@@ -253,6 +275,7 @@ namespace DarkWoods
                 name = "knife-clips", horizontalScrollerVisibility = ScrollerVisibility.Hidden,
                 verticalScrollerVisibility = ScrollerVisibility.Auto
             };
+            if (studio) list.AddToClassList("of-studio-clips");
             panel.Add(list);
             var controls = Row(panel, "of-clip-controls");
             var auto = new Button { text = "连播" };
@@ -273,15 +296,16 @@ namespace DarkWoods
                 clips[selected].RemoveFromClassList("of-active");
                 selected = (index + clips.Length) % clips.Length;
                 clips[selected].AddToClassList("of-active");
-                title.text = knife.ClipLabel(selected);
+                title.text = studio ? $"{studioKnife.ClipNumber(selected):00}  {ClipLabel(selected)}" : ClipLabel(selected);
                 count.text = $"{selected + 1:00} / {clips.Length:00}";
                 progress.style.width = Length.Percent(0);
                 playing = play;
                 if (!play) return;
                 list.ScrollTo(clips[selected]);
-                duration = Mathf.Max(.01f, knife.ClipLength(selected));
+                duration = Mathf.Max(.01f, ClipLength(selected));
                 started = Time.unscaledTime;
-                knife.PlayPreview(selected);
+                if (studio) studioKnife.PlayPreview(selected);
+                else knife.PlayPreview(selected);
             }
 
             void Reload()
@@ -290,17 +314,18 @@ namespace DarkWoods
                 playing = false;
                 list.contentContainer.Clear();
                 list.scrollOffset = Vector2.zero;
-                clips = new Button[knife.ClipCount];
+                clips = new Button[studio ? studioKnife.ClipCount : knife.ClipCount];
                 controls.SetEnabled(clips.Length > 0);
                 for (int i = 0; i < clips.Length; i++)
                 {
                     int id = i;
+                    int number = studio ? studioKnife.ClipNumber(id) : id + 1;
                     var clip = AddButton(list, string.Empty, () => Select(id, true));
-                    clip.name = $"knife-clip-{id + 1:00}";
+                    clip.name = $"knife-clip-{number:00}";
                     clip.AddToClassList("of-clip");
-                    Text(clip, $"{id + 1:00}", "of-clip-number").pickingMode = PickingMode.Ignore;
-                    Text(clip, knife.ClipLabel(id), "of-clip-name").pickingMode = PickingMode.Ignore;
-                    Text(clip, $"{knife.ClipLength(id):0.00} 秒", "of-clip-length").pickingMode = PickingMode.Ignore;
+                    Text(clip, $"{number:00}", "of-clip-number").pickingMode = PickingMode.Ignore;
+                    Text(clip, ClipLabel(id), "of-clip-name").pickingMode = PickingMode.Ignore;
+                    Text(clip, $"{ClipLength(id):0.00} 秒", "of-clip-length").pickingMode = PickingMode.Ignore;
                     clips[id] = clip;
                 }
                 selected = 0;
@@ -316,17 +341,21 @@ namespace DarkWoods
                 SetContinuous(!continuous);
                 if (continuous && !playing) Select(selected, true);
             };
-            var selectScheme = Choice(schemes, "动画方案", "原版", "FPP 49", useFpp => {
-                knife.SetFpp(useFpp);
-                Reload();
-            }, knife.HasFpp);
-            selectScheme(originalFpp);
-            knife.StopPreview();
+            if (studio) studioKnife.StopPreview();
+            else
+            {
+                var selectScheme = Choice(schemes, "动画方案", "原版", "FPP 49", useFpp => {
+                    knife.SetFpp(useFpp);
+                    Reload();
+                }, knife.HasFpp);
+                selectScheme(originalFpp);
+                knife.StopPreview();
+            }
             Reload();
 
             // The scheduler follows the overlay so a collapsed panel can keep playing.
             layer.schedule.Execute(() => {
-                if (!knife || !playing) return;
+                if (!playing || (!studio && !knife)) return;
                 float elapsed = Time.unscaledTime - started;
                 progress.style.width = Length.Percent(100 * Mathf.Clamp01(elapsed / duration));
                 if (elapsed < duration) return;
@@ -334,6 +363,13 @@ namespace DarkWoods
                 else playing = false;
             }).Every(30);
 
+            if (studio)
+            {
+                var exit = Row(panel, "of-actions");
+                Text(exit, "U 或 Esc 退出测试", "of-secondary");
+                AddButton(exit, "退出测试", () => close(false)).name = "studio-knife-exit";
+                return;
+            }
             var message = Text(panel, "仅保存手模和动画方案，U 或 Esc 取消", "of-footer");
             var buttons = Row(panel, "of-actions");
             AddButton(buttons, "取消", () => close(false));
@@ -500,6 +536,11 @@ namespace DarkWoods
         {
             if (pointer >= 0) canvas.ReleasePointer(pointer);
             layer.RemoveFromHierarchy();
+            if (studioKnife != null)
+            {
+                studioKnife.StopPreview();
+                return;
+            }
             if (knife)
             {
                 knife.StopPreview();

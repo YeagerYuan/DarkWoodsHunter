@@ -47,7 +47,7 @@ namespace DarkWoods
                 foreach(var t in held.GetComponentsInChildren<Transform>(true))
                 {
                     string id=t.name;
-                    bool left = player.HasStudioWeapon
+                    bool left = player.HasStudioOverlay
                         ? id.EndsWith("_l",StringComparison.Ordinal)
                         : id is "Left_UpperArm" or "upperarm_l" or "SM_PistolSupport" or "SM_RifleSupport" or "SM_KnifeSupport";
                     if(left)support.Add(t);
@@ -115,7 +115,7 @@ namespace DarkWoods
 
         void DrawMotion(ScriptableRenderContext context,Camera camera)
         {
-            if(!grip || !grip.gameObject.activeInHierarchy || !player || camera!=player.eye || player.HasStudioWeapon)return;
+            if(!grip || !grip.gameObject.activeInHierarchy || !player || camera!=player.eye || player.HasStudioOverlay)return;
             if(!camera.TryGetComponent<UniversalAdditionalCameraData>(out var lens) ||
                 !lens.renderPostProcessing || lens.antialiasing!=AntialiasingMode.TemporalAntiAliasing)return;
             motion??=new AidMotionVectors(injector);
@@ -274,12 +274,12 @@ namespace DarkWoods
             }
             float t=player.HealFraction;
             var eye=player.eye.transform;
-            float fov=player.HasStudioWeapon?KV2Rig.VerticalFov:player.eye.fieldOfView;
+            float fov=player.HasStudioOverlay?KV2Rig.VerticalFov:player.eye.fieldOfView;
             float lens=Mathf.Tan(.5f*fov*Mathf.Deg2Rad);
             // Retreat beneath the magazine before bringing the kit up from the belt.
             float free=Ease(0,.105f,t)*(1-Ease(.94f,1,t));
             Vector3 travel=new Vector3(-.16f*free,-.39f*free,-.075f*free);
-            if(player.HasStudioWeapon)travel*=1.35f;
+            if(player.HasStudioOverlay)travel*=1.35f;
             Vector3 move=eye.rotation*travel;
             for(int i=0;i<support.Count;i++)
             {

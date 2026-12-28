@@ -81,7 +81,13 @@ namespace DarkWoods
             AddStudioGuns(0, Item.红色步枪, Item.红枪, Item.红狙);
             AddStudioGuns(1, Item.蓝色步枪, Item.蓝枪, Item.蓝狙);
             RangeControls();
-            if (h.HasStudioSniper)
+            bool knife = h.slot == 2;
+            if (knife)
+            {
+                string hint = h.ThirdPersonPreview ? "C 切回第一人称测试持刀动作" : "06 双臂　独立武器相机 55°";
+                studioTools.Add(new Label(hint) { name = "studio-optics" });
+            }
+            else if (h.HasStudioSniper)
             {
                 string hint = h.ThirdPersonPreview ? "C 切回第一人称测试 4× 目镜" : "射后自动落镜拉栓　按住右键回镜";
                 studioTools.Add(new Label(hint) { name = "studio-optics" });
@@ -107,19 +113,30 @@ namespace DarkWoods
                 studioTools.Add(gaits);
             }
             string right = h.StudioSniper != null ? "按住右键开镜" : h.IsMarksman(h.slot) ? "右键切倍率" : "右键举盾";
-            studioTools.Add(new Label($"WASD 移动　左 Shift 疾跑　空格跳跃\n左 Ctrl 蹲下　疾跑中按下滑铲\n左键开火　{right}　R 换弹　Q 同色切枪")
+            string controls = knife ? "左键挥刀　1 切红枪　2 切蓝枪" : $"左键开火　{right}　R 换弹　Q 同色切枪";
+            studioTools.Add(new Label($"WASD 移动　左 Shift 疾跑　空格跳跃\n左 Ctrl 蹲下　疾跑中按下滑铲\n{controls}")
                 { name = "studio-help" });
             studioTools.Add(new VisualElement { name = "studio-rule" });
             AddWeaponChoices(0, Item.红枪, Item.壹之反转, Item.沙漠之蝎红);
             AddWeaponChoices(1, Item.蓝枪, Item.零之顺转, Item.沙漠之蝎蓝);
-            var blade = new Button(() => { h.Select(2); OpenStudioTools(); }) { text = "3　 " + Item.刀.Label() };
+            var blade = new Button(() => { h.Select(2); OpenStudioTools(); }) { name = "studio-knife", text = "3　 " + Item.刀.Label() };
             blade.SetEnabled(h.EquippedKind(2) != null);
-            blade.EnableInClassList("current", h.slot == 2);
+            blade.EnableInClassList("current", knife);
             studioTools.Add(blade);
             studioTools.Add(new VisualElement { name = "studio-rule" });
-            if (h.CanOpenFraming)
+            if (knife)
             {
-                studioTools.Add(new Button(h.OpenFraming) { text = h.slot == 2 ? "U　手模与刀具动画" : "U　手模与枪械取景" });
+                var preview = new Button(h.OpenFraming)
+                {
+                    name = "studio-knife-preview",
+                    text = (DebugPlay.Enabled ? "U　" : "") + "持刀动画测试"
+                };
+                preview.SetEnabled(h.CanOpenFraming);
+                studioTools.Add(preview);
+            }
+            else if (h.CanOpenFraming)
+            {
+                studioTools.Add(new Button(h.OpenFraming) { text = "U　手模与枪械取景" });
             }
             else
             {
