@@ -91,6 +91,7 @@ namespace DarkWoods.EditorTools
                     answer ? null : dialog.TutorialClip(i, text), !answer);
                 rows[rows.Count-1].ScriptIndex = i;
             }
+            Line(prologue, "机房 · 追踪弹受击", "追踪弹受击", dialog.追踪弹受击);
             Label(prologue, "登机 · 完成提示", "登机提示", dialog.登机提示);
             Label(prologue, "登机 · 玩家选项 1", "飞往港区", dialog.飞往港区);
             Label(prologue, "登机 · 玩家选项 2", "重玩序章", dialog.重玩序章);

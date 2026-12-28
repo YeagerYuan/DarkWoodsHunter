@@ -27,6 +27,7 @@ namespace DarkWoods
         public bool NeedsTokens => TokenOwner.信物门禁.Required;
         internal Vector3 PromptAnchor => 上滑闸 && TryGetComponent<BoxCollider>(out var box)
             ? box.bounds.center : transform.position + Vector3.up * 1.35f;
+        internal bool WasCrossed => crossed;
         public bool Opening => requested;
         public bool FullyOpen => progress >= 1;
         public bool Locked => encounter && !encounter.Unlocked;

@@ -5,13 +5,14 @@ namespace DarkWoods
     {
         public Shot kind; public int polarity; public float damage;
         Vector3 direction;float speed,turn,expires,plumeUntil; Transform owner;
-        bool furnace;
+        bool furnace, machineRoomTracker;
         internal float PlinthClearance;
         GroundDroneVisual model;
         const float DiscHeight=.095f;
         public static EnemyBolt Fire(Monster source,Shot type,int color,Vector3 position,Vector3 target,float velocity,float hit,float turnRate=120)
         {
             var bolt=Spawn(source ? source.transform : null, type, color, position, target, velocity, hit, turnRate, source && source.P15);
+            bolt.machineRoomTracker = type==Shot.空中追踪 && SonnySignals.IsMachineRoomGuard(source);
             if(source && source.hatchOwner)source.hatchOwner.TrackHatchShot(bolt);
             if(source && source.data && source.data.种类==Family.叹息之柱 && type==Shot.空中追踪)
             {
@@ -131,6 +132,12 @@ namespace DarkWoods
             }
             return best < float.PositiveInfinity;
         }
+        void HitPlayer(Hunter h)
+        {
+            float before = h.health;
+            h.Hit(damage,polarity,kind,direction);
+            if(machineRoomTracker && h.health < before) SonnySignals.TrackerHit(h);
+        }
         void Update()
         {
             if(Time.deltaTime<=0)return;
@@ -188,7 +195,7 @@ namespace DarkWoods
                     if (!canClimb)
                     {
                         CombatVfx.Burst(hit.distance > 0f ? hit.point : p,polarity<0?Color.white:Effects.Polar(polarity),6);
-                        if(hitHunter)h.Hit(damage,polarity,kind,direction);
+                        if(hitHunter)HitPlayer(h);
                         Destroy(gameObject);return;
                     }
                     climbed = true;
@@ -200,7 +207,7 @@ namespace DarkWoods
             if(climbed && RaycastGroundIgnoringOwner(next+Vector3.up*.6f,2f,out var nextGround) && nextGround.point.y<=p.y+0.55f)
                 next.y=nextGround.point.y+(furnace?DiscHeight:.13f);
             var nearest=Vector3.Lerp(p,next,Mathf.Clamp01(Vector3.Dot(target-p,next-p)/Mathf.Max(.000001f,(next-p).sqrMagnitude)));
-            if(Vector3.Distance(nearest,target)<.46f){CombatVfx.Burst(nearest,polarity<0?Color.white:Effects.Polar(polarity),6);h.Hit(damage,polarity,kind,direction);Destroy(gameObject);return;}transform.position=next;
+            if(Vector3.Distance(nearest,target)<.46f){CombatVfx.Burst(nearest,polarity<0?Color.white:Effects.Polar(polarity),6);HitPlayer(h);Destroy(gameObject);return;}transform.position=next;
         }
         public bool Intercept(int color){if(kind!=Shot.机械鼠||color!=polarity)return false;CombatVfx.Burst(transform.position,Effects.Polar(color),16);if(Hunter.Current)Hunter.Current.RatDestroyed(color);Destroy(gameObject);return true;}
     }

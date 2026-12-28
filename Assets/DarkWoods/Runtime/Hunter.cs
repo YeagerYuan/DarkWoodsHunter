@@ -509,6 +509,7 @@ namespace DarkWoods
                     Feedback(!Armed ? "请先装备枪械" : "持归零之刃无法换弹（按 1 红枪 / 2 蓝枪）", new Color(1f,.76f,.32f));
                 return;
             }
+            if(Prologue && !SonnySignals.AllowReload(this))return;
             if(magazine[slot]>=Capacity){Feedback("当前弹匣已满",Color.white);return;}
             if(!HasReloadReserve){
                 if(arena.IsPolarity && pack.CountStorage((Item)slot)>0)
@@ -613,7 +614,8 @@ namespace DarkWoods
                 }
                 if(!wasHealing && StudioSniper==null) CycleScope();
             }
-            guard=Armed&&arena.IsPolarity&&slot<2&&!IsMarksman(slot)&&A("Guard").IsPressed()&&Time.time>=broken&&Time.time>=equipEnd&&!Healing&&reloadEnd==0;
+            guard=Armed&&arena.IsPolarity&&slot<2&&!IsMarksman(slot)&&A("Guard").IsPressed()&&Time.time>=broken&&Time.time>=equipEnd&&!Healing&&reloadEnd==0
+                && (!Prologue || SonnySignals.Allow(this,"红盾"));
             if (bayonet.UsesCharacter && (guard || Healing || ThirdPersonPreview)) inspecting=0;
             var sniper=StudioSniper;
             bool fire=A("Fire").WasPressedThisFrame();

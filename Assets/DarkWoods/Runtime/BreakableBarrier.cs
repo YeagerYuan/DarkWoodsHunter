@@ -45,7 +45,7 @@ namespace DarkWoods
             if(颜色==BarrierColor.红色 && gun!=GateColor.红色 || 颜色==BarrierColor.蓝色 && gun!=GateColor.蓝色 || 颜色==BarrierColor.黑色 && gun!=null)return false;
             hits++;
             if(Remaining==0){
-                SonnySignals.Broken(this);ImpactPrint.DetachUnder(transform);gameObject.SetActive(false);
+                ImpactPrint.DetachUnder(transform);gameObject.SetActive(false);
                 if(DevShipCore)return true;
                 Destroy(gameObject);
             }

@@ -40,7 +40,7 @@ namespace DarkWoods.EditorTools
             "双枪" => "还需落地并看见至少一把枪",
             "弹药" => "补给台与背包教学",
             "通过" => "弹幕走廊后的急救教学",
-            "直升机" => "触发登机对白，仍需靠近飞机按 F",
+            "直升机" => "到达塔顶触发战斗，清场并听完对白后按 F 登机",
             _ => "进入范围"
         };
 
@@ -64,6 +64,11 @@ namespace DarkWoods.EditorTools
                 showAllZones = GUILayout.Toggle(showAllZones, "显示全部区域");
                 if (EditorGUI.EndChangeCheck()) SceneView.RepaintAll();
                 if (GUILayout.Button("定位对白")) EditorGUIUtility.PingObject(chapter.对话);
+            }
+            if (GUILayout.Button("定位停机坪主门与出生位置"))
+            {
+                Selection.activeGameObject = Resources.Load<GameObject>("停机坪主门");
+                EditorGUIUtility.PingObject(Selection.activeGameObject);
             }
             var map = tutorialArena.GetComponent<SonnyRegions>();
             foreach (var zone in chapter.触发区)
