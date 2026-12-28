@@ -12,6 +12,20 @@ Sonny 说的每一句都能单独指定 AudioClip，点击「试听这一句」�
 - 入港正文沿用 [SonnyVoiceBank](../../Assets/DarkWoods/Game/Resources/SonnyVoiceBank.asset)，首领和复活台词沿用 [BossSpeech](../../Assets/DarkWoods/Game/Resources/BossSpeech.asset)。入港和序章的逐句录音、随行提示、登机与终局使用 [SonnyDialogue](../../Assets/DarkWoods/Game/Resources/SonnyDialogue.asset)。
 - 在静音测试工程运行 `DarkWoods.EditorTools.SonnyDialogueCheck.Run`，用内存副本核对字段回读、序章脚本还原、录音匹配和合成波形。
 
+## 巨构序章的教学投影
+
+`@备弹` 开始等待玩家操作前，Sonny 依次放映补给台取红弹和地面拾取蓝弹。两段共用一次「跳过说明」。完成 `@红盾` 后，含「危急时刻别忘了切枪」的台词结束时播放切枪格挡演示。改写整句后仍在 `@通过` 前播放。保留这些动作标记，可在台词编辑器中调整正文、样式和录音。
+
+[教学片段目录](../../Assets/DarkWoods/Game/Resources/SonnyFilms/) 内三个文件可单独替换。保持文件名和同名 `.meta`，使用横向 16∶9 的无声 H.264 MP4。更换后在巨构关核对字幕、按键和实际装备区行为。
+
+| 文件 | 画面 |
+| --- | --- |
+| `PackReload.mp4` | B 查看背包，F 搜索补给台，双击红弹进入装备区，B 收起背包，R 换弹 |
+| `PickupReload.mp4` | F 拾取地上的蓝弹，R 给归零算子换弹 |
+| `ShieldSwitch.mp4` | 1 置壹算子举红盾，2 归零算子举蓝盾挡弹，1 切回红枪。左下角放大实机体力条 |
+
+放映沿用答题时的玩家锁定和武器隐藏。点「跳过说明」或按 Z、Esc 返回，跳过不会代做当前动作。视频解码失败时可点「重试」或按 R，未操作会自动继续。播放和重试不写收藏或存档，新开本关重新触发。
+
 ## 试听、选用和替换
 
 打开 Unity 菜单「工具 → Sonny → 声音试听与选择」，在检查器试听开场、开门后、初战、力场、炉顶和教学。听完点「使用」，选择随[声音方案](../../Assets/DarkWoods/Game/Resources/SonnyVoiceBank.asset)保存，下一句对白生效。试音不会更换当前版本。若想撤销使用，可在编辑器撤销后再保存。
