@@ -6,14 +6,14 @@ namespace DarkWoods
     [AddComponentMenu("DarkWoods/记忆体电脑")]
     public class MemoryTerminal : MonoBehaviour
     {
-        [Tooltip("可拖入空物体指定玩家复活的位置和面向。")]
+        [Tooltip("复活位置和舱门朝向。指定后在舱门左侧布置电脑，留空仅放电脑。")]
         public Transform 复活位置;
         [Min(.1f)] public float 交互距离 = 2.25f;
         public Renderer 屏幕;
         static readonly List<MemoryTerminal> terminals = new();
 
         MolecularPrinter printer;
-        internal MolecularPrinter Printer=>printer ? printer : printer=MolecularPrinter.Place(this);
+        internal MolecularPrinter Printer => printer ? printer : printer = MolecularPrinter.Place(this);
         DeviceRig crt;
         void Awake()
         {
@@ -30,14 +30,34 @@ namespace DarkWoods
                 }
                 if (!TryGetComponent<BoxCollider>(out _))
                 {
-                    var box = gameObject.AddComponent<BoxCollider>();
+                    var box = crt.gameObject.AddComponent<BoxCollider>();
                     box.size = new Vector3(.72f, 1.32f, .52f);
                     box.center = Vector3.up * .66f;
                 }
             }
             屏幕 = crt.transform.Find("Phosphor").GetComponent<Renderer>();
         }
-        void Start(){if(!printer)printer=MolecularPrinter.Place(this);}
+        void Start()
+        {
+            // 等待教程、试战及场景实例覆盖复活点的最终位置和面向。
+            if (复活位置 && !printer) printer = MolecularPrinter.Place(this);
+        }
+
+        internal void PlaceConsole(Vector3 position, Quaternion facing)
+        {
+            if (!crt) return;
+            if (crt.TryGetComponent<BoxCollider>(out _))
+            {
+                // 旧补给站的根还挂有弹药桌和机座，只挪动电脑及其碰撞。
+                crt.transform.SetPositionAndRotation(position, facing);
+                return;
+            }
+
+            // 物资预制体的碰撞在根上。移动根时保留子节点中已设定的复活位置。
+            复活位置.GetPositionAndRotation(out var point, out var rotation);
+            transform.SetPositionAndRotation(position, facing);
+            if (复活位置.IsChildOf(transform)) 复活位置.SetPositionAndRotation(point, rotation);
+        }
 
         System.Collections.IEnumerator Scan()
         {

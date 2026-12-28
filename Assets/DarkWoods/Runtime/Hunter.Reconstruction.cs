@@ -9,7 +9,7 @@ namespace DarkWoods
     public partial class Hunter
     {
         internal bool Reconstructing=>recovery!=null;
-        internal bool InsidePrinter=>savedTerminal && checkpoint is Pose p && (transform.position-p.position).sqrMagnitude<1f;
+        internal bool InsidePrinter=>savedTerminal && savedTerminal.复活位置 && checkpoint is Pose p && (transform.position-p.position).sqrMagnitude<1f;
         ReconstructionPass recovery;
         MolecularPrinter cabin;
         MemoryTerminal savedTerminal;
@@ -54,10 +54,9 @@ namespace DarkWoods
                 Respawn();
                 UpdateCameraTransform();
                 openedAt=now;
-                if(savedTerminal && checkpoint.HasValue)
+                if(savedTerminal && savedTerminal.复活位置 && checkpoint.HasValue)
                 {
                     cabin=savedTerminal.Printer;
-                    cabin.Position(checkpoint.Value);
                     cabin.Open(0);
                 }
                 recovery.Frame(0,0,1);

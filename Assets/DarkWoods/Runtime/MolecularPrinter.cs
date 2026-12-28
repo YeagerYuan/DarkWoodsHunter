@@ -13,11 +13,12 @@ namespace DarkWoods
 
         public static MolecularPrinter Place(MemoryTerminal terminal)
         {
-            var root = new GameObject("分子打印机 · " + terminal.name);
-            var printer = root.AddComponent<MolecularPrinter>();
             var mark = terminal.复活位置;
-            printer.Position(mark ? new Pose(mark.position, mark.rotation) :
-                new Pose(terminal.transform.position + terminal.transform.forward * 1.25f, terminal.transform.rotation));
+            if (!mark) return null;
+            var root = new GameObject("分子打印机 · " + terminal.name);
+            if (root.scene != terminal.gameObject.scene)
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, terminal.gameObject.scene);
+            var printer = root.AddComponent<MolecularPrinter>();
             // 港口型沿用同一套动作和铰点。调试原版与教程仍使用原设备。
             bool port = DeviceRig.IsPort(terminal.gameObject);
             printer.rig = DeviceRig.Create(root.transform, port ? "PortPrinter" : "Printer");
@@ -25,6 +26,29 @@ namespace DarkWoods
             {
                 printer.molecule = printer.rig.transform.Find("Helix").gameObject;
                 if (port) printer.MatchStation(terminal);
+                // 两件设备都朝本地 +Z。玩家从正面看时，画面左侧是设备的 +X。
+                var facing = Quaternion.Euler(0, mark.eulerAngles.y, 0);
+                var floor = Ground(mark.position, terminal.transform, out var support);
+                var right = facing * Vector3.right;
+                var console = Ground(floor + right * 1.55f, terminal.transform, out var deskFloor);
+                if (support && !deskFloor && mark.IsChildOf(terminal.transform))
+                {
+                    // 教程的独立小平台只够放下一组设备。原复活点靠近台边，
+                    // 电脑下方悬空时按底座宽度居中，复活也要落在舱内。
+                    var center = support.bounds.center;
+                    center.y = floor.y;
+                    var inset = center + facing * new Vector3(-.45f, 0, -.23f);
+                    var desk = Ground(inset + right * 1.48f, terminal.transform, out var other);
+                    if (other == support && (inset - floor).sqrMagnitude < 2.5f * 2.5f)
+                    {
+                        mark.position += inset - floor;
+                        floor = inset;
+                        console = desk;
+                    }
+                }
+                terminal.PlaceConsole(console, facing);
+                var cabinet = printer.rig.transform.Find("Cabinet").GetComponent<MeshFilter>().sharedMesh;
+                root.transform.SetPositionAndRotation(floor - Vector3.up * cabinet.bounds.min.y, facing);
             }
             return printer;
         }
@@ -43,8 +67,23 @@ namespace DarkWoods
                 rig.Coat(rig.portSage);
         }
 
-        public void Position(Pose pose) =>
-            transform.SetPositionAndRotation(pose.position, Quaternion.Euler(0, pose.rotation.eulerAngles.y, 0));
+        static Vector3 Ground(Vector3 point, Transform terminal, out Collider support)
+        {
+            // 复活点通常略高于地面。跳过玩家、设备和触发区，避免把舱体架在角色或交互碰撞上。
+            var hits = Physics.RaycastAll(point + Vector3.up * .3f, Vector3.down, .85f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            support = null;
+            float closest = float.PositiveInfinity;
+            foreach (var hit in hits)
+            {
+                if (hit.distance >= closest || hit.normal.y < .8f || hit.transform.IsChildOf(terminal)
+                    || hit.rigidbody || hit.collider.GetComponentInParent<Hunter>()) continue;
+                support = hit.collider;
+                point = hit.point;
+                closest = hit.distance;
+            }
+            return point;
+        }
 
         // Hunter 在淡入、开门和交还控制时驱动前半段，随后由舱体负责关门。
         public void Open(float amount)
