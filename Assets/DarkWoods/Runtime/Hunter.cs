@@ -388,7 +388,6 @@ namespace DarkWoods
 
         }
         void OnDestroy(){EndRecovery();bayonet.Release();if(Current==this)Current=null;if(balance)Destroy(balance);if(controls){controls.Disable();Destroy(controls);}RestoreFlight();}
-        public void Lock(bool value){Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;}
         public void Sound(string name,float speed=1)=>arena.library.Sound(name,Mathf.Approximately(speed,1f)?audioOut:NextSfxSource(speed),speed);
         // Set only by the local port or its active battle transfer. Never shared across scenes.
         internal HunterHUD portHUD;
@@ -538,7 +537,7 @@ namespace DarkWoods
             }
             healingKit=item;selectedKit=item;healStart=Time.time;healPaid=false;reloadEnd=0;guard=false;
         }
-        Vector2 Look(){var action=A("Look");return action.ReadValue<Vector2>()*(action.activeControl?.device is Gamepad?Time.unscaledDeltaTime*1700:1);}
+        Vector2 Look(){if(focusLost || captureFrame==Time.frameCount)return Vector2.zero;var action=A("Look");return action.ReadValue<Vector2>()*(action.activeControl?.device is Gamepad?Time.unscaledDeltaTime*1700:1);}
         void Actions(){
             var mouse=Mouse.current;
             if(dev && dev.InputTick()){guard=false;return;}
@@ -585,7 +584,7 @@ namespace DarkWoods
             if(arena.mode==Arena.Mode.经典靶场){
                 if(mouse!=null&&mouse.scroll.ReadValue().y!=0)Select((slot+(mouse.scroll.ReadValue().y>0?2:1))%3);
                 if(interactF && !door && !computer && !signalDoor && !aimedLoot && !bayonet.UsesCharacter)inspecting=Time.time+1.4f;
-                if(A("Guard").WasPressedThisFrame()&&Time.time>=equipEnd){if(slot==1){suppressed=!suppressed;equipEnd=Time.time+1.1f;equipStart=Time.time;WeaponSound("S_Draw");}else if(slot==2)Fire(true);}
+                if(CanGuardInput && A("Guard").WasPressedThisFrame()&&Time.time>=equipEnd){if(slot==1){suppressed=!suppressed;equipEnd=Time.time+1.1f;equipStart=Time.time;WeaponSound("S_Draw");}else if(slot==2)Fire(true);}
             }
             if(DebugPlay.Enabled && A("NextWave").WasPressedThisFrame()&&arena.IsPolarity)arena.NextWave();
             if(A("Reload").WasPressedThisFrame())Reload();
@@ -596,7 +595,7 @@ namespace DarkWoods
                 if(A("Mode2").WasPressedThisFrame())arena.SetMode(1);
                 if(A("Mode3").WasPressedThisFrame())arena.SetMode(2);
             }
-            bool guardPressed = A("Guard").WasPressedThisFrame();
+            bool guardPressed = CanGuardInput && A("Guard").WasPressedThisFrame();
             bool wasHealing = Healing;
             if(wasHealing && guardPressed)CancelHeal();
             if(guardPressed)
@@ -613,15 +612,15 @@ namespace DarkWoods
                 }
                 if(!wasHealing && StudioSniper==null) CycleScope();
             }
-            guard=Armed&&arena.IsPolarity&&slot<2&&!IsMarksman(slot)&&A("Guard").IsPressed()&&Time.time>=broken&&Time.time>=equipEnd&&!Healing&&reloadEnd==0;
+            guard=CanGuardInput&&Armed&&arena.IsPolarity&&slot<2&&!IsMarksman(slot)&&A("Guard").IsPressed()&&Time.time>=broken&&Time.time>=equipEnd&&!Healing&&reloadEnd==0;
             if (bayonet.UsesCharacter && (guard || Healing || ThirdPersonPreview)) inspecting=0;
             var sniper=StudioSniper;
-            bool fire=A("Fire").WasPressedThisFrame();
+            bool fire=CanFireInput && A("Fire").WasPressedThisFrame();
             if(sniper!=null)sniper.Input(fire);
             else
             {
                 if(fire && reloadEnd>0 && slot<2 && magazine[slot]>0 && !Healing && Time.time>=equipEnd) reloadEnd=0;
-                if(fire || (Automatic && A("Fire").IsPressed()))Fire();
+                if(fire || (Automatic && CanFireInput && A("Fire").IsPressed()))Fire();
             }
             var delta=Look()*(.09f*sensitivity/(sniper?.LookScale ?? Magnification));transform.Rotate(0,delta.x,0);pitch=Mathf.Clamp(pitch-delta.y,-85,85);
         }
@@ -794,6 +793,7 @@ namespace DarkWoods
             if (arena.Whale && hit.collider.transform.IsChildOf(arena.Whale.transform))
             {
                 float before=arena.Whale.Life;
+                bool pod=arena.Whale.IsPod(hit.collider);
                 confirmed=arena.Whale.Strike(hit.collider,blade?2:color,scaledDamage);
                 critical=arena.Whale.Life<before;
                 contactPoint=hit.point;
@@ -802,7 +802,8 @@ namespace DarkWoods
                 {
                     hits++;
                     damageDealt+=before-arena.Whale.Life;
-                    FieldSound(critical?"Head":"Body",.75f);
+                    if(pod)CombatImpactAudio.Play(StudioRange.Result.Body);
+                    else FieldSound(critical?"Head":"Body",.75f);
                 }
                 return;
             }
@@ -929,6 +930,7 @@ namespace DarkWoods
             Sound("S_Hit");if(health==0)BeginRecovery();
         }
         void Update(){
+            UpdateCursor();
             if(health<=0 || Reconstructing){AdvanceRecovery();return;}
             RetrySupplies();
             if(playerMenu && playerMenu.MenuInput())return;
@@ -973,6 +975,7 @@ namespace DarkWoods
             if(!motor)return;
             if(!editingView && !Frozen && !(dev && dev.Popup)) Move();
             else { ResetSlide(); LocalMoveVelocity = Vector3.zero; }
+            if(Reconstructing)return;
             recoil=Mathf.MoveTowards(recoil,0,Time.deltaTime*.3f);
             float lift=equipEnd>Time.time?Mathf.Clamp01((equipEnd-Time.time)/Mathf.Max(.02f,equipEnd-equipStart)):0;
             if(outgoing){
@@ -1045,7 +1048,7 @@ namespace DarkWoods
             eye.transform.localRotation = aimRot;
         }
         public void Launch(ArenaObject target,float time,float height){
-            if(dev && dev.Flying)return;
+            if(Reconstructing || health<=0 || (dev && dev.Flying))return;
             RestoreFlight();vertical=Mathf.Sqrt(2*18*Mathf.Max(.5f,height));Jumped?.Invoke();FieldSound("Jump",.75f);if(!target)return;
             var diff=target.transform.position-transform.position;time=Mathf.Max(time,new Vector2(diff.x,diff.z).magnitude/11.5f,Mathf.Sqrt(2*Mathf.Abs(diff.y)/18)+.48f);
             launchFrom=transform.position;flightTarget=target.transform.position+Vector3.up*.025f;flightStart=Time.time;flightTime=time;flight=new Vector3(diff.x,0,diff.z)/time;vertical=diff.y/time+9*time;flightEnd=Time.time+time;landing=target;
@@ -1236,6 +1239,7 @@ namespace DarkWoods
             if(TrafficNexus.Instance && TrafficNexus.Instance.Active)
                 step=TrafficNexus.Instance.LimitPlayer(transform.position,step);
             var collisions = motor.Move(step);
+            if (Reconstructing) return;
             if ((collisions & CollisionFlags.Above) != 0 && vertical>0) vertical=0;
             if (wasDashing && (collisions & CollisionFlags.Sides) != 0) dashRemaining = 0;
             if (!wasDashing && !onSurface) FollowStepDown(grounded,velocity);

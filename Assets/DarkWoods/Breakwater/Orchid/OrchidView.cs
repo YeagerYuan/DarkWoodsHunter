@@ -290,6 +290,13 @@ namespace DarkWoods
         void LateUpdate()
         {
             if (!owner || !graph.IsValid()) return;
+            if (owner.Reconstructing)
+            {
+                moving = sprint = gait = 0;
+                ResetFollow();
+                Sample(0, 0, 0, 0, fire.length, Vector3.zero);
+                return;
+            }
             float dt = Time.deltaTime;
             Vector3 velocity = owner.LocalMoveVelocity;
             if (Motion != Preview.Off)

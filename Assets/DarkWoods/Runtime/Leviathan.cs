@@ -369,6 +369,8 @@ namespace DarkWoods
                 nextHit=Time.time+C.激光伤害间隔;
             }
         }
+        internal bool IsPod(Collider target) => buoys.ContainsKey(target);
+
         internal bool Strike(Collider target,int gun,float damage)
         {
             if(!Alive || changingPhase)return false;

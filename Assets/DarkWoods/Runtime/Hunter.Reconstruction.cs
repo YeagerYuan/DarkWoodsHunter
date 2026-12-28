@@ -20,6 +20,15 @@ namespace DarkWoods
         {
             if(Reconstructing)return;
             CloseAllModalsForDeath();
+            // Update skips Move during reconstruction. Clear the last frame consumed by
+            // the weapon rigs, the body animator and the surface audio immediately.
+            RestoreFlight();
+            LocalMoveVelocity=carriedVelocity=surfaceVelocity=nexusPush=Vector3.zero;
+            vertical=slideLean=stepLag=stepSpeed=0;
+            knifeContactAt=-1f;
+            footfalls=default;
+            if(slideVoice)slideVoice.Stop();
+            if(body)body.StopMovement();
             if(arena && arena.Whale && !arena.Whale.PortDeck && arena.Whale.Alive)arena.Whale.ResetAttacks();
             guard=false;
             ReflectingBeam=false;

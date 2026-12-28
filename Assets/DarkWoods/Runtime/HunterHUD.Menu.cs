@@ -85,7 +85,7 @@ namespace DarkWoods
             dismissed = Time.frameCount;
             Time.timeScale = previousScale;
             AudioListener.pause = previousPause;
-            if (h) h.Lock(!h.StoryLocked && !h.bag && !h.tuning && !h.map);
+            if (h) h.Lock(true);
         }
 
         void LoadChapter(string scene)
