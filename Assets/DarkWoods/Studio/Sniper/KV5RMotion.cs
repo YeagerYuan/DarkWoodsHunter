@@ -25,7 +25,7 @@ namespace DarkWoods.Studio
         public float Frame { get; private set; }
         public float LookScale=>Mathf.Lerp(1,KV5ROptic.Power,Smooth(.20f,1,focus));
         public bool Cycling=>state==Move.Fire || trigger;
-        public static float ReloadTime(bool empty)=>(empty?Chambered-Empty:Loaded-Load)/60f;
+        public float ReloadTime(bool empty)=>(empty?Chambered-Empty:Loaded-Load)/60f;
         bool Aim=>h.WantsStudioAim && !queued;
         bool Low=>state is Move.Slide or Move.Sprint;
         bool Moving=>pace>.32f && !h.Frozen;

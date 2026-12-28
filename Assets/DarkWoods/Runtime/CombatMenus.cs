@@ -461,8 +461,16 @@ namespace DarkWoods
                 Number("当前武器切入（秒）", .05f, 2, h.Weapon.draw, v => h.Weapon.draw = v);
                 Number("基础伤害", 1, 200, h.Weapon.damage, v => h.Weapon.damage = v);
                 Number("爆头倍率", 1, 8, h.Weapon.headshot, v => h.Weapon.headshot = v);
-                Number("战术换弹（秒）", .1f, 4, h.Weapon.reload, v => h.Weapon.reload = v);
-                Number("空仓换弹（秒）", .1f, 5, h.Weapon.emptyReload, v => h.Weapon.emptyReload = v);
+                if (h.HasReloadAnimation)
+                {
+                    area.Add(new Label($"战术换弹（动画原速）  {h.ReloadDuration(false):0.00#} 秒"));
+                    area.Add(new Label($"空仓换弹（动画原速）  {h.ReloadDuration(true):0.00#} 秒"));
+                }
+                else
+                {
+                    Number("战术换弹（秒）", .1f, 4, h.Weapon.reload, v => h.Weapon.reload = v);
+                    Number("空仓换弹（秒）", .1f, 5, h.Weapon.emptyReload, v => h.Weapon.emptyReload = v);
+                }
                 Number("射速（发/分）", 40, 1200, h.Weapon.rpm, v => h.Weapon.rpm = v);
             }
             else if (tab == 2)

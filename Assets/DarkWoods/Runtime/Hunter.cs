@@ -9,6 +9,7 @@ namespace DarkWoods
     {
         public static Hunter Current {get;private set;}
         public Arena arena; public Camera eye; public PlayerBalance balance;
+        internal int ShotMask => arena ? arena.射击检测层.value : Physics.AllLayers;
         public float health,stamina,sensitivity=1; public int slot,blocks; public int[] magazine=new int[2],spent=new int[2];
         public FieldPack pack; public bool bag,wheel,guard;
         public int sampleWeapon=1;int[] sampleAmmo={30,12,4}; public bool Suppressed=>suppressed;public int targetsCleared;bool suppressed=true;float inspecting;int[] classicSpare={90,36};
@@ -76,7 +77,14 @@ namespace DarkWoods
         internal const float HealPayment = .9f;
         // Subtract the timestamps before rounding so the last frame reaches 100% even on a long run.
         public float HealFraction=>Healing?Mathf.Clamp01((float)((Time.timeAsDouble-healStart)/Mathf.Max(.1f,balance.治疗时间))):0;
-        public float ReloadFraction=>reloadEnd>0?Mathf.Clamp01(1-(reloadEnd-Time.time)/Mathf.Max(.01f,reloadLength)):-1;
+        // Lock the clock at the start, even if the player changes view mid-reload.
+        // A float clip length can round just past the final sample by a fraction of a microsecond.
+        double reloadEnd;
+        float reloadLength;
+        bool reloadFromClip;
+        float ReloadRemaining=>reloadFromClip ? (float)(reloadEnd-Time.timeAsDouble) : (float)reloadEnd-Time.time;
+        bool PendingReload=>ReloadRemaining>(reloadFromClip?1e-6f:0f);
+        public float ReloadFraction=>reloadEnd>0?Mathf.Clamp01(1-ReloadRemaining/Mathf.Max(.01f,reloadLength)):-1;
         public string WeaponName=>!Armed?"空手":arena.mode==Arena.Mode.射击?new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]:arena.mode==Arena.Mode.经典靶场?new[]{"AK","USP","匕首"}[slot]:(slot == 2 ? "归零之刃" : SlotName(slot));
         internal bool CanInspectUTL => bayonet.UsesCharacter && !ThirdPersonPreview && !CarAtDoor && !Healing && !guard && !Equipping;
         public string AmmoReadout=>!Armed?"—":arena.mode==Arena.Mode.射击?sampleAmmo[sampleWeapon]+" / "+new[]{30,12,4}[sampleWeapon]:slot==2?"":
@@ -91,7 +99,6 @@ namespace DarkWoods
         public Vector3 contactPoint,incomingDir; public Color feedbackColor,defenseColor;
         public string feedback="";
         int feedbackVersion;
-        float reloadLength;
         readonly System.Collections.Generic.Queue<(float when,float damage)> recent=new();
         public float Dps {get{while(recent.Count>0&&Time.time-recent.Peek().when>1)recent.Dequeue();return recent.Sum(p=>p.damage);}}
         internal bool Rising => vertical > .25f;
@@ -271,7 +278,7 @@ namespace DarkWoods
             confirmed = critical = absorbed = false;
             pitch = checkpoint.HasValue ? 0 : EntryPitch;
             stepLag = stepSpeed = 0;
-            crouch = slideLean = recoil = vertical = stagger = broken = reloadEnd = slideReady = 0;
+            reloadEnd = crouch = slideLean = recoil = vertical = stagger = broken = slideReady = 0;
             equipEnd = equipStart = sampleNextShot = inspecting = dashRemaining = coyoteUntil = jumpBufferUntil = slideCoyoteUntil = slideBufferUntil = 0;
             System.Array.Clear(slotNextShot, 0, slotNextShot.Length);
             weaponNextShot.Clear();
@@ -357,7 +364,7 @@ namespace DarkWoods
             }
         }
         float sampleNextShot;
-        Vector3 launchFrom,flightTarget; float flightStart,flightTime; float pitch,vertical,equipEnd,equipStart,reloadEnd,broken,stagger,crouch,flightEnd,sway,recoil; Vector3 flight;
+        Vector3 launchFrom,flightTarget; float flightStart,flightTime; float pitch,vertical,equipEnd,equipStart,broken,stagger,crouch,flightEnd,sway,recoil; Vector3 flight;
         ArenaObject landing; Collider[] ignored; bool healPaid,exhausted; public Stack selectedKit; Stack healingKit; int pendingReload;
         double healStart=-100;
         public bool Healing=>healStart>-99;
@@ -401,7 +408,7 @@ namespace DarkWoods
             message=text;messageEnd=Time.time+2;
         }
         readonly BayonetMotion bayonet=new BayonetMotion();
-        float knifeContactAt = -1f;
+        float knifeContactAt = -1f, knifeContactDamage;
         bool dryFireNotified;
         bool Automatic => Classic ? slot==0 : arena.IsPolarity && slot<2 && Weapon.fullAuto;
         bool NotifyEmpty()
@@ -444,7 +451,9 @@ namespace DarkWoods
             orchid = null;
             if(!Armed)return;
             if(arena.mode==Arena.Mode.基础||arena.mode==Arena.Mode.恐怖)return;
-            if((InStudio || CampaignFirstPerson || IsCarbine(slot)) && TryEquipStudioWeapon(heldKind))return;
+            // 经典靶场用固定的匕首槽，不从极性背包读取武器类型。
+            if (arena.mode == Arena.Mode.经典靶场 && slot == 2) heldKind = Item.刀;
+            if (TryEquipStudioWeapon(heldKind)) return;
             // Only the two standard pistols share this rig. The orb variants still use the library meshes.
             if (heldKind == Item.红枪 || heldKind == Item.蓝枪)
             {
@@ -525,8 +534,9 @@ namespace DarkWoods
             if(sniper!=null && sniper.DeferReload())return;
             Scope=0;pendingReload=slot;
             bool empty=magazine[slot]==0;
-            reloadLength=sniper!=null ? Studio.KV5RMotion.ReloadTime(empty) : empty?Weapon.emptyReload:Weapon.reload;
-            reloadEnd=Time.time+reloadLength;
+            reloadLength=ReloadDuration(empty);
+            reloadFromClip=HasReloadAnimation;
+            reloadEnd=reloadFromClip ? Time.timeAsDouble+reloadLength : Time.time+reloadLength;
             WeaponSound("S_Reload");
         }
         public void Heal(Stack item){
@@ -638,7 +648,7 @@ namespace DarkWoods
             if(arena.mode==Arena.Mode.射击){
                 if(sampleAmmo[sampleWeapon]<=0){NotifyEmpty();return;}sampleAmmo[sampleWeapon]--;sampleNextShot=Time.time+(sampleWeapon==0?.12f:.3f);WeaponFired?.Invoke();
                 ShotVisual(eye.transform.position+eye.transform.forward*60);if(sampleWeapon==2){SampleGrenade.Throw(eye.transform.position+eye.transform.forward*.55f,eye.transform.forward);WeaponSound("S_Rifle");return;}
-                if(Physics.Raycast(eye.transform.position,eye.transform.forward,out var hit,180,-1,QueryTriggerInteraction.Ignore)){ImpactPrint.Apply(this,hit,false);if(HitBarrier(hit,null,false)){recoil=.055f;WeaponSound(sampleWeapon==0?"S_Rifle":"S_Pistol");return;}if(arena.localMatch&&arena.localMatch.DamageGuest(hit.collider,0,30))return;var npc=hit.collider.GetComponentInParent<Monster>();if(npc)npc.Hit(hit.collider,0,sampleWeapon==0?30:38,2);var target=hit.collider.GetComponentInParent<ArenaObject>();if(target)target.TargetHit(35,this,hit.point);}
+                if(Physics.Raycast(eye.transform.position,eye.transform.forward,out var hit,180,ShotMask,QueryTriggerInteraction.Ignore)){ImpactPrint.Apply(this,hit,false);if(HitBarrier(hit,null,false)){recoil=.055f;WeaponSound(sampleWeapon==0?"S_Rifle":"S_Pistol");return;}if(arena.localMatch&&arena.localMatch.DamageGuest(hit.collider,0,30))return;var npc=hit.collider.GetComponentInParent<Monster>();if(npc)npc.Hit(hit.collider,0,sampleWeapon==0?30:38,2);var target=hit.collider.GetComponentInParent<ArenaObject>();if(target)target.TargetHit(35,this,hit.point);}
                 recoil=.055f;WeaponSound(sampleWeapon==0?"S_Rifle":"S_Pistol");return;
             }
             inspecting=0;bool blade=slot==2;
@@ -664,6 +674,8 @@ namespace DarkWoods
                 // Keep the original timing on all other rigs, including third person.
                 if (!ThirdPersonPreview && bayonet.ContactDelay > 0)
                 {
+                    // 动画到达接触点时仍使用这次出刀的伤害，包括经典靶场的轻击和重击。
+                    knifeContactDamage = hitDamage;
                     knifeContactAt = Time.time + bayonet.ContactDelay;
                     return;
                 }
@@ -698,7 +710,7 @@ namespace DarkWoods
             Vector3 charOrigin = transform.position + Vector3.up * Mathf.Lerp(1.48f, .94f, crouch);
             Vector3 aimPoint = camOrigin + camDir * range;
             float bestDist = range;
-            foreach (var aimHit in Physics.RaycastAll(camOrigin, camDir, range, -1, QueryTriggerInteraction.Collide).OrderBy(h => h.distance))
+            foreach (var aimHit in Physics.RaycastAll(camOrigin, camDir, range, ShotMask, QueryTriggerInteraction.Collide).OrderBy(h => h.distance))
             {
                 if (aimHit.transform.IsChildOf(transform) || arena && arena.IsDeckBoundary(aimHit.collider)) continue;
                 if (Vector3.Dot(aimHit.point - charOrigin, camDir) <= 0f) continue;
@@ -744,7 +756,7 @@ namespace DarkWoods
                 if (!blade)
                 {
                     Vector3 aimPoint = origin + direction * range;
-                    foreach (var aimHit in Physics.RaycastAll(origin, direction, range, -1, QueryTriggerInteraction.Collide).OrderBy(h => h.distance))
+                    foreach (var aimHit in Physics.RaycastAll(origin, direction, range, ShotMask, QueryTriggerInteraction.Collide).OrderBy(h => h.distance))
                     {
                         if (aimHit.transform.IsChildOf(transform) || arena && arena.IsDeckBoundary(aimHit.collider)) continue;
                         if (Vector3.Dot(aimHit.point - charOrigin, direction) <= 0f) continue;
@@ -762,7 +774,7 @@ namespace DarkWoods
                 }
                 origin = charOrigin;
             }
-            var rayHits=Physics.RaycastAll(origin,direction,range,-1,QueryTriggerInteraction.Collide);
+            var rayHits=Physics.RaycastAll(origin,direction,range,ShotMask,QueryTriggerInteraction.Collide);
             var endpoint=origin+direction*(IsMarksman(slot)?Mathf.Min(range,200f):90f);
             Shot? passedWhiteKind = null;
             int prevFeedbackVersion = feedbackVersion;
@@ -951,7 +963,7 @@ namespace DarkWoods
             bool editingView = FramingInput();
             if(!editingView && DriveTick()){knifeContactAt = -1f;return;}
             if(bag||tuning||map)CancelModalActions();
-            if(reloadEnd>0&&Time.time>=reloadEnd){
+            if(reloadEnd>0 && !PendingReload){
                 int added=0;
                 if(arena.mode==Arena.Mode.经典靶场){added=Mathf.Min(CapacityFor(pendingReload)-magazine[pendingReload],classicSpare[pendingReload]);classicSpare[pendingReload]-=added;magazine[pendingReload]+=added;}
                 else if(arena.IsPolarity && pack.Equipped(pendingReload)==null){reloadEnd=0;}
@@ -988,7 +1000,7 @@ namespace DarkWoods
                     knifeContactAt = -1f;
                     var knifeSettings = Weapon;
                     recoil = knifeSettings.recoil > 0 ? knifeSettings.recoil : .055f;
-                    CastWeaponRay(true, knifeSettings, knifeSettings.damage);
+                    CastWeaponRay(true, knifeSettings, knifeContactDamage);
                 }
             }
             if(!motor)return;

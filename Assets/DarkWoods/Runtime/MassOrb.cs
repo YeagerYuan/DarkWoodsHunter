@@ -82,7 +82,7 @@ namespace DarkWoods
             var origin = transform.position;
             RaycastHit nearest = default;
             bool hit = false;
-            foreach (var candidate in Physics.RaycastAll(origin, direction, distance, -1, QueryTriggerInteraction.Collide))
+            foreach (var candidate in Physics.RaycastAll(origin, direction, distance, owner.ShotMask, QueryTriggerInteraction.Collide))
             {
                 if (candidate.transform.IsChildOf(owner.transform) || arena.IsDeckBoundary(candidate.collider)) continue;
                 if (candidate.collider.isTrigger)

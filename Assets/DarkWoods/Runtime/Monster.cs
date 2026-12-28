@@ -257,7 +257,7 @@ namespace DarkWoods
             Vector3 to = player.transform.position + Vector3.up * 1.1f;
             Vector3 diff = to - from;
             if (diff.sqrMagnitude > maxRange * maxRange) return false;
-            if (Physics.Linecast(from, to, out var hit, -1, QueryTriggerInteraction.Ignore)
+            if (Physics.Linecast(from, to, out var hit, player.ShotMask, QueryTriggerInteraction.Ignore)
                 && !hit.transform.IsChildOf(player.transform) && !hit.transform.IsChildOf(transform))
                 return false;
             return true;

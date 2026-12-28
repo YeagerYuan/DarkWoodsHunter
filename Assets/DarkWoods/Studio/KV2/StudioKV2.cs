@@ -7,6 +7,7 @@ namespace DarkWoods.Studio
     internal interface IStudioMotion : System.IDisposable
     {
         string Label { get; }
+        float ReloadTime(bool empty);
         void Jump();
         void Shot();
         void Reset(bool draw);
@@ -27,6 +28,7 @@ namespace DarkWoods.Studio
         internal StudioKnifeMotion Knife => motion as StudioKnifeMotion;
         internal KV5RMotion Sniper => motion as KV5RMotion;
         internal string ActionName => motion.Label;
+        internal float ReloadTime(bool empty) => motion.ReloadTime(empty);
         internal Vector3 WorldMuzzle
         {
             get

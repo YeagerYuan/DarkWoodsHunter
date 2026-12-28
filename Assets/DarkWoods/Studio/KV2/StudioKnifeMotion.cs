@@ -56,6 +56,8 @@ namespace DarkWoods.Studio
             // profile out of range while retaining finger and bracer shading.
             props.SetMatrix("_KV2GunFromWorld", Matrix4x4.Translate(Vector3.up*10) * Matrix4x4.Scale(Vector3.zero));
             props.SetVectorArray("_KV2Contact", new Vector4[8]);
+            // Use the flat-ground range's key light as the skin reference outside the studio.
+            if (!owner.InStudio) props.SetFloat("_KnifeSunLimit", 1.25f);
         }
 
         public void Reset(bool draw)
@@ -154,6 +156,7 @@ namespace DarkWoods.Studio
         // Jump uses actual ground contact. Only BayonetMotion supplies attack handedness.
         public void Jump() { }
         public void Shot() { }
+        public float ReloadTime(bool empty) => 0f;
         public void Dispose() { }
     }
 }

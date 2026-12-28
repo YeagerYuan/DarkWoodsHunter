@@ -105,9 +105,9 @@ namespace DarkWoods
         }
         static readonly RaycastHit[] castHits = new RaycastHit[16];
         public bool OwnedBy(Transform source) => owner==source;
-        bool SphereCastIgnoringOwner(Vector3 origin, float radius, Vector3 dir, float maxDist, out RaycastHit nearest)
+        bool SphereCastIgnoringOwner(Vector3 origin, float radius, Vector3 dir, float maxDist, int mask, out RaycastHit nearest)
         {
-            int count = Physics.SphereCastNonAlloc(origin, radius, dir, castHits, maxDist, -1, QueryTriggerInteraction.Ignore);
+            int count = Physics.SphereCastNonAlloc(origin, radius, dir, castHits, maxDist, mask, QueryTriggerInteraction.Ignore);
             nearest = default;
             float best = float.PositiveInfinity;
             for (int i = 0; i < count; i++)
@@ -166,7 +166,8 @@ namespace DarkWoods
             float step=speed*Time.deltaTime;
             bool climbed = false;
             if(direction.sqrMagnitude>0){
-                if(SphereCastIgnoringOwner(p,.055f,direction,step,out var hit))
+                int mask = kind == Shot.机械鼠 ? Physics.AllLayers : h.ShotMask;
+                if(SphereCastIgnoringOwner(p,.055f,direction,step,mask,out var hit))
                 {
                     bool hitHunter = hit.collider.GetComponentInParent<Hunter>();
                     bool canClimb = false;
@@ -176,7 +177,7 @@ namespace DarkWoods
                         if (!canClimb)
                         {
                             Vector3 highOrigin = p + Vector3.up * 0.48f;
-                            bool highClear = !SphereCastIgnoringOwner(highOrigin, .055f, direction, step + .08f, out _);
+                            bool highClear = !SphereCastIgnoringOwner(highOrigin, .055f, direction, step + .08f, mask, out _);
                             if (highClear && RaycastGroundIgnoringOwner(p + direction * Mathf.Max(step, hit.distance + .06f) + Vector3.up * .55f, .75f, out var stepGround)
                                 && stepGround.normal.y >= 0.45f && stepGround.point.y <= p.y + 0.45f)
                             {

@@ -345,8 +345,8 @@ namespace DarkWoods
                 bool hit=t>0 && sq<=ShellRadius*ShellRadius;
                 float distance=hit?t-Mathf.Sqrt(ShellRadius*ShellRadius-sq):100;
                 var blockNormal=Vector3.zero;
-                int count=Physics.RaycastNonAlloc(ray,reflectedHits,distance,-1,QueryTriggerInteraction.Ignore);
-                var blocks=count<reflectedHits.Length ? reflectedHits : Physics.RaycastAll(ray,distance,-1,QueryTriggerInteraction.Ignore);
+                int count=Physics.RaycastNonAlloc(ray,reflectedHits,distance,Player.ShotMask,QueryTriggerInteraction.Ignore);
+                var blocks=count<reflectedHits.Length ? reflectedHits : Physics.RaycastAll(ray,distance,Player.ShotMask,QueryTriggerInteraction.Ignore);
                 if(blocks!=reflectedHits)count=blocks.Length;
                 for(int i=0;i<count;i++)
                 {

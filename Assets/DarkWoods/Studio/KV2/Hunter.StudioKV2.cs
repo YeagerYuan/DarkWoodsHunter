@@ -5,7 +5,7 @@ namespace DarkWoods
 {
     public partial class Hunter
     {
-        // 只复用摄影棚的装备和反馈。两关仍由战役背包决定当前能拿什么。
+        // 这两关额外复用摄影棚的手枪、狙击枪和命中反馈。刀具与步枪按装备类型选择。
         internal bool CampaignFirstPerson { get; private set; }
         internal StudioRange combatImpact { get; private set; }
 
@@ -36,7 +36,11 @@ namespace DarkWoods
         internal KV5RMotion StudioSniper=>HasStudioSniper && !ThirdPersonPreview ? studioSniper.Sniper : null;
         internal bool WantsStudioAim=>StudioSniper!=null && !Frozen && !wheel && !Equipping &&
             !Sliding && !Healing && reloadEnd<=0 && A("Guard").IsPressed();
-        internal string StudioAction=>ThirdPersonPreview ? "" :
+        internal bool HasReloadAnimation=>HasStudioWeapon && !ThirdPersonPreview;
+        internal float ReloadDuration(bool empty)=>HasReloadAnimation
+            ? ActiveStudioWeapon.ReloadTime(empty)
+            : empty ? Weapon.emptyReload : Weapon.reload;
+        internal string StudioAction=>ThirdPersonPreview || !held || !held.activeInHierarchy ? "" :
             HasStudioWeapon ? ActiveStudioWeapon.ActionName : StudioKnife?.Label ?? "";
 
         // Keep the original red Orchid / U framing preview as an explicit choice.
@@ -113,12 +117,13 @@ namespace DarkWoods
         bool TryEquipStudioWeapon(Item? item)
         {
             if(item!=Item.红枪)previewOrchid=false;
+            bool useStudioGuns = InStudio || CampaignFirstPerson;
             return item switch
             {
-                Item.刀 when InStudio=>EquipStudio(ref studioKnife,item.Value),
+                Item.刀=>EquipStudio(ref studioKnife,item.Value),
                 Item.红色步枪 or Item.蓝色步枪=>EquipStudio(ref studioRifle,item.Value),
-                Item.红枪 or Item.蓝枪 when !previewOrchid=>EquipStudio(ref studioPistol,item.Value),
-                Item.红狙 or Item.蓝狙=>EquipStudio(ref studioSniper,item.Value),
+                Item.红枪 or Item.蓝枪 when useStudioGuns && !previewOrchid=>EquipStudio(ref studioPistol,item.Value),
+                Item.红狙 or Item.蓝狙 when useStudioGuns=>EquipStudio(ref studioSniper,item.Value),
                 _=>false
             };
         }

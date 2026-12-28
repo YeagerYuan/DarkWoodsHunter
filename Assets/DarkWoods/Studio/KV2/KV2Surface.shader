@@ -38,7 +38,7 @@ Shader "DarkWoods/Studio/KV2 Lit"
                 float4 _Tint,_Finish,_KV2LightAccess;
             CBUFFER_END
             float4 _KV2Fire,_GuardSource,_GuardPhase;
-            float _KV5Grip,_StudioRed;
+            float _KV5Grip,_StudioRed,_KnifeSunLimit;
             float4x4 _GLocal,_KV2GunFromWorld;
             float4 _JointsL[20],_KV2Contact[8];
             static const float3 lumaWeights=float3(.2126,.7152,.0722);
@@ -191,14 +191,20 @@ Shader "DarkWoods/Studio/KV2 Lit"
                 return skin ? lerp(albedo,grey.xxx,.17) : lerp(neutral.xxx,lacquer,blue);
             }
 
-            // The overlay has no world shadow map. Attenuate only the gun's light,
-            // leaving the original white polymer, decals and slot enamel intact.
-            float3 gunLighting(InputData data,SurfaceData surface,half3 allLights)
+            // The camera overlay has no world shadow map.
+            float3 foregroundLighting(InputData data,SurfaceData surface,half3 allLights)
             {
                 BRDFData brdf;
                 InitializeBRDFData(surface,brdf);
                 Light main=GetMainLight(data,CalculateShadowMask(data),CreateAmbientOcclusionFactor(data,surface));
                 half3 sun=LightingPhysicallyBased(brdf,main,data.normalWS,data.viewDirectionWS);
+                // Preserve ambient and local lighting on exposed skin in bright levels.
+                if(_KnifeSunLimit>0.)
+                {
+                    float peak=max(main.color.r,max(main.color.g,main.color.b));
+                    float excess=1.-_KnifeSunLimit/max(_KnifeSunLimit,peak);
+                    return max(0.,allLights-sun*excess);
+                }
                 float3 indirect=max(0.,allLights-sun);
                 float3 c=indirect*lerp(.69,.85,_KV2LightAccess.y)+sun*lerp(.035,.64,_KV2LightAccess.x);
                 float rim=pow(1.-saturate(dot(data.normalWS,data.viewDirectionWS)),3.);
@@ -250,7 +256,7 @@ Shader "DarkWoods/Studio/KV2 Lit"
                 bool portGun=!skin && !cuff && _KV2LightAccess.z>.5;
                 if(portGun)inputData.bakedGI*=lerp(.55,.90,_KV2LightAccess.y);
                 float3 c=UniversalFragmentPBR(inputData,surface).rgb;
-                if(portGun)c=gunLighting(inputData,surface,c);
+                if(portGun || (skin && _KnifeSunLimit>0.))c=foregroundLighting(inputData,surface,c);
                 float3 nv=mul((float3x3)UNITY_MATRIX_V,n);
                 if(cuff)
                 {

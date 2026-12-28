@@ -22,7 +22,6 @@ namespace DarkWoods
         int doorSide=-1;
         GameObject streetBody;
         float originalField,resetHeld,retrySummon;
-        bool PendingReload=>reloadEnd>Time.time;
         internal void DriveNotice(string text,float duration=2.2f){DriveStatus=text;StatusEnd=Time.unscaledTime+duration;}
         TideCar ClosestCar()
         {

@@ -38,6 +38,19 @@ namespace DarkWoods
             if(portDeck && portDeck.TryGetComponent<MeshRenderer>(out var surface))
                 copy.mainDeck.GetComponent<MeshRenderer>().sharedMaterials=surface.sharedMaterials;
             Dress(hull);
+            // 独立关重存会重新生成共享甲板。港区专用的管堆、舰桥和栏杆碰撞随原船移交。
+            var detail = original.Find("碰撞/船体与管堆");
+            var proxies = hull.Find("碰撞");
+            if (detail && proxies)
+            {
+                foreach (var box in proxies.GetComponentsInChildren<BoxCollider>())
+                {
+                    if (box.name == "管堆碰撞") box.enabled = false;
+                    // 保留首尾楼盒子供防坠和利维坦水圈计算使用。
+                    if (box.name == "楼体碰撞") box.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
+                }
+                detail.SetParent(hull, false);
+            }
             original.gameObject.SetActive(false);
             original.name = "实景 · 港区原件";
             copy.name = "实景";

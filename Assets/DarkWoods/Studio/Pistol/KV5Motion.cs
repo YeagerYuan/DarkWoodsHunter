@@ -12,6 +12,8 @@ namespace DarkWoods.Studio
             Air,Land,Fire,Reload,Guard,Lower,Heal
         }
         const int Base=0,Steps=1,Shield=2;
+        const float Load=104,Loaded=176,Empty=227,Chambered=323;
+        public float ReloadTime(bool empty)=>(empty?Chambered-Empty:Loaded-Load)/rig.clips[Base].frameRate;
         // The studio's normal two-hand carry is independent of the optional horizontal sprint.
         internal const int StepIn=382,StrideLoop=400,Period=36,StepOut=436,Settled=457;
         internal const float StrideRate=.84f;
@@ -30,7 +32,7 @@ namespace DarkWoods.Studio
         readonly Quaternion restRotation;
         float age,time,first,phase,pace,lastY,shotAge,guardTime,crouch;
         float exitEnergy,exitTime,landingWeight,shotFrame,returnEnergy;
-        bool reversing,latePickup;
+        bool reversing;
         float shieldDelay,stopPhase,strideRate;
         bool grounded,wasGrounded,chain,fromRun,jump,shot,empty,timedDraw;
         Quaternion lastLook;
@@ -142,7 +144,6 @@ namespace DarkWoods.Studio
             if(next==Motion.Reload)
             {
                 empty=h.magazine[h.slot]==0;
-                latePickup=blend.Loose;
                 magazine.Clear();
             }
             magazine.PrepareBlend();
@@ -342,12 +343,7 @@ namespace DarkWoods.Studio
                     if(reversing)Energy=Mathf.Lerp(returnEnergy,Energy,Ease(time/.103f));
                     break;
                 case Motion.Reload:
-                    float travel=(empty?96:72)*h.ReloadFraction;
-                    // Leave time for a high, free hand to approach from the side.
-                    // Catch up before the magazine leaves the field of view.
-                    if(latePickup && travel<25)
-                        travel*=Mathf.Lerp(.52f,1,Ease((travel-11)/14));
-                    Sample(Base,(empty?227:104)+travel);
+                    Sample(Base,Mathf.Lerp(empty?Empty:Load,empty?Chambered:Loaded,h.ReloadFraction));
                     break;
                 case Motion.Fire:
                     Sample(Base,shotFrame+Mathf.Min(12,shotAge*60));

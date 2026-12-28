@@ -29,6 +29,8 @@ namespace DarkWoods.Studio
 
         readonly Hunter hunter;
         readonly KV2Rig rig;
+        readonly AnimationClip reloadClip;
+        public float ReloadTime(bool empty) => reloadClip.length;
         readonly KV2Pose[] anchors = new KV2Pose[9];
         readonly KV2Pose previous;
         readonly KV2AirMotion air;
@@ -54,6 +56,7 @@ namespace DarkWoods.Studio
         {
             hunter=h;
             rig=model;
+            reloadClip=rig.clips[(int)Take.Reload];
             for(int i=1;i<anchors.Length;++i)
             {
                 rig.Sample(Take.Poses,i);
@@ -326,7 +329,7 @@ namespace DarkWoods.Studio
                     Sample(Take.Draw,hunter.Equipping ? 1+35*hunter.StudioDraw : Mathf.Min(36,1+f));
                     break;
                 case Motion.Reload:
-                    Sample(Take.Reload,1+113*hunter.ReloadFraction);
+                    Sample(Take.Reload,1+reloadClip.length*reloadClip.frameRate*hunter.ReloadFraction);
                     break;
                 case Motion.Sprint:
                     Sample(Take.Tactical,Loop(first+phase,24,30));
