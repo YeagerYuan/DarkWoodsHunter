@@ -11,7 +11,7 @@ namespace DarkWoods
         bool hasSupplySave;
         float nextSupplyRetry;
 
-        static bool Consumable(Stack item) => item.kind is Item.红弹 or Item.蓝弹 or Item.急救包;
+        static bool Consumable(Stack item) => item.kind.IsSupply();
         static Stack CopySupply(Stack s) => new(){kind=s.kind,cell=s.cell,count=s.count,vertical=s.vertical};
 
         // Automatic transit markers may move the respawn pose without changing a terminal's inventory save.

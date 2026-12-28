@@ -32,7 +32,7 @@ namespace DarkWoods
         StudioKV2 ActiveStudioWeapon=>HasStudioSniper?studioSniper:HasStudioPistol?studioPistol:studioRifle;
         internal KV5RMotion StudioSniper=>HasStudioSniper && !ThirdPersonPreview ? studioSniper.Sniper : null;
         internal bool WantsStudioAim=>StudioSniper!=null && !Frozen && !wheel && !Equipping &&
-            !Sliding && !Healing && reloadEnd<=0 && A("Guard").IsPressed();
+            !Sliding && !Healing && reloadEnd<=0 && CanGuardInput && A("Guard").IsPressed();
         internal string StudioAction=>HasStudioWeapon && !ThirdPersonPreview ? ActiveStudioWeapon.ActionName : "";
 
         // Keep the original red Orchid / U framing preview as an explicit choice.

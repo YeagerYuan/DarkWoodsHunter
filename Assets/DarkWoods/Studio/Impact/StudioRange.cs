@@ -50,7 +50,7 @@ namespace DarkWoods
             world = new GameObject("战斗弹着与巡逻机残骸").transform;
             world.SetParent(transform, true);
             fx = new RangeImpacts(world, player.eye, true);
-            sound = new RangeAudio(player);
+            sound = player.CombatImpactAudio;
         }
 
         // The actual weak point and movement colliders must stay on the monster.

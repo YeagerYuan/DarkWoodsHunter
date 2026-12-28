@@ -7,6 +7,7 @@ namespace DarkWoods
         巴贝奇的工业核心, 利维坦的守卫核心, 赫尔墨斯的通讯核心 }
     public static class LootItems
     {
+        public static bool IsSupply(this Item kind) => kind is Item.红弹 or Item.蓝弹 or Item.急救包;
         public static int Slot(this Item kind) => kind switch
         {
             Item.红枪 or Item.壹之反转 or Item.沙漠之蝎红 or Item.红狙 or Item.红色步枪 => 0,
@@ -106,48 +107,63 @@ namespace DarkWoods
                 equippedNow=true;
                 return true;
             }
+            if(kind.IsSupply())
+                return StorePickup(kind,count,false,-1,out storedInBag);
             if(preferTactical && slot<0 && StoreInZone(kind,count,0,StorageStart))
                 return true;
-            if(StoreGroup(kind,count))
-            {
-                storedInBag=true;
-                return true;
-            }
-            return false;
+            storedInBag=StoreGroup(kind,count);
+            return storedInBag;
         }
+
+        // Commit only after the whole group fits. Fill tactical stacks and cells before planning overflow.
+        bool StorePickup(Item kind,int count,bool vertical,int rounds,out bool storedInBag)
+            => StoreInZone(kind,count,0,GearStart,vertical,rounds,out storedInBag);
+
         bool StoreInZone(Item kind,int count,int start,int end,bool vertical=false,int rounds=-1)
+            => StoreInZone(kind,count,start,end,vertical,rounds,out _);
+
+        bool StoreInZone(Item kind,int count,int start,int end,bool vertical,int rounds,out bool storedInBag)
         {
-            if (count <= 0 || end <= start) return false;
-            int left = count;
-            var merges = new List<(Stack stack,int amount)>();
-            var placed = new List<Stack>();
-            if ((int)kind < 2)
-                foreach (var stack in items)
-                {
-                    if (stack.kind != kind || stack.cell < start || stack.cell >= end) continue;
-                    int take = Mathf.Min(left,60-stack.count);
-                    if (take > 0) { merges.Add((stack,take)); left -= take; }
-                }
-            for (int cell=start; left>0 && cell<end; cell++)
+            storedInBag=false;
+            if(count<=0 || end<=start)return false;
+            int left=count;
+            var merges=new List<(Stack stack,int amount)>();
+            var placed=new List<Stack>();
+            void Plan(int first,int limit)
             {
-                var item = new Stack { kind=kind,cell=cell,count=Mathf.Min(left,(int)kind<2?60:1),vertical=vertical, rounds=rounds };
-                bool Available()
+                if((int)kind<2)
+                    foreach(var stack in items)
+                    {
+                        if(stack.kind!=kind || stack.cell<first || stack.cell>=limit)continue;
+                        int take=Mathf.Min(left,60-stack.count);
+                        if(take>0){merges.Add((stack,take));left-=take;}
+                        if(left==0)return;
+                    }
+                for(int cell=first;left>0 && cell<limit;cell++)
                 {
-                    if (!Fits(item,cell)) return false;
-                    var bounds = Bounds(cell,item.Size);
-                    return !placed.Exists(other => Bounds(other.cell,other.Size).Overlaps(bounds));
+                    var item=new Stack{kind=kind,cell=cell,count=Mathf.Min(left,(int)kind<2?60:1),vertical=vertical,rounds=rounds};
+                    bool Available()
+                    {
+                        if(!Fits(item,cell) || (cell>=StorageStart && !Visible(item,limit)))return false;
+                        var bounds=Bounds(cell,item.Size);
+                        return !placed.Exists(other=>Zone(other.cell)==Zone(cell) && Bounds(other.cell,other.Size).Overlaps(bounds));
+                    }
+                    if(!Available())
+                    {
+                        if(item.Size.x==item.Size.y)continue;
+                        item.vertical=!item.vertical;
+                        if(!Available())continue;
+                    }
+                    placed.Add(item);left-=item.count;
                 }
-                if (!Available())
-                {
-                    if (item.Size.x==item.Size.y) continue;
-                    item.vertical=!item.vertical;
-                    if (!Available()) continue;
-                }
-                placed.Add(item); left -= item.count;
             }
-            if (left != 0) return false;
-            foreach (var merge in merges) merge.stack.count += merge.amount;
+            if(start<StorageStart)Plan(start,StorageStart);
+            bool needsStorage=left>0 && end>StorageStart;
+            if(needsStorage)Plan(StorageStart,end);
+            if(left!=0)return false;
+            foreach(var merge in merges)merge.stack.count+=merge.amount;
             items.AddRange(placed);
+            storedInBag=needsStorage;
             return true;
         }
         public bool QuickMoveZone(Stack s)
@@ -232,48 +248,17 @@ namespace DarkWoods
 
         // Plan the whole transfer before changing either inventory.
         public bool StoreGroup(Item kind,int count,bool vertical=false,int revealed=int.MaxValue,int rounds=-1)
-        {
-            if (count <= 0) return false;
-            int left = count;
-            var merges = new List<(Stack stack,int amount)>();
-            var placed = new List<Stack>();
-            int end = Mathf.Min(GearStart,revealed);
-            if ((int)kind < 2)
-                foreach (var stack in items)
-                {
-                    if (stack.kind != kind || stack.cell < StorageStart || stack.cell >= end) continue;
-                    int take = Mathf.Min(left,60-stack.count);
-                    if (take > 0) { merges.Add((stack,take)); left -= take; }
-                }
-            for (int cell=StorageStart; left>0 && cell<end; cell++)
-            {
-                var item = new Stack { kind=kind,cell=cell,count=Mathf.Min(left,(int)kind<2?60:1),vertical=vertical, rounds=rounds };
-                bool Available()
-                {
-                    if (!Fits(item,cell) || !Visible(item,end)) return false;
-                    var bounds = Bounds(cell,item.Size);
-                    return !placed.Exists(other => Bounds(other.cell,other.Size).Overlaps(bounds));
-                }
-                if (!Available())
-                {
-                    if (item.Size.x==item.Size.y) continue;
-                    item.vertical=!item.vertical;
-                    if (!Available()) continue;
-                }
-                placed.Add(item); left -= item.count;
-            }
-            if (left != 0) return false;
-            foreach (var merge in merges) merge.stack.count += merge.amount;
-            items.AddRange(placed);
-            return true;
-        }
+            => StoreInZone(kind,count,StorageStart,Mathf.Min(GearStart,revealed),vertical,rounds);
 
         public bool Transfer(Stack item, FieldPack destination,int target,int revealed=int.MaxValue)
         {
             if (item==null || destination==null || !items.Contains(item)) return false;
             if (target < 0)
             {
-                if (!destination.StoreGroup(item.kind,item.count,item.vertical,revealed,item.rounds)) return false;
+                bool taken = item.kind.IsSupply() && destination.StorageStart>0 && revealed==int.MaxValue
+                    ? destination.StorePickup(item.kind,item.count,item.vertical,item.rounds,out _)
+                    : destination.StoreGroup(item.kind,item.count,item.vertical,revealed,item.rounds);
+                if(!taken)return false;
             }
             else
             {

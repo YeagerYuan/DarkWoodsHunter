@@ -148,9 +148,22 @@ namespace DarkWoods
             animator.SetTrigger(HashFire);
         }
 
+        internal void StopMovement()
+        {
+            smoothSpeed = upstairsHoldTimer = 0;
+            if (!animator || !animator.isActiveAndEnabled) return;
+            animator.SetFloat(HashSpeed, 0);
+            animator.SetBool(HashSprinting, false);
+            animator.SetBool(HashUpstairs, false);
+            animator.SetBool(HashGrounded, true);
+            animator.ResetTrigger(HashJump);
+            animator.ResetTrigger(HashFire);
+            animator.Play("Base Layer.Idle", 0, 0);
+        }
+
         void Update()
         {
-            if (!hunter || !bodyInstance || !animator) return;
+            if (!hunter || !bodyInstance || !animator || hunter.Reconstructing) return;
 
             float dt = Time.deltaTime;
             bool frozen = hunter.Frozen;

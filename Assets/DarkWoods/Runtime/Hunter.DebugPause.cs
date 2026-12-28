@@ -151,6 +151,7 @@ namespace DarkWoods
             if(settings==null)return;
             Show(settings,false);
             CloseSettingsPopups();
+            ClearFocus();
         }
         bool debugQuestionReady;
         internal bool CanSkipDialogue=>!modal && (signals!=null && line<script.Length && !script[line].TrimStart().StartsWith("@") ||

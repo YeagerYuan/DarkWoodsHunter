@@ -138,6 +138,7 @@ namespace DarkWoods.Studio
             Sniper?.Optic.SetRenderer(index);
         }
 
+        bool recovering;
         void LateUpdate()
         {
             // LateUpdate runs after Hunter has handled movement, view change and recoil.
@@ -145,7 +146,12 @@ namespace DarkWoods.Studio
             var eye=actor.eye.transform;
             UseStackAntialiasing();
             transform.SetPositionAndRotation(eye.position,eye.rotation);
-            motion.Tick(Time.deltaTime);
+            if (recovering != actor.Reconstructing)
+            {
+                recovering = actor.Reconstructing;
+                motion.Reset(false);
+            }
+            if (!recovering) motion.Tick(Time.deltaTime);
         }
     }
 }

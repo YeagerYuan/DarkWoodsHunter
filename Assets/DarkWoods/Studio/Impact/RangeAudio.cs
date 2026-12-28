@@ -84,6 +84,11 @@ namespace DarkWoods
 
     public partial class Hunter
     {
+        // The standalone Leviathan level has no campaign range. Share its audio
+        // per player so pods use the same rotating armour takes in either level.
+        RangeAudio combatImpactAudio;
+        internal RangeAudio CombatImpactAudio => combatImpactAudio ??= new RangeAudio(this);
+
         internal void DuckStudioRifle(ImpactResult result)
         {
             bool kill = result == ImpactResult.Destroyed || result == ImpactResult.Shattered;
