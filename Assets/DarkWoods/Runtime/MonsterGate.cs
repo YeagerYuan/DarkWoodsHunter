@@ -87,6 +87,7 @@ namespace DarkWoods
         public List<GateWave> 波次 = new();
         public GameObject 骷髅标志;
         bool cleared, externalMet;
+        internal bool EncounterActive => isActiveAndEnabled && IsPrimary && started && !cleared;
         public bool Unlocked => IsPrimary ? cleared : Primary && 主门.cleared;
         public int WavesStarted { get; private set; }
         public int TotalWaves => IsPrimary ? 波次.Count : Primary ? 主门.TotalWaves : 0;
@@ -218,6 +219,7 @@ namespace DarkWoods
         {
             if (!IsPrimary || cleared || started || !isActiveAndEnabled) return;
             started = true;
+            if (Hunter.Current && Hunter.Current.Prologue) Hunter.Current.encounterBoundary?.RegisterTutorialGate(this);
             遭遇启动条件.Listen(Activate, false);
             WatchNext();
         }

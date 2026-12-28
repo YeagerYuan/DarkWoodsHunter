@@ -363,6 +363,7 @@ namespace DarkWoods
         {
             Current=this;controls=Instantiate(Resources.Load<InputActionAsset>("DarkWoodsControls"));controls.Enable();motor=GetComponent<CharacterController>();motor.minMoveDistance=0;motor.height=1.8f;motor.radius=.34f;motor.center=Vector3.up*.9f;
             if(!arena)arena=FindFirstObjectByType<Arena>();balance=Instantiate(arena.balance?arena.balance:arena.library.玩家);
+            encounterBoundary = EncounterBoundary.Create(arena);
             pitch = EntryPitch;
             motor.stepOffset = Mathf.Clamp(balance.最大台阶高度, .05f, .85f);
             motor.slopeLimit = Mathf.Clamp(balance.最大步行坡度, 5, 80);
@@ -1197,7 +1198,7 @@ namespace DarkWoods
                 Feedback("体力不足，稍候起跳", new Color(1f,.76f,.32f));
             }
             vertical = Mathf.Max(vertical - 18 * Time.deltaTime, -38f);
-            if(landing){ResetSlide();float t=Mathf.Clamp01((Time.time-flightStart)/flightTime);var point=Vector3.Lerp(launchFrom,flightTarget,t)+Vector3.up*(9*flightTime*flightTime*t*(1-t));motor.Move(point-transform.position);if(t>=1){RestoreFlight();vertical=-1;motor.Move(Vector3.down*.08f);if(Grounded)LandAudio(.71f);}return;}
+            if(landing){ResetSlide();float t=Mathf.Clamp01((Time.time-flightStart)/flightTime);var point=Vector3.Lerp(launchFrom,flightTarget,t)+Vector3.up*(9*flightTime*flightTime*t*(1-t));MoveInEncounter(point-transform.position);if(t>=1){RestoreFlight();vertical=-1;motor.Move(Vector3.down*.08f);if(Grounded)LandAudio(.71f);}return;}
             var velocity=flightEnd>Time.time?flight:wish*speed;if(Time.time<stagger)velocity=Vector3.zero;
             if (Time.time >= stagger)
             {
@@ -1235,7 +1236,7 @@ namespace DarkWoods
             var step=SonnySignals.LimitStep(this,(velocity+Vector3.up*vertical)*Time.deltaTime+PushStep());
             if(TrafficNexus.Instance && TrafficNexus.Instance.Active)
                 step=TrafficNexus.Instance.LimitPlayer(transform.position,step);
-            var collisions = motor.Move(step);
+            var collisions = MoveInEncounter(step);
             if ((collisions & CollisionFlags.Above) != 0 && vertical>0) vertical=0;
             if (wasDashing && (collisions & CollisionFlags.Sides) != 0) dashRemaining = 0;
             if (!wasDashing && !onSurface) FollowStepDown(grounded,velocity);
