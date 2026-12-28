@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System.Collections;
 using UnityEngine;
 namespace DarkWoods
@@ -41,6 +40,7 @@ namespace DarkWoods
             if(Vulnerable && real>=0 && eyes[real]){
                 Color tint=PolarLight;
                 if(P15){P15.SetEye(real,true,tint);return;}
+                if(mill){mill.SetEyes(real,tint);return;}
                 CombatVfx.Emission(eyes[real].GetComponent<Renderer>(),tint,16);
                 var lamp=eyes[real].GetComponentInChildren<Light>();if(lamp)lamp.color=tint;
             }
@@ -90,4 +90,3 @@ namespace DarkWoods
         }
     }
 }
-#endif

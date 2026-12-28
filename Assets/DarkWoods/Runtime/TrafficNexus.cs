@@ -39,7 +39,12 @@ namespace DarkWoods
         Vector3 rest;
         float until, nextShot, started, outsideTimer, driveBossHintAt;
         int lastPhase=-1, cycle;
-        bool armed=true;
+        bool armed=true, approachingStart, arrivalDue, warnedAboutStrike;
+        const int StartCorner=3; // 西南 4 区，经西侧斑马线到西北 1 区。
+        Quaternion StartHeading=>Quaternion.LookRotation(Corner((StartCorner+1)%4)-Corner(StartCorner));
+        const float FlashSeconds=2f;
+        internal bool FlashOff {get;private set;}
+        internal int Destination=>approachingStart || arrivalDue ? Safe : Target;
         AvenueLayout layout;
         TrafficNexusSettings.Phase phase;
         Crossing crossing;
@@ -103,7 +108,7 @@ namespace DarkWoods
                 marker.标题="交通中枢怪";
                 marker.任务ID="GreyTide.TrafficNexus";
                 marker.半径=Mathf.Max(X,Z)+3;
-                marker.描述=$"中心大道  ·  东西 {layout.eastWest.lanes} 车道，南北 {layout.northSouth.lanes} 车道。进入中央路口即开始挑战。\n\n从西北角 1 区出发，沿斑马线依次前往 2、3、4 区，再回到 1 区。一阶段沿斑马线打红灯。全程举同色盾弹车。中枢升空后，站在路面双箭头上拦截从路口驶出的车。击破护罩后任意位置都能射击红灯。";
+                marker.描述=$"中心大道  ·  东西 {layout.eastWest.lanes} 车道，南北 {layout.northSouth.lanes} 车道。进入中央路口即开始挑战。\n\n从西南角 4 区出发，沿斑马线依次前往 1、2、3 区，再回到 4 区。绿灯通行时在斑马线上射击红灯。全程举同色盾弹车。中枢升空后，拦截从路口驶出的车。击破护罩后任意位置都能射击红灯。";
             }
             rest=机体.localPosition;lift=rest.y;
             SetLights();
@@ -148,13 +153,20 @@ namespace DarkWoods
             if(Disabled)
             {
                 if(Time.time>=until){ResetShell(true);Yellow(false);}
+                else UpdateWarning();
                 return;
+            }
+            if(approachingStart && At(h.transform.position,Safe))
+            {
+                approachingStart=false;
+                MarkCorners();
             }
             if(Time.time>=until)
             {
-                if(Green)FinishLeg(h); else StartLeg();
+                if(Green)FinishLeg(); else StartLeg();
                 if(!Active || h.health<=0)return;
             }
+            UpdateWarning();
             Illegal=!Legal(h.transform.position);
             bool exposed=!Shielded && OnCrossing(h.transform.position);
             for(int i=0;i<4;i++)
@@ -170,21 +182,21 @@ namespace DarkWoods
             }
             if(Green)ReleaseCars();
             MoveHazards(h);
-            AlignArrows();
         }
-        void AlignArrows()
+        void UpdateWarning()
         {
-            // A return point has priority over the through-route paint.
-            foreach(var arrow in arrows)
-            {
-                if(!arrow.gameObject.activeSelf)continue;
-                bool covered=false;
-                foreach(var a in moving)
-                    if(a.signal && a.mark && a.mark.activeSelf &&
-                       (arrow.transform.position-a.mark.transform.position).sqrMagnitude<3.61f)
-                    {covered=true;break;}
-                arrow.enabled=!covered;
-            }
+            // 四面当前的信号灯与即将换色的角区同步闪烁，亮灭不改变红灯核心命中窗口。
+            bool off=(Green || Disabled) && Remaining<FlashSeconds && Mathf.FloorToInt(Remaining*5)%2==1;
+            if(FlashOff==off)return;
+            FlashOff=off;
+            SetLights();
+            for(int i=0;i<zones.Count;i++)
+                zones[i].enabled=!off || (i!=Safe && i!=Target && i!=(Target+1)%4);
+        }
+        void ResetWarning()
+        {
+            FlashOff=false;
+            foreach(var zone in zones)if(zone)zone.enabled=true;
         }
         void Begin(Hunter h)
         {
@@ -197,16 +209,18 @@ namespace DarkWoods
 #endif
             if(配置.SelectPhase(initial)<0){armed=false;return;}
             HarbourMapUI.ForceClose();
-            Active=true;armed=false;Safe=0;Round=0;Health=initial;
+            Active=true;armed=false;Safe=StartCorner;Round=0;Health=initial;arrivalDue=false;
             nextShot=0;lastPhase=-1;outsideTimer=0;
-            if(!街区战)h.DeployAtCrossing(Corner(0));
+            var start=Corner(Safe);
+            approachingStart=街区战 && !At(h.transform.position,Safe);
+            if(!街区战)h.DeployAtCrossing(start,StartHeading);
             // Temporarily park unrelated traffic. Never take over or destroy an exploration vehicle.
             if(TrafficCarDirector.Instance)Park(TrafficCarDirector.Instance.gameObject);
             foreach(var car in TideCar.Fleet.ToArray())
                 if(car && (car.transform.position-Origin).sqrMagnitude<120*120)Park(car.gameObject);
             Yellow(true);
             // Leave time to walk from the south apron to the first crossing.
-            if(街区战)until+=Vector3.Distance(h.transform.position,Corner(0))/Mathf.Max(2f,h.balance.持枪走跑蹲.x);
+            if(街区战)until+=Vector3.Distance(h.transform.position,start)/Mathf.Max(2f,h.balance.持枪走跑蹲.x);
         }
         void Park(GameObject obj)
         {
@@ -220,6 +234,7 @@ namespace DarkWoods
         }
         void Yellow(bool first)
         {
+            ResetWarning();
             Green=false;
             PhaseIndex=配置.SelectPhase(Health);
             phase=配置.阶段[PhaseIndex];
@@ -233,12 +248,20 @@ namespace DarkWoods
         }
         void StartLeg()
         {
+            approachingStart=false;
             Green=true;Round++;cycle++;
             started=Time.time;
             until=started+Mathf.Max(1,crossing.绿灯秒数);
+            bool settle=arrivalDue;
+            arrivalDue=false;
             SetLights();MarkCorners();
-            carIndex=0;PrepareWaves();
             var h=Hunter.Current;
+            if(settle && h)
+            {
+                CheckArrival(h);
+                if(!Active || h.health<=0)return;
+            }
+            carIndex=0;PrepareWaves();
             if(h && h.pack!=null)
             {
                 int redTotal=h.magazine[0]+h.pack.Count(Item.红弹);
@@ -246,15 +269,29 @@ namespace DarkWoods
                 h.FieldSound("ScorpionDraw",.44f,1.35f);
             }
         }
-        void FinishLeg(Hunter h)
+        void FinishLeg()
         {
             ClearTraffic(false);
             Safe=Target;
+            // 黄灯期间仍可赶到本轮终点。首次准备与破盾恢复没有待结算的过街。
+            arrivalDue=true;
+            Yellow(false);
+        }
+        void CheckArrival(Hunter h)
+        {
             if(!At(h.transform.position,Safe))
             {
+                float before=h.health;
+                h.Hit(配置.轰炸扣血,0,Shot.近战,Vector3.down);
+                if(h.health>=before)return;
                 CombatVfx.Burst(h.transform.position+Vector3.up*.42f,Wait,26,.24f);
                 h.FieldSound("Impact",1,.54f);
-                h.Hit(配置.轰炸扣血,0,Shot.近战,Vector3.down);
+                if(!warnedAboutStrike)
+                {
+                    warnedAboutStrike=true;
+                    CombatVfx.Burst(h.eye.transform.position+h.eye.transform.forward*.95f,Wait,24,.095f);
+                    h.GetComponent<HunterHUD>()?.WarnNexusStrike();
+                }
                 h.Notice($"未到达 {Safe+1} 区　轰炸 −{配置.轰炸扣血:0.#}");
                 if(h.health<=0){End(false);return;}
             }
@@ -263,7 +300,6 @@ namespace DarkWoods
                 int n=h.pack.Add(Item.红弹,配置.过街奖励红弹,true,true);
                 h.Notice(n>0?$"已抵达 {Safe+1} 区　红弹 +{n}":$"已抵达 {Safe+1} 区");
             }
-            Yellow(false);
         }
         public bool OnCrossing(Vector3 p)
         {
@@ -277,6 +313,8 @@ namespace DarkWoods
             for(int i=0;i<4;i++)
             {
                 int lit=Disabled?0:!Green?1:LitRed(i)?0:2;
+                if(FlashOff)lit=-1;
+                if(signalBounce[i])signalBounce[i].enabled=false;
                 var f=灯面[i];
                 for(int k=0;k<3;k++)
                 {
@@ -337,10 +375,12 @@ namespace DarkWoods
             }
             for(int i=0;i<4;i++)
             {
-                Color c=i==Target?Go:i==Safe?Wait:new Color(.46f,.73f,.86f);
+                Color c=i==Destination?Go:i==Safe?Wait:new Color(.46f,.73f,.86f);
                 DeckPaint.Set(zones[i],DeckPaint.Pattern.Corner,c);
             }
-            Vector3 path=Corner(Target)-Corner(Safe);
+            var from=Corner(arrivalDue?(Safe+3)%4:Safe);
+            // 港区首次黄灯先提示玩家抵达起点，路面箭头始终指向本轮对岸。
+            Vector3 path=Corner(arrivalDue?Safe:Target)-from;
             Vector3 f=path.normalized;
             int count=Mathf.Max(1,(int)((path.magnitude-4.6f)/3.7f));
             while(arrows.Count<count)
@@ -351,7 +391,7 @@ namespace DarkWoods
             {
                 var l=arrows[i];l.gameObject.SetActive(i<count);l.enabled=i<count;
                 if(i>=count)continue;
-                var c=Corner(Safe)+f*(2.32f+(path.magnitude-4.64f)*(i+.5f)/count);
+                var c=from+f*(2.32f+(path.magnitude-4.64f)*(i+.5f)/count);
                 c.y=Origin.y+.08f;
                 l.transform.SetPositionAndRotation(c,Quaternion.LookRotation(f));
                 DeckPaint.Set(l,DeckPaint.Pattern.Chevron,Green?new Color(.04f,1,.31f):Wait,i*1.1f,1);
@@ -361,7 +401,8 @@ namespace DarkWoods
         {
             if(!Active)return;
             ResetShell(false);lift=rest.y;机体.localPosition=rest;
-            Active=Green=Illegal=false;outsideTimer=0;
+            ResetWarning();
+            Active=Green=Illegal=approachingStart=arrivalDue=false;outsideTimer=0;
             Cleared=won;
             ClearTraffic(true);
             foreach(var l in zones)if(l)Destroy(l.gameObject);
@@ -373,7 +414,7 @@ namespace DarkWoods
             {
                 CombatVfx.Burst(机体.position,Wait,60,.4f);
                 机体.gameObject.SetActive(false);
-                // This encounter resets with the map (P), unlike one-time special zones.
+                // This encounter resets with the map, unlike one-time special zones.
                 if(marker)
                 {
                     marker.完成=true;

@@ -5,6 +5,58 @@ namespace DarkWoods
 {
     public sealed partial class Leviathan
     {
+        // 末波预警期间主状态仍由水柱占用，孵化仓单独倒计时。
+        readonly Dictionary<Collider,float> podOrigins=new();
+        Stage? podStage;
+        float podLeft;
+        bool podsWithWater;
+
+        void ContinueAfterWater()
+        {
+            if(!podStage.HasValue){Launch();return;}
+            if(State!=podStage.Value)Enter(podStage.Value,podLeft);
+        }
+
+        void TickPods(float dt)
+        {
+            podLeft-=dt;
+            if(podStage==Stage.浮出)
+            {
+                float t=1-Mathf.Clamp01(podLeft/Mathf.Max(.001f,C.浮出时间));
+                foreach(var b in buoys.Keys)
+                {
+                    var p=b.transform.localPosition;
+                    p.y=Mathf.SmoothStep(-6,heights[b],t);
+                    b.transform.localPosition=p;
+                }
+                if(podLeft>0)return;
+                podStage=Stage.拦截;
+                podLeft=C.拦截时间;
+                return;
+            }
+            if(C.孵化仓移动速度>0)
+            {
+                float distance=C.孵化仓移动速度*(C.拦截时间-Mathf.Max(0,podLeft));
+                foreach(var b in buoys.Keys)
+                {
+                    var p=b.transform.localPosition;
+                    float start=podOrigins[b];
+                    // 沿船长方向运动，西舷的仓始终留在引桥原来的一侧。
+                    float min=p.x<0 ? ApproachHalfWidth+C.浮标半径+1 : -26;
+                    float max=Mathf.Max(26,min+2);
+                    float sign=p.x<0 && start<0 ? -1 : 1;
+                    p.z=sign*(min+Mathf.PingPong(start*sign-min+distance,max-min));
+                    b.transform.localPosition=p;
+                }
+            }
+            if(incubators.Count>0 && podLeft<1 && Phase.CanSummon(C.孵化怪物))
+            {
+                float t=1-Mathf.Clamp01(podLeft/Mathf.Clamp(C.拦截时间,.001f,1));
+                foreach(var pod in incubators.Values)pod.Frame(1+29*t);
+            }
+            if(podLeft<=0)FinishPods();
+        }
+
         sealed class WhiteExit
         {
             public Transform root;

@@ -21,7 +21,7 @@ MonoBehaviour:
   "\u751F\u547D\u4E0A\u9650": 200
   "\u4F53\u529B\u4E0A\u9650": 100
   "\u5954\u8DD1\u6BCF\u79D2\u6D88\u8017": 12
-  "\u8DF3\u8DC3\u6D88\u8017": 20
+  "\u8DF3\u8DC3\u6D88\u8017": 5
   "\u6BCF\u79D2\u6062\u590D": 16
   "\u6301\u67AA\u8D70\u8DD1\u8E72": {x: 3.3, y: 6.5, z: 1.9}
   "\u6301\u5200\u8D70\u8DD1\u8E72": {x: 3.9, y: 6.5, z: 2.3}
@@ -97,7 +97,7 @@ MonoBehaviour:
     draw: 0.65
     reload: 1.05
     emptyReload: 1.35
-  "\u6B65\u67AA\u5F39\u9053\u500D\u7387": 3
+  "\u6B65\u67AA\u5F39\u9053\u500D\u7387": 2
   "\u7EA2\u8272\u6B65\u67AA":
     damage: 15
     headshot: 2

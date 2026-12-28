@@ -41,6 +41,10 @@ namespace DarkWoods
         BossSpeech.Line pendingLine;
 
         internal void AfterBoss(BossSpeaker boss)=>pendingLine=BossSpeech.Load()?.For(boss).击败;
+        internal void WarnNexusStrike()
+        {
+            pendingLine=new BossSpeech.Line { 台词="在信号灯闪烁的时候一定要站在安全区内，否则赫尔墨斯会对你造成轰炸伤害！" };
+        }
         internal void AfterPrinter()=>pendingLine=BossSpeech.Load()?.出舱;
 
         void PlayLine(BossSpeech.Line line)

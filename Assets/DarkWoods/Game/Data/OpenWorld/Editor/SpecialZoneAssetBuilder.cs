@@ -27,7 +27,7 @@ namespace DarkWoods.EditorTools
             var pillar = CreateOrUpdateDef($"{Folder}/SZ_PillarOfLament.asset",
                 "叹息之柱", "Assets/DarkWoods/Game/Scenes/Boss_PillarOfLament.unity", prefab,
                 "叹息之柱", "PILLAR OF LAMENT",
-                "首领 · 叹息之柱", "灰潮港封锁区内的巨构纪念碑入口。步入红光门廊将切入首领战，击败首领或按 P 撤出后携带当前背包返回灰潮港。");
+                "首领 · 叹息之柱", "灰潮港封锁区内的巨构纪念碑入口。步入红光门廊将切入首领战，击败首领或从暂停菜单选择「系统控制 → 重新挑战」撤出后，携带当前背包返回灰潮港。");
 
             CreateOrUpdateDef($"{Folder}/SZ_LamentTower.asset",
                 "叹息之塔", "Assets/DarkWoods/Game/Scenes/Boss_LamentTower.unity", prefab,

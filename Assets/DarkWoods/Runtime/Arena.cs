@@ -108,14 +108,26 @@ namespace DarkWoods
             else if(mode==Mode.极性战斗||mode==Mode.白盒||mode==Mode.射击){int n=刷怪模式==2?1:Mathf.Max(1,同屏上限);for(int i=0;i<n;i++)pending.Enqueue(Standard());}
             next=Time.time+波次延迟;
         }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal void DevDiscardPending()=>pending.Clear();
-#endif
+        internal bool DevHasEncounter=>!FreeExplore && !UsesMonsterGates &&
+            (pending.Count>0 || tracked.Any(m=>m && m.health>0) ||
+             (手工波次 && started && wave<波次.Count));
+        internal void DevFinishWaves()
+        {
+            pending.Clear();
+            foreach(var m in tracked)if(m)m.DevEndBoss();
+            tracked.Clear();
+            if(手工波次)
+            {
+                wave=Mathf.Max(wave,波次.Count);
+                foreach(var o in objects)if(o && o.类型==Role.怪物布设)wave=Mathf.Max(wave,o.波次);
+            }
+            // 阻止无限训练场在下一帧补兵。手动再开波次仍可正常使用。
+            next=float.PositiveInfinity;
+        }
         void Update(){
             if(Time.timeScale<=0)return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-if(DevDebugController.FrozenAI)return;
-#endif
+            if(DevDebugController.FrozenAI)return;
 
             if(!player||player.health<=0)return;
             tracked.RemoveAll(e=>!e||e.health<=0);

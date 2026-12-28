@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Linq;
 using UnityEngine;
@@ -35,6 +34,42 @@ namespace DarkWoods
             return true;
         }
 
+        MonsterGate[] ActiveGates()
+        {
+            if(Port)return Port.ActiveRoom?.波次 is MonsterGate gate && gate ? new[]{gate.Primary} : Array.Empty<MonsterGate>();
+            return Here<MonsterGate>().Where(g=>g.DevRunning).ToArray();
+        }
+
+        bool CanSkipEncounter=>h && h.health>0 && !h.Reconstructing && h.arena &&
+            (ActiveFight>=0 || Junction || (h.arena.Whale && h.arena.Whale.Alive) ||
+             (h.arena.Nyx && !h.arena.Nyx.Cleared) || ActiveGates().Length>0 || h.arena.DevHasEncounter);
+
+        internal void SkipEncounter()
+        {
+            if(!CanSkipEncounter)return;
+            h.tuning=false;
+            if(ActiveFight>=0 || Junction)AdvanceFight(true);
+            else if(h.arena.Whale && h.arena.Whale.Alive)h.arena.Whale.DevFinish();
+            else if(h.arena.Nyx && !h.arena.Nyx.Cleared)h.arena.Nyx.DevFinish();
+            else
+            {
+                var gates=ActiveGates();
+                if(gates.Length>0)
+                {
+                    foreach(var road in Here<RoadTraining>())
+                        if(road.Running && gates.Contains(road.主门))road.CancelAttempt();
+                    foreach(var gate in gates)gate.DevFinish();
+                }
+                else h.arena.DevFinishWaves();
+            }
+            foreach(var bolt in Here<EnemyBolt>())
+            {
+                bolt.gameObject.SetActive(false);
+                Destroy(bolt.gameObject);
+            }
+            h.Notice("当前战斗已结束");
+        }
+
         void BuildEncounterPage(VisualElement area)
         {
             void Heading(string text)
@@ -51,8 +86,9 @@ namespace DarkWoods
                 area.Add(b);
             }
             var hud=h.GetComponent<HunterHUD>();
-            Heading("游戏已暂停　·　I 或 Esc 继续");
+            Heading(DebugPlay.Enabled ? "游戏已暂停　·　I 或 Esc 继续" : "游戏已暂停　·　Esc 继续");
             ActionButton("跳过对话　·　停在下一组选项或操作提示",hud.DevSkipDialogue,hud.CanSkipDialogue);
+            ActionButton("跳过当前关卡",SkipEncounter,CanSkipEncounter);
             if(BuildWhalePhases(area))return;
             var boss=CurrentBoss;
             var junction=Junction;
@@ -108,4 +144,3 @@ namespace DarkWoods
         }
     }
 }
-#endif

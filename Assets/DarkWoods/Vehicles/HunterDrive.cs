@@ -15,9 +15,7 @@ namespace DarkWoods
         internal bool HideVehicleUi
         {
             get{
-                #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if(dev && (dev.Popup||dev.Flying||dev.HideHud))return true;
-                #endif
                 return Frozen||wheel;
             }
         }
@@ -123,9 +121,7 @@ namespace DarkWoods
                 return false;
             }
             if(!Vehicle){
-                #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if(dev&&(dev.Flying||dev.Popup))return false;
-                #endif
                 if(Frozen||wheel)return false;
                 MarkedCar=ClosestCar();
                 if(!MarkedCar)return false;
@@ -143,15 +139,6 @@ namespace DarkWoods
             if(map){
                 if(!autopilot||!autopilot.Active)Vehicle.SetDrive(Vector2.zero,true);
                 return true;
-            }
-            if(A("Restart").WasPressedThisFrame()){
-                if(InHarbour && Time.unscaledTime>restartConfirmUntil){
-                    restartConfirmUntil=Time.unscaledTime+2.5f;
-                    DriveNotice("再按一次 P 重置灰潮港场景",2.5f);
-                    return true;
-                }
-                ResumeWalking(arena.spawnPosition,arena.EntryRotation);
-                ReloadCurrentScene();return true;
             }
             if(A("Inspect").WasPressedThisFrame()){TryLeave();return true;}
             if(kb!=null){

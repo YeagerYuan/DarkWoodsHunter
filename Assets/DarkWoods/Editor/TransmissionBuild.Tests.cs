@@ -108,17 +108,23 @@ namespace DarkWoods.EditorTools
                     if(h.gameObject.scene.path!=Arena.NexusScene || Time.timeSinceLevelLoad<1)return;
                     var n=Object.FindFirstObjectByType<TrafficNexus>();
                     Assert(n && n.配置.最大生命>0 && n.配置.SelectPhase(n.配置.Remaining(1))==1,"交通首领阶段");
-                    Call(n,"Begin",h);Call(n,"StartLeg");
-                    Assert(!n.OnCrossing(n.Corner(0))&&!n.OnCrossing(n.Corner(1)),"两端不可攻击");
-                    var point=(n.Corner(0)+n.Corner(1))*.5f;
-                    Assert(n.OnCrossing(point),"斑马线可攻击");
+                    Call(n,"Begin",h);
+                    Assert(n.Safe==3 && n.Target==0 && n.At(h.transform.position,3) &&
+                        Vector3.Dot(h.transform.forward,(n.Corner(0)-n.Corner(3)).normalized)>.99f,"西南 4 区开场，面向 1 区");
+                    var point=(n.Corner(3)+n.Corner(0))*.5f;
+                    Assert(!n.OnCrossing(point),"开场黄灯不可攻击");
+                    Call(n,"StartLeg");
+                    Assert(!n.OnCrossing(n.Corner(3))&&!n.OnCrossing(n.Corner(0)),"两端不可攻击");
+                    Assert(n.OnCrossing(point) && !n.OnCrossing((n.Corner(0)+n.Corner(1))*.5f),"第一趟仅西侧斑马线可攻击");
                     var cc=h.GetComponent<CharacterController>();
                     cc.enabled=false;h.transform.position=point;cc.enabled=true;
                     Call(n,"Update");
                     Assert(n.灯面.Any(f=>f.核心.enabled && f.灯[0].enabled),"道路显露红灯");
-                    cc.enabled=false;h.transform.position=n.Corner(1);cc.enabled=true;
+                    cc.enabled=false;h.transform.position=n.Corner(0);cc.enabled=true;
                     Call(n,"Update");
                     Assert(n.灯面.All(f=>!f.核心.enabled),"到岸核心不可攻击");
+                    Call(n,"FinishLeg");
+                    Assert(!n.Green && n.Safe==0 && n.Target==1,"抵达 1 区后下一趟前往 2 区");
                     Call(n,"LaunchWhite",h);
                     Assert(Object.FindObjectsByType<EnemyBolt>(FindObjectsSortMode.None).Any(b=>b.kind==Shot.空中追踪&&b.polarity<0&&b.OwnedBy(n.机体)),"中枢复用白弹");
                     n.End(false);

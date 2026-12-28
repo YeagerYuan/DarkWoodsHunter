@@ -91,10 +91,16 @@ namespace DarkWoods
             EnemyBolt.Fire(this, kind, color, muzzle, target, Mathf.Max(.1f, speed) * BoltSpeedScale, damage * DamageScale, turn);
         }
 
-        void SpawnFurnaceGroup(Phase phase,MonsterData unitData,int amount)
+        void SpawnFurnaceGroup(Phase phase,MonsterData unitData,int amount,bool inSequence=false)
         {
             if(amount<=0 || !Phase.CanSummon(unitData))return;
             summonedGuards.RemoveAll(g=>!g || g.health<=0 || !g.gameObject.activeInHierarchy);
+            // 只限制战中召唤。每个步骤执行时重新计数，满员的部分直接略过。
+            if(inSequence)
+            {
+                amount=Mathf.Min(amount,2-summonedGuards.Count);
+                if(amount<=0)return;
+            }
             // 已在场的护卫占用前面的点位，后续并行召唤接着分配。零坐标是炉体内部。
             var points=phase.召唤点==null ? System.Array.Empty<Vector3>() :
                 System.Array.FindAll(phase.召唤点,p=>p!=Vector3.zero);
@@ -168,11 +174,9 @@ namespace DarkWoods
             Pulsing=true;
             LockedHeight=player.transform.position.y;
             warningColor=Random.Range(0,2);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if(debugPulse>=0)warningColor=debugPulse;
             else if(DevDebugController.ColorLock is 0 or 1)
                 warningColor=DevDebugController.ColorLock;
-#endif
             polarity=warningColor;
             // 常规阶段锁定之后要打开的眼，终结阶段始终从烟囱正上方发出。
             real=P15Final ? -1 : Random.Range(0,eyes.Count);
@@ -322,9 +326,7 @@ namespace DarkWoods
             if(P15Final || health<=0)return;
             StopAllCoroutines();
             EndFurnaceShot();
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             debugPulse=-1;
-#endif
             if(field)field.Hide();
             CleanupSummons();
             summoning=false;
@@ -501,7 +503,6 @@ namespace DarkWoods
             Destroy(flash.gameObject);
         }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         void ResetFurnace()
         {
             EndFurnaceShot();
@@ -520,6 +521,5 @@ namespace DarkWoods
             if(SharedPit && SharedPit.platforms)SharedPit.platforms.gameObject.SetActive(false);
             else if(arena.TryGetComponent<P15Layout>(out var layout))layout.HidePlatforms();
         }
-#endif
     }
 }

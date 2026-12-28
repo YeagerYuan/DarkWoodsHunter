@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace DarkWoods
@@ -32,10 +31,13 @@ namespace DarkWoods
             }
 
             var copy = Instantiate(template, deck, Quaternion.identity, ship);
-            // 独立关的船体是白模，材质沿用港区原件。新增道具和补给台保留自身材质。
-            var hull = copy.mainDeck.transform;
-            while (hull.parent && hull.parent != copy.transform) hull = hull.parent;
-            ApplyPortMaterials(original, hull);
+            var hull=copy.mainDeck.transform;
+            while(hull.parent && hull.parent!=copy.transform)hull=hull.parent;
+            // 保留同步甲板的碰撞和新放置物，使用港内原件的完整外观。
+            var portDeck=original.Find("主甲板");
+            if(portDeck && portDeck.TryGetComponent<MeshRenderer>(out var surface))
+                copy.mainDeck.GetComponent<MeshRenderer>().sharedMaterials=surface.sharedMaterials;
+            Dress(hull);
             original.gameObject.SetActive(false);
             original.name = "实景 · 港区原件";
             copy.name = "实景";
@@ -47,25 +49,19 @@ namespace DarkWoods
             return copy.gameObject;
         }
 
-        static void ApplyPortMaterials(Transform source, Transform target)
+        internal static void Dress(Transform hull)
         {
-            if (source.TryGetComponent<MeshRenderer>(out var original) &&
-                target.TryGetComponent<MeshRenderer>(out var replacement))
-                replacement.sharedMaterials = original.sharedMaterials;
-
-            if (source.childCount == 0 || target.childCount == 0) return;
-            // 栏杆、管堆和系船柱有大量同名兄弟，逐层按同名出现顺序一一匹配。
-            var groups = new Dictionary<string, Queue<Transform>>();
-            foreach (Transform child in source)
-            {
-                var name = child.name;
-                if (!groups.TryGetValue(name, out var siblings))
-                    groups.Add(name, siblings = new Queue<Transform>());
-                siblings.Enqueue(child);
-            }
-            foreach (Transform child in target)
-                if (groups.TryGetValue(child.name, out var matches) && matches.Count > 0)
-                    ApplyPortMaterials(matches.Dequeue(), child);
+            if(!hull || hull.Find("港区运输船"))return;
+            var model=Resources.Load<GameObject>("PortFreighter");
+            if(!model)return;
+            // 船舶网格和旧白模采用同一建模原点。只停用旧外观，不移动碰撞、物资或触发器。
+            foreach(var group in hull.GetComponentsInChildren<LODGroup>(true))
+                if(!group.GetComponentInParent<ArenaObject>())group.enabled=false;
+            foreach(var r in hull.GetComponentsInChildren<MeshRenderer>(true))
+                if(!r.GetComponentInParent<ArenaObject>())r.enabled=false;
+            var skin=Instantiate(model,hull,false);
+            skin.name="港区运输船";
+            skin.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
         }
     }
 }

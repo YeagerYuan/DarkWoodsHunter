@@ -5,7 +5,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace DarkWoods
 {
-    // 港区遭遇临时天气。每次入场保存场景自己的天气，退场或卸载时交还。
+    // 利维坦遭遇临时天气。每次入场保存场景自己的天气，退场或卸载时交还。
     [DisallowMultipleComponent, AddComponentMenu("")]
     internal sealed class LeviathanStorm : MonoBehaviour
     {
@@ -19,6 +19,9 @@ namespace DarkWoods
         Material oldSky, sky;
         Texture2D noise;
         Camera eye;
+        CameraClearFlags clearFlags;
+        bool offshore;
+        MeshRenderer flatSea;
         float previousClip, stormClip;
         Light sun;
         Quaternion sunAngle;
@@ -52,7 +55,7 @@ namespace DarkWoods
 
         public static LeviathanStorm StartFor(Leviathan boss)
         {
-            if(!boss || !boss.PortDeck)return null;
+            if(!boss)return null;
             var go=new GameObject("利维坦 · 海上风暴");
             go.transform.SetParent(boss.transform,false);
             var fx=go.AddComponent<LeviathanStorm>();
@@ -79,9 +82,17 @@ namespace DarkWoods
         void Build(Leviathan boss)
         {
             var player=Hunter.Current;
+            offshore=!boss.PortDeck;
+            if(offshore)
+            {
+                foreach(var root in gameObject.scene.GetRootGameObjects())
+                    if(root.name=="海面" && root.TryGetComponent<MeshRenderer>(out var plane) && plane.enabled)
+                        flatSea=plane;
+            }
             eye=player?player.eye:null;
             if(eye)
             {
+                clearFlags=eye.clearFlags;
                 previousClip=eye.farClipPlane;
                 stormClip=Mathf.Max(previousClip,boss.配置.鲸体倍率*70);
             }
@@ -128,7 +139,10 @@ namespace DarkWoods
             else deck=new Bounds(new Vector3(0,-.4f,-3.95f),new Vector3(31.6f,.8f,76.1f));
             var min=deck.min;var max=deck.max;
             Add("甲板雨水",Grid(min.x+.14f,max.x-.14f,min.z,max.z,max.y+.008f,1,1),Make("Deck"));
-            Add("外海涌浪",Grid(16.2f,119,-90,90,-1.52f,144,200),Make("Swell"));
+            // 近船处加密。左右舷共用连续波相，港区西侧在岸线前逐渐收平。
+            var swell=Make("Swell");
+            swell.SetFloat("_Harbour",boss.PortDeck ? 1 : 0);
+            Add("外海涌浪",Grid(-215,215,-215,215,boss.SeaLevel+.08f,248,248,true),swell);
             var rain=RainMesh(random);
             Add("斜雨",rain,Make("Rain"));
             if(controlled)
@@ -147,12 +161,18 @@ namespace DarkWoods
                 field.SetParent(shell,false);
                 field.localScale=Vector3.one*Mathf.Max(boss.配置.核心半径+.15f,boss.CurrentPhase.护盾半径);
             }
-            Set(0);
+            Set(offshore?1:0);
+            if(offshore)age=1.65f;
         }
 
         void ShowEffects(bool visible)
         {
-            if(eye)eye.farClipPlane=visible?stormClip:previousClip;
+            if(eye)
+            {
+                eye.farClipPlane=visible?stormClip:previousClip;
+                if(offshore)eye.clearFlags=visible?CameraClearFlags.Skybox:clearFlags;
+            }
+            if(flatSea)flatSea.enabled=!visible;
             foreach(var layer in layers)if(layer)layer.enabled=visible;
             foreach(var lamp in lanterns)if(lamp)lamp.enabled=visible;
             foreach(var hoop in hoops)if(hoop)hoop.enabled=!visible;
@@ -186,7 +206,7 @@ namespace DarkWoods
 
         void Update()
         {
-            if(controlled)return;
+            if(controlled || offshore)return;
             // 通过调试入口切到港区其他场地时也不让风暴跟着玩家走。
             var player=Hunter.Current;
             if(!player || player.gameObject.scene!=gameObject.scene)return;
@@ -262,15 +282,22 @@ namespace DarkWoods
             return node.transform;
         }
 
-        Mesh Grid(float x0,float x1,float z0,float z1,float y,int cols,int rows)
+        Mesh Grid(float x0,float x1,float z0,float z1,float y,int cols,int rows,bool ocean=false)
         {
+            float Spread(float u)
+            {
+                if(!ocean)return u;
+                float x=2*u-1;
+                float horizon=offshore?Mathf.SmoothStep(0,1,Mathf.InverseLerp(.78f,1,Mathf.Abs(x))):0;
+                return .5f+.5f*x*(.35f+.65f*x*x+horizon*1.4f);
+            }
             var v=new Vector3[(cols+1)*(rows+1)];
             var tri=new int[cols*rows*6];
             int k=0;
             for(int z=0;z<=rows;z++)for(int x=0;x<=cols;x++)
             {
                 int n=z*(cols+1)+x;
-                v[n]=new Vector3(Mathf.Lerp(x0,x1,(float)x/cols),y,Mathf.Lerp(z0,z1,(float)z/rows));
+                v[n]=new Vector3(Mathf.LerpUnclamped(x0,x1,Spread((float)x/cols)),y,Mathf.LerpUnclamped(z0,z1,Spread((float)z/rows)));
                 if(x==cols || z==rows)continue;
                 tri[k++]=n;tri[k++]=n+cols+1;tri[k++]=n+1;
                 tri[k++]=n+1;tri[k++]=n+cols+1;tri[k++]=n+cols+2;
@@ -330,7 +357,7 @@ namespace DarkWoods
             // 前桅架横梁两端和外堤原有引航灯座，位置相对港区船体中心。
             nodes.Add(new Vector3(-1.12f,19.76f,36.28f));
             nodes.Add(new Vector3(1.12f,19.76f,36.28f));
-            nodes.Add(new Vector3(14,25.15f,92));
+            if(!offshore)nodes.Add(new Vector3(14,25.15f,92));
             return Own(Billboards(nodes.ToArray(),new Bounds(new Vector3(0,12,48),new Vector3(106,42,168))));
         }
 

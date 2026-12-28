@@ -57,6 +57,17 @@ namespace DarkWoods
                 // 后勤箱以底面中心为基准。急救包以背面为基准，向前厚 163 毫米。
                 shell.transform.localPosition = new Vector3(box.center.x, 0,
                     box.center.z + (rescue ? .0815f : 0f));
+                if(!rescue && item.TryGetComponent<LootContainer>(out var chest) && shell.transform.Find("后铰链") is Transform hinge)
+                {
+                    if(chest.箱盖)
+                        foreach(var renderer in chest.箱盖.GetComponentsInChildren<MeshRenderer>())
+                        {
+                            if(!renderer.enabled)continue;
+                            originals.Add(renderer);
+                            renderer.enabled=false;
+                        }
+                    chest.BindSupplyLid(hinge);
+                }
                 shells.Add(shell);
                 dressed.Add(item);
             }

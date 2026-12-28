@@ -6,6 +6,7 @@ namespace DarkWoods
         public Shot kind; public int polarity; public float damage;
         Vector3 direction;float speed,turn,expires,plumeUntil; Transform owner;
         bool furnace;
+        internal float PlinthClearance;
         GroundDroneVisual model;
         const float DiscHeight=.095f;
         public static EnemyBolt Fire(Monster source,Shot type,int color,Vector3 position,Vector3 target,float velocity,float hit,float turnRate=120)
@@ -74,6 +75,7 @@ namespace DarkWoods
             var b=root.AddComponent<EnemyBolt>();b.owner=source;b.kind=type;b.polarity=type==Shot.空中追踪||type==Shot.直线?-1:color;b.damage=hit;b.speed=velocity;b.turn=turnRate;b.direction=(target-position).normalized;b.expires=Time.time+14;
             Color tint=b.polarity<0?Color.white:Effects.Polar(color);
             b.furnace=furnace;
+            if (furnace) b.PlinthClearance = 6.32f;
             if(furnace && type==Shot.机械鼠)
             {
                 root.name=color==0?"红色扫地机器人":"蓝色扫地机器人";
@@ -144,11 +146,11 @@ namespace DarkWoods
             {
                 direction.y=0;
                 if(direction.sqrMagnitude>1e-6f)direction.Normalize();
-                if(furnace && owner)
+                if(PlinthClearance > 0 && owner)
                 {
                     // Stay outside the stationary circular plinth when the player runs around the stack.
                     var outward=Vector3.ProjectOnPlane(p-owner.position,Vector3.up);
-                    if(outward.sqrMagnitude<6.32f*6.32f)
+                    if(outward.sqrMagnitude < PlinthClearance * PlinthClearance)
                     {
                         outward.Normalize();
                         if(Vector3.Dot(direction,outward)<.12f)

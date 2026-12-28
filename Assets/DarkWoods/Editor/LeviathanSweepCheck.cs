@@ -33,6 +33,7 @@ namespace DarkWoods.EditorTools
             if(!Application.isBatchMode)return;
             EditorSceneManager.playModeStartScene=AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/DarkWoods/Game/Scenes/利维坦.unity");
             SessionState.SetBool(Key,true);
+            DebugPlay.Enable();
             EditorApplication.delayCall+=()=>EditorApplication.EnterPlaymode();
         }
         [InitializeOnLoadMethod]
@@ -113,6 +114,38 @@ namespace DarkWoods.EditorTools
                 Mathf.Approximately(w.Shield,c.破盾所需累计反射秒数*c.僵直结束重建比例),
                 $"{tag} completes remaining arc in {elapsed:F2}s, rebuilds shield at dive");
         }
+        static void CheckSpeedControl()
+        {
+            var copy=Object.Instantiate(w.配置);
+            try
+            {
+                using var serialized=new SerializedObject(copy);
+                var phases=serialized.FindProperty("阶段");
+                var phase=phases.GetArrayElementAtIndex(1);
+                var half=phase.FindPropertyRelative("扫射半程");
+                var duration=phase.FindPropertyRelative("激光持续");
+                half.floatValue=5;
+                duration.floatValue=8;
+                Check(Mathf.Approximately(LeviathanEditor.SweepSpeed(phase),1.25f),"old sweep time gives speed");
+                LeviathanEditor.SetSweepSpeed(phase,1.5f);
+                float speed=LeviathanEditor.SweepSpeed(phase);
+                half.floatValue=6;
+                LeviathanEditor.SetSweepSpeed(phase,speed);
+                LeviathanEditor.SetSweepSpeed(phase,0);
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                Check(Mathf.Approximately(speed,1.5f) && Mathf.Approximately(copy.阶段[1].激光持续,8) &&
+                    copy.阶段[0].激光持续==w.配置.阶段[0].激光持续 && copy.阶段[2].激光持续==w.配置.阶段[2].激光持续,
+                    "sweep length keeps requested speed, rejects zero and isolates phases");
+            }
+            finally { Object.Destroy(copy); }
+        }
+        static void CheckTravel(LeviathanPhase phase,float startZ,float startTime,float currentZ)
+        {
+            float speed=2*phase.扫射半程/phase.激光持续;
+            float expected=(Time.time-startTime)*speed;
+            if(Mathf.Abs(Mathf.Abs(currentZ-startZ)-expected)>.002f)
+                throw new Exception($"sweep speed {speed:F3} m/s, expected travel {expected:F3}, got {currentZ-startZ:F3}");
+        }
         static IEnumerator Steps()
         {
             h=Hunter.Current;
@@ -127,6 +160,7 @@ namespace DarkWoods.EditorTools
             var p1=w.配置.阶段[0];
             var p2=w.配置.阶段[1];
             var p3=w.配置.阶段[2];
+            CheckSpeedControl();
             Check(!p2.跨船跃击 && p3.跨船跃击 && p3.跃起扫射 && p3.孵化怪物==p1.孵化怪物,"crossing only in phase three");
             Check(!p1.跃起扫射 && p2.跃起扫射 && p1.孵化怪物.飞行蝠鲼 && p2.孵化怪物==p1.孵化怪物,"line then sweep, manta in both");
             foreach(var c in w.配置.阶段)
@@ -136,7 +170,9 @@ namespace DarkWoods.EditorTools
                 c.水柱预警=c.水柱持续=c.浮出时间=.15f;
                 c.水柱伤害=0;
                 c.激光预警=.65f;
-                c.拦截时间=c.下潜时间=.3f;
+                c.拦截时间=.3f;
+                // 跨船末段命中后，返航动画和剩余飞行都必须在真实下潜时间内收束。
+                if(!c.跨船跃击)c.下潜时间=.3f;
                 c.上浮时间=.5f;
                 c.浮标总数=5;c.蓝光数量=3;
             }
@@ -240,6 +276,7 @@ namespace DarkWoods.EditorTools
                 track.transform.GetChild(1).forward.z*start<0,"opening circle and arrow direction");
             Photo("Warning",new(-9,10,-1),Vector3.zero,65);
             while(w.State!=Stage.激光)yield return null;
+            float fired=Time.time;
             float full=w.Shield;
             h.guard=true;h.slot=1;h.stamina=65;
             Aim(p2.落点半径+.5f,start);
@@ -256,12 +293,13 @@ namespace DarkWoods.EditorTools
             h.slot=1;h.stamina=65;
             // 站在甲板中心只跟瞄，不跟随落点。整轮汇总扣盾量与直径/速度核对。
             float apex=0;
-            bool photo=false;
+            bool photo=false,reflectedPhoto=false;
             while(w.State==Stage.激光)
             {
                 Aim(0,0);
                 var pos=eye.position;
                 float z=mark.localPosition.z;
+                CheckTravel(p2,start,fired,z);
                 if(pos.x<=0 || Mathf.Abs(z/p2.扫射半程-pos.z/p2.鲸体游动半程)>.001f)
                     throw new Exception("whale/point desync "+pos+" z="+z);
                 apex=Mathf.Max(apex,pos.y);
@@ -270,7 +308,11 @@ namespace DarkWoods.EditorTools
                     Photo("Flight",new(-29,12,34),new(16,16,0),67);
                     photo=true;
                 }
-                if(Mathf.Abs(z)<.02f)LeviathanCheck.CaptureFrame(h.eye,"SweepReflect");
+                if(!reflectedPhoto && z*start<=0)
+                {
+                    LeviathanCheck.CaptureFrame(h.eye,"SweepReflect");
+                    reflectedPhoto=true;
+                }
                 yield return null;
             }
             float partial=w.Shield;
@@ -330,10 +372,13 @@ namespace DarkWoods.EditorTools
                     w.transform.Find("入射 · 激流").gameObject.activeSelf,$"warning {elapsed:F2}s and fire on surfacing frame");
                 float startX=eye.position.x;
                 float lastX=startX;
+                float initialZ=mark.localPosition.z, initialShield=w.Shield;
+                fired=Time.time;
                 h.guard=round!=0;
                 while(w.State==Stage.激光)
                 {
                     float z=mark.localPosition.z;
+                    CheckTravel(p3,initialZ,fired,z);
                     var focus=w.transform.TransformPoint(0,.08f,z);
                     var axis=lens.TransformVector(pupil).normalized;
                     var to=(focus-eye.position).normalized;
@@ -341,7 +386,8 @@ namespace DarkWoods.EditorTools
                     centreError=Mathf.Max(centreError,Vector3.Distance(eye.position,lens.TransformPoint(pupil)));
                     if(Vector3.Dot(axis,to)<.99999f || (lastX-eye.position.x)*startX<-.001f || eye.position.y<18.99f)
                         throw new Exception("bad cross pose "+eye.position+" axis="+axis+" deck="+to);
-                    if(round==0 && Mathf.Abs(eye.position.x)<.05f)Photo("Overhead",new(0,30,162),new(0,32,12),44);
+                    if(round==0 && lastX*startX>0 && eye.position.x*startX<=0)
+                        Photo("Overhead",new(0,30,162),new(0,32,12),44);
                     lastX=eye.position.x;
                     samples++;
                     if(round!=0)Aim(0,z);
@@ -354,7 +400,10 @@ namespace DarkWoods.EditorTools
                     p3.激光预警=.25f;
                     continue;
                 }
-                Check(w.State==Stage.僵直 && Mathf.Abs(eye.position.x)<3,"overhead aimed reflection breaks shield");
+                // 破盾取决于累计反射秒数，调整圆阵速度后不一定正好飞到船顶。
+                Check(w.State==Stage.僵直 && Mathf.Abs(Time.time-fired-initialShield)<.06f &&
+                    Mathf.Abs(Read<float>("routeTime")*p3.激光持续-initialShield)<.06f,
+                    $"crossing shield breaks after {Time.time-fired:F2}s of aimed reflection");
                 if(round==1)
                 {
                     foreach(var step in ExposedTravel(eye))yield return step;

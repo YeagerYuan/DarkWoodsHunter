@@ -242743,11 +242743,11 @@ MonoBehaviour:
   "\u6218\u533A\u4E2D\u5FC3": {fileID: 499800131}
   "\u6389\u843D\u7269":
   - "\u7269\u54C1": 0
-    "\u6570\u91CF": 30
+    "\u6570\u91CF": 120
   - "\u7269\u54C1": 1
-    "\u6570\u91CF": 30
+    "\u6570\u91CF": 120
   - "\u7269\u54C1": 2
-    "\u6570\u91CF": 1
+    "\u6570\u91CF": 2
 --- !u!114 &499800141
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -481758,11 +481758,11 @@ MonoBehaviour:
   "\u6218\u533A\u4E2D\u5FC3": {fileID: 14881}
   "\u6389\u843D\u7269":
   - "\u7269\u54C1": 0
-    "\u6570\u91CF": 60
+    "\u6570\u91CF": 120
   - "\u7269\u54C1": 1
-    "\u6570\u91CF": 60
+    "\u6570\u91CF": 120
   - "\u7269\u54C1": 2
-    "\u6570\u91CF": 1
+    "\u6570\u91CF": 2
 --- !u!1001 &1141282846
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -825896,6 +825896,27 @@ MonoBehaviour:
       "\u4F4D\u7F6E\u89E6\u53D1\u70B9": {fileID: 0}
       "\u989C\u8272\u95E8": {fileID: 0}
     "\u602A\u7269\u6E05\u5355": []
+  - "\u540D\u79F0": "\u5B8C\u6210\u672C\u6BB5\u9053\u8DEF\u8BAD\u7EC3"
+    "\u6574\u5907\u79D2\u6570": 0
+    "\u5F00\u59CB\u6761\u4EF6":
+      "\u6761\u4EF6": 0
+      "\u53CC\u6247\u95E8": {fileID: 0}
+      "\u4F4D\u7F6E\u89E6\u53D1\u70B9": {fileID: 0}
+      "\u989C\u8272\u95E8": {fileID: 0}
+    "\u602A\u7269\u6E05\u5355":
+    - "\u521D\u59CB\u989C\u8272": 0
+      "\u5C40\u90E8\u504F\u79FB": {x: 0, y: 0, z: 0}
+      "\u5141\u8BB8\u79FB\u52A8": 0
+      "\u5141\u8BB8\u653B\u51FB": 0
+      "\u751F\u547D\u500D\u7387": 1
+      "\u79FB\u901F\u500D\u7387": 1
+      "\u4F24\u5BB3\u500D\u7387": 1
+      "\u5F39\u901F\u500D\u7387": 1
+      "\u51FA\u751F\u50F5\u76F4\u8986\u5199": 1
+      "\u602A\u7269": {fileID: 11400000, guid: 33120c5707927a34385bcc5133f17a6c, type: 2}
+      "\u6570\u91CF": 0
+      "\u51FA\u751F\u4F4D\u7F6E": {fileID: 0}
+      "\u6BCF\u53EA\u95F4\u8DDD": {x: 0, y: 0, z: 0}
   "\u9AB7\u9AC5\u6807\u5FD7": {fileID: 0}
 --- !u!114 &2065468567
 MonoBehaviour:
@@ -825914,11 +825935,11 @@ MonoBehaviour:
   "\u6218\u533A\u4E2D\u5FC3": {fileID: 2065468558}
   "\u6389\u843D\u7269":
   - "\u7269\u54C1": 0
-    "\u6570\u91CF": 24
+    "\u6570\u91CF": 120
   - "\u7269\u54C1": 1
-    "\u6570\u91CF": 24
+    "\u6570\u91CF": 120
   - "\u7269\u54C1": 2
-    "\u6570\u91CF": 1
+    "\u6570\u91CF": 2
 --- !u!114 &2065468568
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -854377,9 +854398,9 @@ MonoBehaviour:
   "\u5F00\u542F\u540E\u5E38\u5F00": 1
   "\u4E0A\u6ED1\u95F8": 1
   "\u4E0B\u6C89\u95F8": 0
-  "\u4EA4\u4E92\u6587\u5B57": 
+  "\u4EA4\u4E92\u6587\u5B57": "\u9700\u8981\u5DF4\u8D1D\u5947\u7684\u5DE5\u4E1A\u6838\u5FC3"
   "\u4FE1\u7269\u95E8\u7981":
-    "\u6240\u9700\u4FE1\u7269": 0
+    "\u6240\u9700\u4FE1\u7269": 1
     "\u63D0\u4EA4\u540E\u6263\u9664": 0
 --- !u!1001 &2139044966
 PrefabInstance:

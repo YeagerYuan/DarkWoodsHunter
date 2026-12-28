@@ -16,10 +16,8 @@ namespace DarkWoods
         {
             get
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (dev && InStudio) return dev.Ammo;
                 if (dev && dev.Ammo) return true;
-#endif
                 return InStudio || (pack!=null && pack.Count(Item.无限弹药装置)>0);
             }
         }
@@ -71,7 +69,7 @@ namespace DarkWoods
             var heading = new VisualElement();
             heading.AddToClassList("studio-heading");
             heading.Add(new Label("零号摄影棚"));
-            heading.Add(new Button(() => { h.tuning = false; h.Lock(true); }) { text = "收起   I" });
+            heading.Add(new Button(() => { h.tuning = false; h.Lock(true); }) { text = DebugPlay.Enabled ? "收起   I" : "收起   Esc" });
             studioTools.Add(heading);
             AddStudioGuns(0, Item.红色步枪, Item.红枪, Item.红狙);
             AddStudioGuns(1, Item.蓝色步枪, Item.蓝枪, Item.蓝狙);

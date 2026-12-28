@@ -123,7 +123,7 @@ namespace DarkWoods.EditorTools
             return mesh;
         }
 
-        static GameObject PrimitiveChild(Transform parent, string name, PrimitiveType type, Vector3 pos, Vector3 scale, Vector3 euler, Material mat, bool keepCollider = false)
+        static GameObject PrimitiveChild(Transform parent, string name, PrimitiveType type, Vector3 pos, Vector3 scale, Vector3 euler, Material mat)
         {
             var go = GameObject.CreatePrimitive(type);
             go.name = name;
@@ -132,7 +132,7 @@ namespace DarkWoods.EditorTools
             go.transform.localScale = scale;
             go.transform.localEulerAngles = euler;
             go.GetComponent<Renderer>().sharedMaterial = mat;
-            if (!keepCollider) Object.DestroyImmediate(go.GetComponent<Collider>());
+            Object.DestroyImmediate(go.GetComponent<Collider>());
             return go;
         }
 
@@ -226,7 +226,7 @@ namespace DarkWoods.EditorTools
             Object.DestroyImmediate(root);
         }
 
-        static GameObject BuildSharedBikePrefab(Material frameMat, Material tireMat, Material steelMat, Material basketMat, Material seatMat, Material lampMat)
+        static GameObject BuildSharedBikePrefab(Material frameMat, Material tireMat, Material steelMat, Material basketMat, Material seatMat)
         {
             var root = new GameObject("SharedBike");
             var col = root.AddComponent<BoxCollider>();
@@ -273,9 +273,7 @@ namespace DarkWoods.EditorTools
             // Front shared-bike basket
             PrimitiveChild(root.transform, "前车筐", PrimitiveType.Cube, new Vector3(0, 0.92f, 0.62f), new Vector3(0.36f, 0.24f, 0.28f), Vector3.zero, basketMat);
 
-            // Glowing headlight weakpoint ("头部弱点" for headshot multiplier)
-            var headlight = PrimitiveChild(root.transform, "头部弱点", PrimitiveType.Sphere, new Vector3(0, 1.06f, 0.78f), Vector3.one * 0.28f, Vector3.zero, lampMat, true);
-            headlight.GetComponent<Collider>().enabled = true;
+            Monster.CreateBikeWeakPoint(root.transform, new Vector3(0, 1.06f, 0.78f));
 
             string prefabPath = $"{GameRoot}/Prefabs/SharedBike.prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
@@ -372,7 +370,6 @@ namespace DarkWoods.EditorTools
             var bikeSteelMat = MakeToonMat("M_ToonBikeSteel", new Color(0.72f, 0.76f, 0.82f), 0.7f, 0.75f, 0.004f);
             var bikeBasketMat = MakeToonMat("M_ToonBikeBasket", new Color(0.22f, 0.25f, 0.30f), 0.4f, 0.45f, 0.004f);
             var bikeSeatMat = MakeToonMat("M_ToonBikeSeat", new Color(0.12f, 0.12f, 0.14f), 0.08f, 0.35f, 0.004f);
-            var bikeLampMat = MakeToonMat("M_ToonBikeLamp", Color.white, 0.1f, 0.8f, 0.004f, emission: Color.white * 1.4f);
 
             var gunDarkMat = MakeToonMat("M_ToonGunDark", new Color(0.14f, 0.16f, 0.20f), 0.55f, 0.55f, 0.003f);
             var gunMidMat = MakeToonMat("M_ToonGunMid", new Color(0.28f, 0.31f, 0.36f), 0.65f, 0.65f, 0.003f);
@@ -389,7 +386,7 @@ namespace DarkWoods.EditorTools
             BuildHammerPrefab(hammerRailMat, hammerHeadMat, hammerStripeMat, hammerLampMat);
 
             // 3. Build Shared Bike Prefab & Red/Blue MonsterData
-            var bikePrefab = BuildSharedBikePrefab(bikeFrameMat, bikeTireMat, bikeSteelMat, bikeBasketMat, bikeSeatMat, bikeLampMat);
+            var bikePrefab = BuildSharedBikePrefab(bikeFrameMat, bikeTireMat, bikeSteelMat, bikeBasketMat, bikeSeatMat);
             var bikeRed = CreateOrUpdateBikeData("Grunt_Bike_Red", "共享单车（红）", 0, bikePrefab);
             var bikeBlue = CreateOrUpdateBikeData("Grunt_Bike_Blue", "共享单车（蓝）", 1, bikePrefab);
 

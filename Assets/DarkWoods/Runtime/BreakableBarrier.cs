@@ -46,16 +46,12 @@ namespace DarkWoods
             hits++;
             if(Remaining==0){
                 SonnySignals.Broken(this);ImpactPrint.DetachUnder(transform);gameObject.SetActive(false);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if(DevShipCore)return true;
-#endif
                 Destroy(gameObject);
             }
             return true;
         }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal bool DevShipCore;
         internal void DevResetCore(){hits=0;gameObject.SetActive(false);}
-#endif
     }
 }

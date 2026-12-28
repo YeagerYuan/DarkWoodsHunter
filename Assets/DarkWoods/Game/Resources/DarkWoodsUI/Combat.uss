@@ -108,6 +108,12 @@ Label { margin: 0; padding: 0; color: rgb(239, 235, 223); }
     text-shadow: 0 1px 5px rgba(8, 8, 7, 0.96);
     padding-bottom: 2px;
 }
+.boss-action {
+    display: none;
+    -unity-text-align: middle-center;
+    margin-top: 4px;
+    white-space: normal;
+}
 .boss-band {
     height: 15px;
     justify-content: center;

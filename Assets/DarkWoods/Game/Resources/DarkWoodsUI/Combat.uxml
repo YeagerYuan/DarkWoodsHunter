@@ -31,6 +31,7 @@
                             <ui:VisualElement name="bossShieldBar" class="bar boss-shield-fill"/>
                         </ui:VisualElement>
                     </ui:VisualElement>
+                    <ui:Label name="bossAction" class="boss-sub boss-action" picking-mode="Ignore"/>
                 </ui:VisualElement>
             </ui:VisualElement>
 
@@ -152,11 +153,11 @@
                         <ui:Label text="调试工具" class="muted sidebar-tag"/>
                         <ui:Button name="traces" text="切换弹道显示"/>
                         <ui:Button name="hitboxes" text="切换碰撞框"/>
-                        <ui:Button name="resetLab" text="重开关卡（P）"/>
+                        <ui:Button name="resetLab" text="重开关卡"/>
                     </ui:VisualElement>
                     <ui:ScrollView name="options" class="options"/>
                 </ui:VisualElement>
-                <ui:Button name="closeSettings" class="outline-button" text="返回游戏（I / Esc）"/>
+                <ui:Button name="closeSettings" class="outline-button" text="返回游戏（Esc）"/>
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

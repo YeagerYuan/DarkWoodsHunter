@@ -140,9 +140,7 @@ namespace DarkWoods
         {
             hero=Hunter.Current;
             if(!hero || hero.gameObject.scene!=gameObject.scene) return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             foreach(var core in 船上核心)if(core)core.DevShipCore=true;
-#endif
             if(hero.TryGetComponent<HunterHUD>(out var hud))hud.JoinPort();
             HypnosTransit.Restore(this,hero);
             RestoreTokens();

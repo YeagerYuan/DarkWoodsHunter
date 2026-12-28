@@ -19,13 +19,18 @@ namespace DarkWoods
 
         void BuildApproach()
         {
-            // Same west approach and clear corridor as the port, in deck coordinates.
-            Shape("登船引桥",PrimitiveType.Cube,transform,new(-27,-.19f,0),new(26,.38f,ApproachHalfWidth*2),Steel,true);
-            for(int sign=-1;sign<=1;sign+=2)
+            // 只在独立关装配港区栈桥。沿用 26 米桥面，封住布景码头方向的断面。
+            var model=Resources.Load<GameObject>("PortGangway");
+            if(model)Instantiate(model,transform,false);
+            void Boundary(string label,Vector3 p,Vector3 size)
             {
-                Shape("引桥安全边",PrimitiveType.Cube,transform,new(-27,.1f,sign*3.94f),new(26,.21f,.14f),Ceramic,true);
-                Shape("引桥识别带",PrimitiveType.Cube,transform,new(-27,.01f,sign*3.55f),new(26,.02f,.11f),new Color(.95f,.59f,.08f));
+                var surface=Shape(label,PrimitiveType.Cube,transform,p,size,Steel,true);
+                if(model)surface.GetComponent<MeshRenderer>().enabled=false;
             }
+            Boundary("登船引桥",new(-27,-.19f,0),new(26,.38f,ApproachHalfWidth*2));
+            for(int sign=-1;sign<=1;sign+=2)
+                Boundary("引桥安全边",new(-27,.1f,sign*3.94f),new(26,.21f,.14f));
+            Boundary("引桥止端",new(-40.04f,.96f,0),new(.60f,2,8.6f));
         }
 
         Vector3 BuoySite(int edge)
@@ -62,6 +67,9 @@ namespace DarkWoods
             StopBeam();
             if(torrents)torrents.Hide();
             ClearRetiringPods();
+            podsWithWater=false;
+            podStage=null;
+            podOrigins.Clear();
             ClearGuards();
             ClearHatchlings();
             foreach(var b in buoys.Keys)if(b)Destroy(b.gameObject);

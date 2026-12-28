@@ -25,6 +25,7 @@ namespace DarkWoods
              (spawnSettings==null || spawnSettings.允许移动 || spawnSettings.允许攻击));
         Transform wheelFront, wheelRear;
         PatrolOptics optics;
+        PowerMillRig mill;
         readonly List<GameObject> eyes=new List<GameObject>();readonly List<float> cooldown=new List<float>{0,0,0};
         readonly List<Monster> summonedGuards=new List<Monster>();
         static readonly RaycastHit[] castHits = new RaycastHit[32];
@@ -54,6 +55,12 @@ namespace DarkWoods
             float stun = spawnSettings != null && spawnSettings.出生僵直覆写 >= 0 ? spawnSettings.出生僵直覆写 : Mathf.Max(0f, data.出生僵直时间);
             spawnStunEnd = AIClock + stun;
             if (data.种类==Family.叹息之柱 && (gameObject.scene.name=="Boss_PillarOfLament" || GetComponentInParent<PortFoundry>()) && BindP15())return;
+            if (data.种类 == Family.叹息之石 && (mill = GetComponentInChildren<PowerMillRig>()))
+            {
+                mill.Bind(data.核心挂点, eyes);
+                RunAI(spawnSettings != null && !spawnSettings.允许攻击 ? PassiveCore() : Pillar());
+                return;
+            }
             var shape=GetComponentsInChildren<Renderer>(true);
             beacon=shape.FirstOrDefault(r=>r.name=="AttackBeacon"||r.name=="WarningStripe");
             shutters=shape.Where(r=>r.name.StartsWith("HydraulicShutter")).Select(r=>r.transform).ToArray();closed=shutters.Select(t=>t.localPosition).ToArray();closedRot=shutters.Select(t=>t.localRotation).ToArray();lifts=new float[closed.Length];opening=new bool[closed.Length];
@@ -64,9 +71,12 @@ namespace DarkWoods
                 if(data.种类==Family.共享单车){
                     wheelFront = transform.Find("WheelFront");
                     wheelRear = transform.Find("WheelRear");
-                    var headlight = transform.Find("头部弱点");
-                    if(headlight) eyes.Add(headlight.gameObject);
-                    else eyes.Add(Effects.Shape("头部弱点",PrimitiveType.Sphere,transform,data.核心挂点.Length>0?data.核心挂点[0]:new Vector3(0,1.02f,.52f),Vector3.one*.28f,Effects.Polar(polarity),true));
+                    var weakPoint = transform.Find("头部弱点");
+                    if (!weakPoint)
+                        weakPoint = CreateBikeWeakPoint(transform, data.核心挂点.Length > 0 ? data.核心挂点[0] : new Vector3(0,1.02f,.52f));
+                    else if (weakPoint.TryGetComponent<Renderer>(out var oldLamp))
+                        oldLamp.enabled = false;
+                    eyes.Add(weakPoint.gameObject);
                     if(!GetComponent<Collider>()){var box=gameObject.AddComponent<BoxCollider>();box.center=new Vector3(0,.62f,0);box.size=new Vector3(.62f,1.18f,1.62f);}
                     SetColor();RunAI(BikeAI());return;
                 }
@@ -109,24 +119,12 @@ namespace DarkWoods
             else if(data.种类==Family.蜂王)RunAI(Queen());else RunAI(Pillar());
         }
         float AIClock =>
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             DevDebugController.AITime;
-#else
-            Time.time;
-#endif
         void RunAI(IEnumerator routine){
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             StartCoroutine(DevRun(routine));
-#else
-            StartCoroutine(routine);
-#endif
         }
         object WaitAI(float seconds){
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             return DevWait(seconds);
-#else
-            return new WaitForSeconds(seconds);
-#endif
         }
         internal Color PolarLight => changing || polarity==2 ? Color.white : Effects.Polar(polarity);
         void SetColor()
@@ -139,6 +137,7 @@ namespace DarkWoods
         }
         void Glow(bool on,int color){
             if(P15)P15.Warn(Effects.Polar(color),on);
+            else if (mill) mill.Warn(on, Effects.Polar(color));
             else visuals.Warn(on,color,Pulsing);
             if(!on && !changing)Signal="";
         }
@@ -220,6 +219,15 @@ namespace DarkWoods
             while (SpawnStunned && health > 0) yield return null;
             if (Signal == "出生僵直") Signal = "";
         }
+        // 道路训练的 B03/B04 和旧单车预制体共用车头判定，不在车筐前绘制弱点球。
+        public static Transform CreateBikeWeakPoint(Transform bike, Vector3 position)
+        {
+            var point = new GameObject("头部弱点", typeof(SphereCollider)).transform;
+            point.SetParent(bike, false);
+            point.localPosition = position;
+            point.localScale = Vector3.one * .28f;
+            return point;
+        }
         IEnumerator BikeAI(){
             yield return WaitSpawnStun();
             while (health > 0)
@@ -288,9 +296,7 @@ namespace DarkWoods
             }
         }
         IEnumerator Change(){
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-if(DevDebugController.ColorLock>=0)yield break;
-#endif
+            if(DevDebugController.ColorLock>=0)yield break;
             if(changing) yield break;
             changing=true;
             Signal="中间态 · 免疫";
@@ -337,11 +343,10 @@ if(DevDebugController.ColorLock>=0)yield break;
         }
         void Update(){
             if(Time.timeScale<=0)return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-if(DevDebugController.FrozenAI)return;
-#endif
+            if(DevDebugController.FrozenAI)return;
 
             if(P15){TurnFurnace();return;}
+            if (mill) mill.Tick(Time.deltaTime);
             if(Major&&opening!=null)for(int i=0;i<shutters.Length;i++){
                 float lift=Mathf.MoveTowards(lifts[i],opening[i]?1:0,Time.deltaTime*4);
                 if(Mathf.Approximately(lift,lifts[i]))continue;lifts[i]=lift;
@@ -566,12 +571,12 @@ if(DevDebugController.FrozenAI)return;
                 Vector3 flatDir=target-p;flatDir.y=0f;
                 if(flatDir.sqrMagnitude<1e-6f){flatDir=transform.forward;flatDir.y=0f;}
                 flatDir=flatDir.sqrMagnitude>1e-6f?flatDir.normalized:Vector3.forward;
-                spawnPos=p+flatDir*.55f;
+                spawnPos = mill ? p + transform.forward * .21f : p + flatDir * .55f;
             }
             else
             {
                 var dir=(target-p).normalized;
-                spawnPos=p+dir*.55f;
+                spawnPos=mill ? p + Vector3.up * .22f : p+dir*.55f;
             }
             if(optics)
             {
@@ -585,7 +590,8 @@ if(DevDebugController.FrozenAI)return;
                         spawnPos=launch;
                 }
             }
-            EnemyBolt.Fire(this,kind,color,spawnPos,target,Mathf.Max(.1f,speed)*BoltSpeedScale,damage*DamageScale,turn);
+            var bolt = EnemyBolt.Fire(this,kind,color,spawnPos,target,Mathf.Max(.1f,speed)*BoltSpeedScale,damage*DamageScale,turn);
+            if (mill && kind == Shot.机械鼠) bolt.PlinthClearance = 1.14f;
         }
         IEnumerator Pillar(){
             yield return WaitSpawnStun();
@@ -630,14 +636,16 @@ if(DevDebugController.FrozenAI)return;
                         if(P15 && threshold)break;
                         if(shot.summon!=null)
                         {
-                            SpawnFurnaceGroup(phase,shot.summon.怪物,shot.summon.数量);
+                            SpawnFurnaceGroup(phase,shot.summon.怪物,shot.summon.数量, inSequence: true);
                             continue;
                         }
                         var e=shot.emitter;
-                        float k=data.种类==Family.叹息之石?.3f:1;
+                        float k=data.种类==Family.叹息之石 && !mill ? .3f : 1;
                         Shoot(e.弹种,shot.color,shot.speed,e.弹种==Shot.机械鼠?22:18,transform.TransformPoint(e.挂点*k),e.转向);
                     }
-                    yield return WaitVolley(phase.休息);
+                    // 末轮休息时转向并开盖，亮眼后的可攻击时间保持完整。
+                    if (mill && loop == groups - 1) yield return PrepareMill(phase.休息);
+                    else yield return WaitVolley(phase.休息);
                     if(P15 && threshold)break;
                 }
                 if(P15 && threshold)continue;
@@ -655,11 +663,8 @@ if(DevDebugController.FrozenAI)return;
         IEnumerator Pulse(bool tower,int index,Phase phase){
             if(!player)yield break;
             if(P15){yield return FurnacePulse(phase.预警,phase.大招扩散速度);yield break;}
-            Pulsing=true;LockedHeight=player.transform.position.y;warningColor=
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-debugPulse>=0?debugPulse:
-#endif
-index==0?Random.Range(0,2):1-warningColor;
+            Pulsing=true;LockedHeight=player.transform.position.y;
+            warningColor=debugPulse>=0?debugPulse:index==0?Random.Range(0,2):1-warningColor;
             float delay=tower?data.共鸣预警[Mathf.Min(2,PhaseIndex)]:phase.预警;
             cue=(tower?"断层共鸣 "+(index+1):"领域冲击")+"  "+(warningColor==0?"红":"蓝")+"  ·  "+(tower?"换层或用同色盾":"面向柱身举同色盾");
             Glow(true,warningColor);var ring=new GameObject("断层共鸣 · 扫层波前");
@@ -674,14 +679,37 @@ index==0?Random.Range(0,2):1-warningColor;
                 yield return null;}
             Destroy(ring.gameObject);Pulsing=false;Glow(false,warningColor);
         }
+        IEnumerator PrepareMill(float rest)
+        {
+            real = Random.Range(0, eyes.Count);
+            float start = AIClock;
+            float turn = Mathf.Min(.65f, rest);
+            while (AIClock < start + rest)
+            {
+                float t = Mathf.InverseLerp(rest - turn, rest, AIClock - start);
+                if (t > 0 && player) mill.Aim(player.transform.position, real, t);
+                yield return null;
+            }
+            mill.Aim(player ? player.transform.position : transform.position, real, 1);
+        }
+
         IEnumerator Open(float seconds){
             if(eyes.Count==0)yield break;
             if(P15){yield return ExposeFurnace(seconds);yield break;}
-            polarity=
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-DevDebugController.ColorLock is 0 or 1?DevDebugController.ColorLock:
-#endif
-Random.Range(0,2);
+            polarity=DevDebugController.ColorLock is 0 or 1?DevDebugController.ColorLock:Random.Range(0,2);
+            if (mill)
+            {
+                if (real < 0) yield return PrepareMill(.65f); // 禁止攻击的主门没有前置齐射。
+                mill.SetEyes(real, Effects.Polar(polarity));
+                Vulnerable = true;
+                cue = "核心暴露 · 瞄准" + (polarity == 0 ? "红" : "蓝") + "色亮眼";
+                yield return WaitAI(seconds);
+                Vulnerable = false;
+                real = -1;
+                mill.SetEyes(-1, Color.black);
+                cue = "";
+                yield break;
+            }
             var indices=new List<int>();
             if(data.种类==Family.叹息之塔){foreach(int tier in Enumerable.Range(0,3).OrderBy(_=>Random.value).Take(PhaseIndex+1))for(int k=0;k<4;k++)if(tier*4+k<eyes.Count)indices.Add(tier*4+k);}
             else indices.AddRange(Enumerable.Range(0,eyes.Count));var barrier=transform.Find("BroodBarrier");if(barrier)barrier.gameObject.SetActive(false);real=indices[Random.Range(0,indices.Count)];Vulnerable=true;threshold=false;
@@ -706,17 +734,14 @@ Random.Range(0,2);
             }
         }
         public bool Hit(Collider hit,int gun,float damage,float multiplier,bool useImpact=false){
-            
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-if(DevDebugController.ColorLock==2)return false;
-#endif
+            if(DevDebugController.ColorLock==2)return false;
             if(health<=0||!data||!hit||FurnacePlaying)return false;
             engaged = true;
             if(P15Final)return FinishFurnace(hit,gun);
             int eye=eyes.FindIndex(e=>e&&hit.transform.IsChildOf(e.transform));bool blade=gun==2;
             if(Major){
                 if(threshold||Pulsing||summoning || (!blade && gun!=polarity))return false;
-                if(eye>=0){if(!Vulnerable||eye!=real||gun!=polarity||(P15&&!hit.enabled))return false;damage*=multiplier*(data.核心伤害/35f);}
+                if(eye>=0){if(!Vulnerable||eye!=real||gun!=polarity||((P15||mill)&&!hit.enabled))return false;damage*=multiplier*(data.核心伤害/35f);}
                 else {if(data.种类==Family.蜂王||data.种类==Family.叹息之塔)return false;damage*=1-Mathf.Clamp01(data.装甲抵抗);}
             }
             else
@@ -761,7 +786,7 @@ if(DevDebugController.ColorLock==2)return false;
             CleanupSummons();
             // 只有实际可拆解的巡逻机改用落地残骸，其他死因和怪物仍走击破配置。
             if(!dummy && Ordinary && !(useImpact && StudioRange.CanWreck(this)))
-                DeathBlast.Play(transform.position + Vector3.up * (IsManta || flyingWorker ? 0 : .7f), false);
+                DeathBlast.Play(transform.position + Vector3.up * (IsManta || flyingWorker ? 0 : mill ? 1.2f : .7f), false);
             if(data.种类==Family.射击敌人)arena.teamKills++;
             gameObject.SetActive(false);
             Destroy(gameObject);

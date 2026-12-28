@@ -4,6 +4,17 @@ namespace DarkWoods
 {
     public partial class Hunter
     {
+        // 只平滑脚下台阶带来的竖直位移。蹲起、跳跃和瞄准沿用原本的镜头。
+        float stepLag, stepSpeed;
+        void FollowStairs(Vector3 delta, bool onFoot)
+        {
+            if(!onFoot || Mathf.Abs(delta.y)>motor.stepOffset+.05f || vertical>0)
+            {
+                stepLag=stepSpeed=0;
+                return;
+            }
+            stepLag=Mathf.SmoothDamp(Mathf.Clamp(stepLag-delta.y,-.36f,.36f),0,ref stepSpeed,.105f);
+        }
         float dashRemaining;
         Vector3 dashDirection, surfaceVelocity;
         SlideSurface currentSurface;

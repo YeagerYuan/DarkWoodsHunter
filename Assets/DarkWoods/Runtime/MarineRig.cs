@@ -19,7 +19,7 @@ namespace DarkWoods
             public Pose[] keys;
         }
         static readonly Dictionary<string,Part[]> library=new();
-        static Material steel;
+        static Material steel, hullSteel;
         sealed class Geometry
         {
             public Part part;
@@ -116,7 +116,9 @@ namespace DarkWoods
         {
             var data=Load(key);
             if(data==null)return null;
-            if(!steel)steel=new Material(Resources.Load<Shader>("AbyssSteel")){name="深海合金"};
+            bool leviathan=key=="LV01";
+            if(leviathan && !hullSteel)hullSteel=new Material(Resources.Load<Shader>("LeviathanHull")){name="利维坦 · 深海钢板"};
+            if(!leviathan && !steel)steel=new Material(Resources.Load<Shader>("AbyssSteel")){name="深海合金"};
             var rig=new GameObject(key+" · 分节装甲").AddComponent<MarineRig>();
             rig.transform.SetParent(parent,false);
             rig.parts=data;
@@ -130,7 +132,7 @@ namespace DarkWoods
                 if(p.name=="02L")rig.Lens=o.transform;
                 o.AddComponent<MeshFilter>().sharedMesh=p.mesh;
                 var mr=o.AddComponent<MeshRenderer>();
-                mr.sharedMaterial=steel;mr.shadowCastingMode=ShadowCastingMode.Off;
+                mr.sharedMaterial=leviathan?hullSteel:steel;mr.shadowCastingMode=ShadowCastingMode.Off;
             }
             rig.Sample(0);
             return rig;

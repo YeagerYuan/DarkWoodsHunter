@@ -48,9 +48,8 @@ namespace DarkWoods
             a.began=Time.time;
             a.duration=Mathf.Clamp(配置.弹飞时间,.18f,2);
             a.destination=a.takeoff-a.direction*13;
-            if(a.mark)a.mark.SetActive(false);
             flying.Add(a);
-            if(Shielded && !a.locked)h.Notice("已弹开　拦截从中枢驶出的标记车才能破盾");
+            if(Shielded && !a.locked)h.Notice("已弹开　拦截从中枢驶出的车才能破盾");
         }
         void PoolFlight(int i)
         {
@@ -87,7 +86,8 @@ namespace DarkWoods
                 if((h.transform.position-Corner(i)).sqrMagnitude<(h.transform.position-Corner(near)).sqrMagnitude)near=i;
             recoveryZone=(near+(Random.value<.5f?1:3))%4;
             Safe=near;
-            Green=Illegal=false;
+            ResetWarning();
+            Green=Illegal=arrivalDue=false;
             until=Time.time+Mathf.Max(.5f,配置.瘫痪秒数);
             ClearTraffic(true);
             if(shell)shell.gameObject.SetActive(false);
@@ -183,48 +183,6 @@ namespace DarkWoods
             arrivals.Sort((a,b)=>a.release.CompareTo(b.release));
         }
         float LeadTime=>Mathf.Min(crossing.绿灯秒数*.34f,PhaseIndex==1?配置.二阶段预警:配置.三阶段预警);
-        public string ApproachCue(Hunter h)
-        {
-            float soon=float.MaxValue;
-            Hazard next=null;
-            foreach(var a in moving)
-            {
-                if(!a.signal)continue;
-                float eta=(Vector3.Dot(a.mark.transform.position-a.root.transform.position,a.direction)-a.box.size.z*.5f-.29f)/a.speed;
-                if(eta<-.24f || eta>=soon)continue;
-                soon=eta;next=a;
-            }
-            if(next==null)return "在双箭头处举同色盾，反弹从中枢驶出的车";
-            var delta=next.mark.transform.position-h.transform.position;delta.y=0;
-            string range=delta.magnitude<1.42f?"已就位":$"距拦截点 {delta.magnitude:F1}m";
-            string action = next.color == 0 ? "按 1+右键举红盾" : "按 2+右键举蓝盾";
-            return $"{(next.color==0?"红车":"蓝车")}  {Mathf.Max(0,soon):F1}s　{range}　{action}";
-        }
-        void RefreshMarker(Hazard a)
-        {
-            if(!a.signal)return;
-            var p=a.mark.transform.position;
-            float z=Vector3.Dot(p-a.root.transform.position,a.direction);
-            if(z < -a.box.size.z*.5f-.4f){a.signal=false;a.mark.SetActive(false);return;}
-            foreach(var prior in moving)
-            {
-                if(prior==a)break;
-                if(prior.signal && (p-prior.mark.transform.position).sqrMagnitude<1){a.mark.SetActive(false);return;}
-            }
-            a.mark.SetActive(true);
-        }
-        void MarkReturn(Hazard a,Vector3 p)
-        {
-            if(!a.mark)
-            {
-                a.mark=new GameObject("反弹车道");
-                a.mark.transform.SetParent(transform,false);
-                var color=Effects.Polar(a.color);
-                DeckPaint.Stamp(a.mark.transform,DeckPaint.Pattern.Return,Vector3.zero,1.15f,1.15f,color);
-            }
-            a.mark.transform.SetPositionAndRotation(p+Vector3.up*.078f,Quaternion.LookRotation(-a.direction));
-            a.signal=true;
-            RefreshMarker(a);
-        }
+
     }
 }

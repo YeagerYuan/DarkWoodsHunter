@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -45,15 +44,25 @@ namespace DarkWoods
             PlayerPrefs.SetString(key,value);PlayerPrefs.Save();
 #endif
         }
+        void Awake()
+        {
+            h=GetComponent<Hunter>();
+            if(!DebugPlay.Enabled)PreparePanel();
+        }
         void Start(){
-            h=GetComponent<Hunter>();ui=gameObject.AddComponent<DevSpawnPopupUI>();ui.Init(this);
+            if(!DebugPlay.Enabled)return;
+            PreparePanel();
+            if(Read(Pref+"remember","0")=="1"){int i=Array.FindIndex(points,p=>PointKey(p)==Read(SceneKey,""));if(i>=0)Teleport(i);}
+            if(Read(Pref+"auto","0")=="1")TogglePopup();
+        }
+        void PreparePanel(){
+            if(ui)return;
+            ui=gameObject.AddComponent<DevSpawnPopupUI>();ui.Init(this);
             points=Here<DevSpawnPoint>().OrderBy(p=>p.sortOrder).ThenBy(p=>p.spawnId,StringComparer.Ordinal).ToArray();
             if(points.Length==0){
                 var start=h.arena.objects.FirstOrDefault(o=>o && o.类型==Role.出生点);
                 if(start){var marker=start.gameObject.AddComponent<DevSpawnPoint>();marker.spawnId="entry";marker.spawnLabel="玩家入口";points=new[]{marker};}
             }
-            if(Read(Pref+"remember","0")=="1"){int i=Array.FindIndex(points,p=>PointKey(p)==Read(SceneKey,""));if(i>=0)Teleport(i);}
-            if(Read(Pref+"auto","0")=="1")TogglePopup();
         }
         internal T[] Here<T>() where T:Component => FindObjectsByType<T>(FindObjectsSortMode.None).Where(o=>o.gameObject.scene==gameObject.scene).ToArray();
         string PointKey(DevSpawnPoint p){if(!string.IsNullOrWhiteSpace(p.spawnId) && points.Count(x=>x.spawnId==p.spawnId)==1)return p.spawnId;string path="";for(var t=p.transform;t;t=t.parent)path="/"+t.GetSiblingIndex()+":"+t.name+path;return p.spawnId+path;}
@@ -63,7 +72,7 @@ namespace DarkWoods
         internal void Teleport(int i){
             if(i<0 || i>=Count || !points[i] || h.StoryLocked)return;
             selected=i;var p=points[i];SetFlight(false);h.DevPosition(p.transform.position,p.transform.eulerAngles.y,true);
-            if(Read(Pref+"remember","0")=="1")Write(SceneKey,PointKey(p));
+            if(DebugPlay.Enabled && Read(Pref+"remember","0")=="1")Write(SceneKey,PointKey(p));
             HarbourMapUI.ForceClose();
             ui.SetOpen(false);h.tuning=h.bag=h.wheel=h.guard=false;h.Lock(true);
         }
@@ -100,7 +109,7 @@ namespace DarkWoods
         }
         void Step(int delta){int i=Array.IndexOf(scales,Time.timeScale);Scale(scales[Mathf.Clamp((i<0?3:i)+delta,0,4)]);}
         internal bool InputTick(){
-            if(!h || !ui)return false;
+            if(!DebugPlay.Enabled || !h || !ui)return false;
             if(h.tuning)return false;
             var k=Keyboard.current;if(k==null)return Popup;
             if(k.tKey.wasPressedThisFrame){if(!Popup && h.wheel){h.wheel=false;h.selectedKit=null;}TogglePopup();return true;}
@@ -126,21 +135,27 @@ namespace DarkWoods
         }
         float nextRead;
         internal void BuildPage(int page,VisualElement area,Action refresh){
+            string Shortcut(string name,string key)=>DebugPlay.Enabled ? name+" "+key : name;
             void Button(string name,Action action)=>area.Add(new Button(()=>{action();refresh();}){text=name,focusable=false});
             void Check(string name,bool state,Action<bool> action){var t=new Toggle(name){value=state};t.RegisterValueChangedCallback(e=>action(e.newValue));area.Add(t);}
             void Slide(string name,float lo,float hi,float value,Action<float> action){var s=new Slider(name,lo,hi){value=value,showInputField=true};s.RegisterValueChangedCallback(e=>action(e.newValue));area.Add(s);}
             if(page==5)BuildEncounterPage(area);
             else if(page==1){
-                area.Add(new Label("生存与动作"));Check("无敌 F6",God,v=>God=v);Check("无限体力",endurance,v=>endurance=v);Check("无限装备区备弹",Ammo,v=>Ammo=v);Check("立即切枪",FastDraw,v=>FastDraw=v);
+                area.Add(new Label("生存与动作"));Check(Shortcut("无敌","F6"),God,v=>God=v);Check("无限体力",endurance,v=>endurance=v);Check("无限装备区备弹",Ammo,v=>Ammo=v);Check("立即切枪",FastDraw,v=>FastDraw=v);
                 Button("自扣 40 HP",()=>h.health=Mathf.Max(1,h.health-40));Button("回满生命和体力",()=>{h.health=h.balance.生命上限;h.stamina=h.balance.体力上限;});
                 Button("填满装备区",()=>{h.pack.Add(Item.急救包,1,true,true);h.pack.Add(Item.红弹,60,true,true);h.pack.Add(Item.蓝弹,60,true,true);for(int i=0;i<h.pack.StorageStart;i++)h.pack.Add((Item)(i%2),60,true,true);});
                 Button("领取无限弹药装置",()=>h.pack.Add(Item.无限弹药装置,1,true,true));
                 Button("领取跳跃型装置",()=>h.Notice(h.pack.Add(Item.跳跃型装置,1,true,true)>0?"跳跃型装置已放入装备区":"装备区空间不足"));
                 Button("仓储区刷急救包",()=>h.Notice(h.pack.Add(Item.急救包,1,false,true)>0?"已放入仓储区":"仓储区空间不足"));
             }else if(page==3){
-                Check("穿墙飞行 V",Flying,SetFlight);Slide("飞行速度 m/s",7,42,speed,v=>speed=v);Slide("Shift 加速倍率",1,6,boost,v=>boost=v);
-                Button("落回地面",Land);Check("准星测距 / 高度",measure,v=>measure=v);Check("NavMesh 覆盖",nav,SetNav);Check("触发器 / 空气墙线框",wire,SetWire);Button("打开当前门禁 F5",Gate);
-                area.Add(new Label("出生点"));Check("进关自动弹出传送列表",Read(Pref+"auto","0")=="1",v=>Write(Pref+"auto",v?"1":"0"));Check("记住上次出生点",Read(Pref+"remember","0")=="1",v=>Write(Pref+"remember",v?"1":"0"));
+                Check(Shortcut("穿墙飞行","V"),Flying,SetFlight);Slide("飞行速度 m/s",7,42,speed,v=>speed=v);Slide("Shift 加速倍率",1,6,boost,v=>boost=v);
+                Button("落回地面",Land);Check("准星测距 / 高度",measure,v=>measure=v);Check("NavMesh 覆盖",nav,SetNav);Check("触发器 / 空气墙线框",wire,SetWire);Button(Shortcut("打开当前门禁","F5"),Gate);
+                area.Add(new Label("出生点"));
+                if(DebugPlay.Enabled)
+                {
+                    Check("进关自动弹出传送列表",Read(Pref+"auto","0")=="1",v=>Write(Pref+"auto",v?"1":"0"));
+                    Check("记住上次出生点",Read(Pref+"remember","0")=="1",v=>Write(Pref+"remember",v?"1":"0"));
+                }
                 for(int i=0;i<Count;i++){int n=i;Button(Label(i),()=>Teleport(n));}
             }else if(page==4){
                 var modes=new List<string>{"正常轮转","强制全红","强制全蓝","强制中间态（免疫）"};var list=new DropdownField("怪物极性",modes,ColorLock+1);list.RegisterValueChangedCallback(e=>ColorLock=modes.IndexOf(e.newValue)-1);area.Add(list);
@@ -149,10 +164,9 @@ namespace DarkWoods
                     if(boss.P15)Button("阶段 "+(boss.data.阶段.Length+1)+" · 炉顶核心",()=>boss.DevPillar(boss.data.阶段.Length,-1));
                     string[] skills={"机械鼠","升空追踪弹","红色逻辑强力场","蓝色逻辑强力场","暴露亮眼"};for(int i=0;i<skills.Length;i++){int s=i;Button(skills[i],()=>boss.DevPillar(-1,s));}}
                 else if(!BuildWhalePhases(area))area.Add(new Label("当前场上没有叹息之柱"));
-                Button("清场 F7",ClearRoom);Check("冻结 AI F8",FrozenAI,v=>{if(v!=FrozenAI)Freeze();});foreach(float s in scales)Button("时间 ×"+s,()=>Scale(s));
-                Check("性能监控",performance,v=>performance=v);Check("隐藏战斗 HUD F10",HideHud,v=>HideHud=v);
+                Button(Shortcut("清场","F7"),ClearRoom);Check(Shortcut("冻结 AI","F8"),FrozenAI,v=>{if(v!=FrozenAI)Freeze();});foreach(float s in scales)Button("时间 ×"+s,()=>Scale(s));
+                Check("性能监控",performance,v=>performance=v);Check(Shortcut("隐藏战斗 HUD","F10"),HideHud,v=>HideHud=v);
             }
         }
     }
 }
-#endif

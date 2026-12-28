@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System.Linq;
 using UnityEngine;
 
@@ -32,6 +31,7 @@ namespace DarkWoods
 
     public partial class MonsterGate
     {
+        internal bool DevRunning=>IsPrimary && started && !cleared;
         internal void DevWithdraw()
         {
             if(!IsPrimary || cleared || !started)return;
@@ -211,4 +211,3 @@ namespace DarkWoods
         }
     }
 }
-#endif

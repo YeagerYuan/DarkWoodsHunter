@@ -378,11 +378,8 @@ namespace DarkWoods
             root.Q<Button>("traces").clicked += () => { h.showTraces = !h.showTraces; BuildOptions(); };
             root.Q<Button>("hitboxes").clicked += () => { h.showHitboxes = !h.showHitboxes; BuildOptions(); };
             root.Q<Button>("resetLab").clicked += () => h.ReloadCurrentScene();
-            string[] pages = { "极性与护盾", "玩家与枪感", "巡逻机器人与弹幕", "关卡与刷怪" };
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            pages = pages.Concat(new[] { "极性与 Boss 调试", "关卡调试器" }).ToArray();
+            string[] pages = { "极性与护盾", "玩家与枪感", "巡逻机器人与弹幕", "关卡与刷怪", "极性与 Boss 调试", "关卡调试器" };
             tab = 5;
-#endif
             for (int i = 0; i < pages.Length; i++)
             {
                 int page = i;
@@ -411,8 +408,6 @@ namespace DarkWoods
         {
             CloseSettingsPopups();
             var area = root.Q<ScrollView>("options"); area.Clear();
-            var sidebar = root.Q("tabs")?.parent;
-            Show(sidebar, !h.PrologueSafeSettings);
             void Number(string name, float lo, float hi, float current, Action<float> set)
             {
                 var s = new Slider(lo, hi) { value = current, label = $"{name}  {current:0.##}" };
@@ -420,27 +415,13 @@ namespace DarkWoods
                 area.Add(s);
             }
             void ActionButton(string name, Action act) => area.Add(new Button(act) { text = name, focusable = false });
-            if (h.PrologueSafeSettings)
-            {
-                area.Add(new Label("基础偏好设置"));
-                Number("视角灵敏度", .1f, 4, h.sensitivity, v => { h.sensitivity = v; PlayerPrefs.SetFloat("DarkWoods.Mouse", v); PlayerPrefs.Save(); });
-                ActionButton("视角模式（快捷键 C）：" + (h.ThirdPersonPreview ? "第三人称预览" : "第一人称"), () => { h.SetThirdPersonPreview(!h.ThirdPersonPreview); BuildOptions(); });
-                var tip = new Label("序章期间仅显示基础偏好设置。");
-                tip.AddToClassList("muted");
-                tip.style.whiteSpace = WhiteSpace.Normal;
-                tip.style.marginTop = 14;
-                area.Add(tip);
-                return;
-            }
             root.Q<Button>("traces").text = "弹道显示  " + (h.showTraces ? "开" : "关");
             root.Q<Button>("hitboxes").text = "碰撞框  " + (h.showHitboxes ? "开" : "关");
             for (int i = 0; i < root.Q("tabs").childCount; i++) root.Q("tabs")[i].EnableInClassList("selected", i == tab);
             if (tab == 1 && h.CanOpenFraming)
-                ActionButton(h.HasOrchidView ? "第一人称取景  ·  调整手模与角度  U" : "战斗刀  ·  手模与动画方案  U", h.OpenFraming);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                ActionButton((h.HasOrchidView ? "第一人称取景  ·  调整手模与角度" : "战斗刀  ·  手模与动画方案") + (DebugPlay.Enabled ? "  U" : ""), h.OpenFraming);
             if (h.dev) h.dev.BuildPage(tab, area, BuildOptions);
             if (tab >= 4) return;
-#endif
             var b = h.balance;
             if (tab == 0)
             {
@@ -472,7 +453,7 @@ namespace DarkWoods
                         area.Add(picker);
                     }
                 }
-                ActionButton("视角模式（快捷键 C）：" + (h.ThirdPersonPreview ? "第三人称预览" : "第一人称"), () => { h.SetThirdPersonPreview(!h.ThirdPersonPreview); BuildOptions(); });
+                ActionButton((DebugPlay.Enabled ? "视角模式（快捷键 C）：" : "视角模式：") + (h.ThirdPersonPreview ? "第三人称预览" : "第一人称"), () => { h.SetThirdPersonPreview(!h.ThirdPersonPreview); BuildOptions(); });
                 Number("视角灵敏度", .1f, 4, h.sensitivity, v => { h.sensitivity = v; PlayerPrefs.SetFloat("DarkWoods.Mouse", v); PlayerPrefs.Save(); });
                 Number("玩家生命上限", 50, 500, b.生命上限, v => { b.生命上限 = v; h.health = Mathf.Min(h.health, v); });
                 Number("共享体力上限", 50, 500, b.体力上限, v => { b.体力上限 = v; h.stamina = Mathf.Min(h.stamina, v); });
@@ -505,9 +486,6 @@ namespace DarkWoods
                         ActionButton("静止木桩", () => h.arena.SetMode(2));
                     }
                 }
-#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
-                if (h.Prologue && PlayerPrefs.GetInt(PortUnlocked) == 0) return;
-#endif
                 Number("背景音乐", 0, 1, BattleScore.Volume, v => BattleScore.Volume = v);
                 var credits = new Label(BattleScore.Credit);
                 credits.style.whiteSpace = WhiteSpace.Normal;

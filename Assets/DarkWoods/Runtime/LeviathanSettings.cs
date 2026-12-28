@@ -31,7 +31,11 @@ namespace DarkWoods
         public bool 首圈锁定玩家=true;
         [Min(.1f)] public float 水柱预警=2, 水柱持续=.7f, 水柱半径=2.3f, 水柱高度=11;
         [Min(0)] public float 水柱伤害=24, 水柱间隔=.5f;
-        [Header("海面浮标 · 蓝色数量不超过总数")]
+        [Header("海面孵化仓 · 蓝色数量不超过总数")]
+        [Tooltip("末波水柱开始预警时升仓。喷发与拦截各自计时，两者都结束后才开始鲸鱼上浮。")]
+        public bool 水柱与孵化仓同时出现;
+        [Tooltip("米/秒。蓝白仓浮出后沿所在舷水平往返，0 为静止。")]
+        [Min(0)] public float 孵化仓移动速度;
         [Range(1,80)] public int 浮标总数=16;
         [Range(0,40)] public int 蓝光数量=4;
         [Min(.1f)] public float 浮标半径=1.15f, 蓝标生命=1, 浮出时间=1, 拦截时间=6;

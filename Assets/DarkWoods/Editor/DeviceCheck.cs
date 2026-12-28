@@ -38,6 +38,7 @@ namespace DarkWoods.EditorTools
             SessionState.SetString(Key, scene);
             EditorSceneManager.playModeStartScene =
                 AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/DarkWoods/Game/Scenes/" + scene + ".unity");
+            DebugPlay.Enable();
             EditorApplication.delayCall += EditorApplication.EnterPlaymode;
         }
 
@@ -162,6 +163,39 @@ namespace DarkWoods.EditorTools
             Check(molecule.gameObject.activeInHierarchy && Quaternion.Angle(hatch.localRotation,Quaternion.identity)<.5f,"closed after leaving");
         }
 
+        // 普通截图会先截断 HDR 异常值。反射命中时检查泛光之前的画面。
+        static void CheckWhaleHdr(Camera cam)
+        {
+            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
+            const int width=960, height=540;
+            var cameraData=cam.GetUniversalAdditionalCameraData();
+            bool post=cameraData.renderPostProcessing;
+            var previous=cam.targetTexture;
+            var active=RenderTexture.active;
+            var target=RenderTexture.GetTemporary(width,height,24,RenderTextureFormat.ARGBFloat,RenderTextureReadWrite.Linear);
+            var frameData=new Texture2D(width,height,TextureFormat.RGBAFloat,false,true);
+            try
+            {
+                cameraData.renderPostProcessing=false;
+                cam.targetTexture=target;
+                cam.Render();
+                RenderTexture.active=target;
+                frameData.ReadPixels(new Rect(0,0,width,height),0,0,false);
+                int invalid=0;
+                foreach(var c in frameData.GetRawTextureData<Color>())
+                    if(!float.IsFinite(c.r) || !float.IsFinite(c.g) || !float.IsFinite(c.b))invalid++;
+                Check(invalid==0,$"whale reflection HDR, non-finite pixels={invalid}");
+            }
+            finally
+            {
+                cam.targetTexture=previous;
+                cameraData.renderPostProcessing=post;
+                RenderTexture.active=active;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(frameData);
+            }
+        }
+
         static IEnumerator StormCheck()
         {
             var dev=Hero.GetComponent<DevDebugController>();
@@ -174,7 +208,14 @@ namespace DarkWoods.EditorTools
             Check(source && !source.gameObject.activeSelf && source.Find("主甲板").GetComponent<MeshRenderer>().sharedMaterial==
                   deck.mainDeck.GetComponent<MeshRenderer>().sharedMaterial,"port hull material preserved");
             var supplies=deck.GetComponentsInChildren<ArenaObject>();
-            Check(supplies.Length>0 && supplies.All(x=>Hero.arena.objects.Contains(x)),"synchronized supplies registered");
+            var template=Resources.Load<LeviathanDeck>(LeviathanDeck.ResourceName);
+            // 甲板物资由独立关手动布设，空甲板也要与作者保存的配置一致。
+            Check(template && supplies.Length==template.GetComponentsInChildren<ArenaObject>().Length &&
+                supplies.All(x=>Hero.arena.objects.Contains(x)),"synchronized supplies registered");
+            var ship=deck.transform.GetComponentsInChildren<Transform>().Single(t=>t.name=="港区运输船");
+            Check(ship.Find("主甲板").GetComponent<MeshRenderer>().enabled &&
+                ship.Find("主甲板").GetComponent<MeshRenderer>().sharedMaterial==source.Find("主甲板").GetComponent<MeshRenderer>().sharedMaterial &&
+                !deck.mainDeck.GetComponent<MeshRenderer>().enabled && !ship.GetComponentInChildren<Collider>(),"port visuals and synchronized collision");
             var sky=RenderSettings.skybox;
             var fog=RenderSettings.fogColor;
             var sun=RenderSettings.sun;
@@ -190,6 +231,9 @@ namespace DarkWoods.EditorTools
             for(int i=0;i<10;i++)yield return null;
             var w=Object.FindFirstObjectByType<Leviathan>();
             Check(w && w.PhaseIndex==2 && w.CurrentPhase.跨船跃击 && w.配置==LeviathanEditor.Shared,"phase three direct from port test");
+            // 首次登船有入场演出，等镜头归还再驱动测试阶段，以免中断异步建模和风暴过渡。
+            while(w.State==Leviathan.Stage.入场)yield return null;
+            Check(w.PhaseIndex==2 && w.transform.Find("独眼鲸") && w.transform.Find("利维坦 · 海上风暴"),"arrival finished on requested phase");
             Hero.enabled=false;
             Hero.GetComponent<CharacterController>().enabled=false;
             Hero.transform.position=w.transform.TransformPoint(-4,.12f,1);
@@ -248,6 +292,7 @@ namespace DarkWoods.EditorTools
                 Check(pct<=60 ? Hero.health<before && w.Shield==shield : Hero.health==before && w.Shield<shield,
                     "threshold "+pct+"% hp="+Hero.health+" shield="+w.Shield);
             }
+            CheckWhaleHdr(cam);
             var battle=(VisualElement)typeof(HunterHUD).GetField("battle",Private).GetValue(Hero.GetComponent<HunterHUD>());
             for(int i=0;i<6;i++)yield return null;
             var bar=battle.Q("bossShieldBar");
@@ -378,7 +423,7 @@ namespace DarkWoods.EditorTools
             Check(white && !white.enabled && white.transform.position.y<whiteHeight && white.gameObject.activeInHierarchy,"untouched white sinks visibly without collider");
             for(int i=0;i<30;i++)yield return null;
             Check(!white && units.Count==7 && !Object.FindFirstObjectByType<DeathBlast>(), "hatching does not count as death");
-            typeof(Monster).GetMethod("ApplyHealthDamage",Private).Invoke(units[0],new object[]{100000f});
+            typeof(Monster).GetMethod("ApplyHealthDamage",Private).Invoke(units[0],new object[]{100000f,false});
             blast=Object.FindFirstObjectByType<DeathBlast>();
             Check(Matches(blast,bank.普通怪),"ordinary enemy blast selection");
             Check(bank.sounds.Length==10 && bank.sheets.Length==10 && bank.sounds.Distinct().Count()==10 &&
@@ -405,7 +450,7 @@ namespace DarkWoods.EditorTools
                 sample.data.种类=family;
                 sample.health=1;
                 sample.dummy=dummy;
-                typeof(Monster).GetMethod("ApplyHealthDamage",Private).Invoke(sample,new object[]{2f});
+                typeof(Monster).GetMethod("ApplyHealthDamage",Private).Invoke(sample,new object[]{2f,false});
                 Object.Destroy(sample.data);
             }
             Lethal(Family.工蜂,true);

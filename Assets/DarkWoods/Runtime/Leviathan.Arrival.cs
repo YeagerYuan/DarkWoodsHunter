@@ -33,7 +33,7 @@ namespace DarkWoods
         {
             var jet=Resources.LoadAsync<Texture2D>("JetFoam");
             var foam=Resources.LoadAsync<Texture2D>("PlungeFoam");
-            var steel=Resources.LoadAsync<Shader>("AbyssSteel");
+            var steel=Resources.LoadAsync<Shader>("LeviathanHull");
             var sky=Resources.LoadAsync<Shader>("DarkWoodsVFX/LeviathanStormSky");
             if(!MarineRig.Ready("LV01") && rigWarmup!=null)yield return rigWarmup;
             yield return jet;

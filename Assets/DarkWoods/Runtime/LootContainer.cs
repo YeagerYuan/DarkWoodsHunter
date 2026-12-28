@@ -45,6 +45,14 @@ namespace DarkWoods
         }
 
         Quaternion openedPose;
+        bool supplyLid;
+        internal void BindSupplyLid(Transform hinge)
+        {
+            箱盖=hinge;
+            supplyLid=true;
+            openedPose=Quaternion.AngleAxis(开盖角度,Vector3.right);
+            if(Opened && !Opening)hinge.localRotation=openedPose;
+        }
 
         // 奖励生成会预填库存。只有玩家搜索或恢复已开快照时才改变外观。
         internal void OpenLid(bool animate)
@@ -69,12 +77,20 @@ namespace DarkWoods
         {
             Opening=true;
             float seconds=Mathf.Max(.2f,开盖秒数);
+            if(supplyLid)seconds*=1.55f;
             for(float t=0;t<1;t+=Time.deltaTime/seconds)
             {
                 // 先脱扣，再加速翻盖，碰到限位后回落约两度。
                 float u=Mathf.Clamp01(t/.82f);
                 float progress=u*u*(3-2*u)*1.024f;
                 if(t>.82f)progress=Mathf.SmoothStep(1.024f,1,(t-.82f)/.18f);
+                if(supplyLid)
+                {
+                    // 机械扣释放，重盖抬起，阻尼器在行程末端缓冲。
+                    if(t<.13f)progress=.036f*Mathf.SmoothStep(0,1,t/.13f);
+                    else if(t<.84f)progress=Mathf.SmoothStep(.036f,1.035f,(t-.13f)/.71f);
+                    else progress=Mathf.SmoothStep(1.035f,1,(t-.84f)/.16f);
+                }
                 箱盖.localRotation=Quaternion.SlerpUnclamped(closed,open,progress);
                 yield return null;
             }

@@ -25,7 +25,7 @@ namespace DarkWoods
         bool FramingInput()
         {
             var keys = Keyboard.current;
-            bool toggle = keys != null && keys.uKey.wasPressedThisFrame;
+            bool toggle = DebugPlay.Enabled && keys != null && keys.uKey.wasPressedThisFrame;
             if (framingPanel != null)
             {
                 if (health <= 0 || !CanOpenFraming || toggle || (keys != null && keys.escapeKey.wasPressedThisFrame))
@@ -50,10 +50,8 @@ namespace DarkWoods
         {
             if (framingPanel != null || !CanOpenFraming || health <= 0 || bag || wheel || map || cinematic || HarbourWorld.Loading) return;
             if (TrafficNexus.Instance && TrafficNexus.Instance.Active) { Notice("首领战中无法打开取景面板"); return; }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (dev && dev.Popup) return;
-            if (dev && dev.Flying) { Notice("请先按 V 退出自由飞行"); return; }
-#endif
+            if (dev && dev.Flying) { Notice(DebugPlay.Enabled ? "请先按 V 退出自由飞行" : "请先在调试面板关闭穿墙飞行"); return; }
             tuning = guard = false;
             reloadEnd = 0;
             healStart = -100;

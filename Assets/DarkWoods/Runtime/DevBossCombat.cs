@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System.Linq;
 using UnityEngine;
 namespace DarkWoods
@@ -32,10 +31,10 @@ namespace DarkWoods
         internal void DevStart(Hunter player)
         {
             if(Active)End(false);
-            marker.完成=false;Cleared=false;ApproachOpen=true;
+            if(marker)marker.完成=false;
+            Cleared=false;ApproachOpen=true;
             机体.gameObject.SetActive(true);
-            var p=Corner(0);
-            player.DevPosition(p,Quaternion.LookRotation(Origin-p).eulerAngles.y,true);
+            player.DevPosition(Corner(StartCorner),StartHeading.eulerAngles.y,true);
             Begin(player);
         }
         internal void DevAdvance()
@@ -111,6 +110,18 @@ namespace DarkWoods
         }
     }
 
+    public sealed partial class Leviathan
+    {
+        internal void DevFinish()
+        {
+            ResetAttacks();
+            RestoreWeather();
+            Life=Shield=0;
+            changingPhase=false;
+            Enter(Stage.击破,0);
+        }
+    }
+
     public partial class DevDebugController
     {
         internal int ActiveFight=>District && District.DevFighting ? 0 :
@@ -162,4 +173,3 @@ namespace DarkWoods
         }
     }
 }
-#endif

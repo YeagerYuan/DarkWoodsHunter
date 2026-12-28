@@ -14,7 +14,7 @@ namespace DarkWoods
         public float Shield { get; private set; }
         public bool Alive => Life>0 || changingPhase;
         public string Cue => State switch {
-            Stage.水圈 or Stage.喷发 or Stage.间隔 => "避开甲板水柱",
+            Stage.水圈 or Stage.喷发 or Stage.间隔 => podStage.HasValue ? "避开水柱，蓝枪击破蓝仓" : "避开甲板水柱",
             Stage.浮出 or Stage.拦截 => "蓝枪击破蓝仓，避开白仓",
             Stage.预警 or Stage.激光 => Sweeping ? "跟随圆阵举蓝盾，瞄准独眼" : "进入蓝线举蓝盾，瞄准独眼",
             Stage.僵直 => "红枪攻击独眼",
@@ -24,7 +24,6 @@ namespace DarkWoods
 
         static readonly Color Blue=new(.025f,.38f,1);
         static readonly Color Steel=new(.23f,.32f,.38f);
-        static readonly Color Ceramic=new(.68f,.76f,.79f);
         MarineRig body;
         float pose, divePose;
         Transform whale;
@@ -41,7 +40,7 @@ namespace DarkWoods
         LeviathanStorm storm;
         internal Collider BridgeWall;
         readonly RaycastHit[] reflectedHits=new RaycastHit[8];
-        float SeaLevel=>PortDeck?-1.54f:-2.88f;
+        internal float SeaLevel=>PortDeck?-1.54f:-2.88f;
         float left, duration, lane, nextHit, side;
         int wave;
         bool sprayed;
@@ -66,9 +65,14 @@ namespace DarkWoods
             if(!配置 || 配置.Count==0 || !白模材质){enabled=false;return;}
             if(PortDeck && showArrival){StartArrival();return;}
             if(!PortDeck)Player.eye.backgroundColor=RenderSettings.fogColor;
-            if(!PortDeck)BuildApproach();
+            if(!PortDeck)
+            {
+                foreach(var root in gameObject.scene.GetRootGameObjects())
+                    if(root.name=="运输船 · P2 白盒")LeviathanDeck.Dress(root.transform);
+                BuildApproach();
+            }
             BuildWhale();
-            if(PortDeck)storm=LeviathanStorm.StartFor(this);
+            storm=LeviathanStorm.StartFor(this);
             beamArt=new WhaleBeam(transform);
             WarmDeck();
             BeginPhase(startPhase);
@@ -151,6 +155,8 @@ namespace DarkWoods
             PrepareWaterWarnings(sites);
             torrents.Prepare(marks,PortDeck,C,WaterRadius);
             Enter(Stage.水圈,C.水柱预警);
+            podsWithWater=C.水柱与孵化仓同时出现 && wave>=C.水柱波数;
+            if(podsWithWater)BeginPods();
         }
         RaycastHit[] deckHits=new RaycastHit[12];
         float DeckTop(float x,float z)
@@ -233,6 +239,13 @@ namespace DarkWoods
         }
         void Surface()
         {
+            BeginPods();
+            Enter(Stage.浮出,podLeft);
+        }
+        void BeginPods()
+        {
+            podStage=Stage.浮出;
+            podLeft=C.浮出时间;
             int blue=Mathf.Min(C.蓝光数量,C.浮标总数);
             for(int i=0;i<C.浮标总数;i++)
             {
@@ -257,11 +270,13 @@ namespace DarkWoods
                 }
                 buoys.Add(target,live?C.蓝标生命:0);
                 heights[target]=surface.y;
+                podOrigins[target]=surface.z;
             }
-            Enter(Stage.浮出,C.浮出时间);
         }
-        void Launch()
+        void FinishPods()
         {
+            podStage=null;
+            podOrigins.Clear();
             hatchlings.RemoveAll(m=>!m || m.health<=0);
             foreach(var b in buoys)
             {
@@ -271,6 +286,10 @@ namespace DarkWoods
                 Destroy(b.Key.gameObject);
             }
             buoys.Clear();heights.Clear();incubators.Clear();
+        }
+        void Launch()
+        {
+            if(podStage.HasValue)FinishPods();
             PrepareRoute();
             whale.rotation=Quaternion.LookRotation(transform.right*side);
             whale.position=Head-Vector3.up*Depth;
@@ -457,15 +476,14 @@ namespace DarkWoods
             if(State==Stage.入场){TickArrival();return;}
             if(!Player || Player.health<=0 || Player.Reconstructing || Time.deltaTime<=0)return;
             if(State==Stage.击破){TickReturns(Time.deltaTime);return;}
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if(DevDebugController.FrozenAI)return;
-#endif
             if(Player.transform.position.y < -2) { Player.Hit(99999,-1,Shot.近战,Vector3.up); return; }
             float dt=Time.deltaTime;
             left-=dt;
             TickFoam(dt);
             TickReturns(dt);
             TickRetiringPods(dt);
+            if(podStage.HasValue)TickPods(dt);
             switch(State)
             {
                 case Stage.护卫:
@@ -488,24 +506,15 @@ namespace DarkWoods
                         Enter(Stage.间隔,C.水柱间隔);
                     }
                     break;
-                case Stage.间隔: if(left<=0){if(wave<C.水柱波数)MarkDeck();else Surface();}break;
-                case Stage.浮出:
-                    foreach(var b in buoys.Keys)
-                    {
-                        var p=b.transform.localPosition;
-                        p.y=Mathf.SmoothStep(-6,heights[b],Progress);
-                        b.transform.localPosition=p;
-                    }
-                    if(left<=0)Enter(Stage.拦截,C.拦截时间);
+                case Stage.间隔:
+                    if(left>0)break;
+                    if(wave<C.水柱波数)MarkDeck();
+                    else if(!podsWithWater)Surface();
+                    else ContinueAfterWater();
                     break;
+                case Stage.浮出:
                 case Stage.拦截:
-                    // 蓝仓到期才孵化，展开期间可以打断。
-                    if (incubators.Count > 0 && left < 1 && Phase.CanSummon(C.孵化怪物))
-                    {
-                        float t = 1 - Mathf.Clamp01(left / Mathf.Clamp(duration, .001f, 1));
-                        foreach (var pod in incubators.Values) pod.Frame(1 + 29 * t);
-                    }
-                    if(left<=0)Launch();
+                    ContinueAfterWater();
                     break;
                 case Stage.上浮:
                 case Stage.预警:

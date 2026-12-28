@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -60,4 +59,3 @@ namespace DarkWoods
         public void Status(string text) { status.text = text; }
     }
 }
-#endif

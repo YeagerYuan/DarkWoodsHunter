@@ -246,9 +246,7 @@ namespace DarkWoods
                 if(!transform.parent || progress<=0)return;
                 returning=true;
             }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (DevDebugController.FrozenAI) return;
-#endif
             if (!passenger || passenger.transform != h.transform) passenger = h.GetComponent<CharacterController>();
             if (!passenger || !passenger.enabled) return;
             Vector3 local = h.transform.position - Deck.position;

@@ -89,7 +89,7 @@ namespace DarkWoods
             Runner().StartCoroutine(runner.EnterRoutine(entrance, h));
         }
 
-        // 战斗关卡里按 P：放弃并返回灰潮港。
+        // 在特殊区域选择重开关卡时，放弃本次战斗并返回灰潮港。
         public static bool TryAbandon()
         {
             if (!Active || !runner || runner.returning) return false;

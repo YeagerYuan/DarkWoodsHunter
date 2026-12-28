@@ -100,9 +100,7 @@ namespace DarkWoods
         void LateUpdate()
         {
             if(!owner)return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if(DevDebugController.FrozenAI)return;
-#endif
             UpdateLight();
             angle=Mathf.MoveTowards(angle,owner.Changing?闭合角度:0f,Time.deltaTime*288f);
             左滑盖.localRotation=Quaternion.Euler(0,angle,0);

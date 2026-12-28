@@ -24,7 +24,7 @@ namespace DarkWoods
         public bool Cleared => Action == Move.沉眠 && elapsed >= 3;
         public float Progress => Mathf.Clamp01(elapsed / Mathf.Max(.01f,duration));
         public float Shield => (locks[0]/单环耐久 + locks[1]/单环耐久 + (echo ? 1 : 0)) / (Phase==1 ? 2 : 3);
-        public string Title => Phase==1 ? "尼克斯  ·  Ⅰ  封存" : Phase==2 ? "尼克斯  ·  Ⅱ  回声" : "尼克斯  ·  Ⅲ  永夜";
+        public string Title => "尼克斯";
         static string Hue(int i) => i==0 ? "红" : "蓝";
         static string Key(int i) => i==0 ? "红枪 1" : "蓝枪 2";
         public string Hint
@@ -41,7 +41,7 @@ namespace DarkWoods
                         Hue(signal)+"盾反射（体力≥"+Mathf.RoundToInt(反射体力比例*100)+"%）或"+Key(signal)+"打断亮眼";
                     case Move.潮汐: return "双重过载　·　进白色通道，准备换边";
                     case Move.露核: return "射击张开的咽喉　·　"+Key(signal)+"  "+Mathf.CeilToInt(Mathf.Max(0,duration-elapsed))+" 秒";
-                    case Move.蜕甲: return Phase==1 ? "下一阶段　·　用同色盾反射回声或击破亮眼" : "最后一层　·　注意连击与换色";
+                    case Move.蜕甲: return Phase==1 ? "用同色盾反射回声或击破亮眼" : "注意连击与换色";
                     case Move.沉眠: return "封存解除　·　尼克斯已离线";
                 }
                 if(locks[0]+locks[1]<=0) return "准备回声反射　·　松开护盾恢复体力";
@@ -147,6 +147,13 @@ namespace DarkWoods
             }
             else Paint();
         }
+        internal void DevFinish()
+        {
+            if(Action==Move.沉眠)return;
+            Life=0;
+            Enter(Move.沉眠,3.4f);
+            elapsed=3;
+        }
         void Expose()
         {
             pending=false;signal=coreColor;
@@ -168,9 +175,7 @@ namespace DarkWoods
                 return;
             }
             if(hero.cinematic || hero.StoryLocked || hero.tuning || HarbourWorld.Loading)return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if(DevDebugController.FrozenAI)return;
-#endif
             if(dead){dead=false;ResetBattle();}
             if(!saved){hero.SaveSupplies();saved=true;}
             float dt=Time.deltaTime;

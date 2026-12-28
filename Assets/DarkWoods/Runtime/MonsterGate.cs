@@ -69,10 +69,8 @@ namespace DarkWoods
         public MonsterGate 主门;
         public bool 通关自动开门, 等待外部达成;
         public Transform 战区中心;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         [Tooltip("可选。调试时传送到此处并沿标记朝向开战。留空时在战区内寻找可站立的地面。")]
         public Transform 调试落点;
-#endif
         public event Action<MonsterGate> Completed;
         public bool IsPrimary => 角色 == GateRole.主门;
         public MonsterGate Primary => IsPrimary ? this :
@@ -541,9 +539,7 @@ namespace DarkWoods
         void TickSpawnQueues()
         {
             if (!arena || spawnQueues.Count == 0) return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (DevDebugController.FrozenAI) return;
-#endif
             float dt = Time.deltaTime;
             float configuredClear = Mathf.Max(.5f, 同点让位距离);
             float maxWait = Mathf.Max(.5f, 同点最长等待);

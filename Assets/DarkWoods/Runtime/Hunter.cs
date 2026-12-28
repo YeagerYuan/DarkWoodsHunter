@@ -97,7 +97,6 @@ namespace DarkWoods
         internal void SettleOnPlatform() { if (vertical > 0f) vertical = -1f; }
         internal float BodyCenterHeight => motor ? motor.height * .5f : .9f;
         internal float RecoilSpread => recoil * 95f;
-        internal bool PrologueSafeSettings { get; private set; }
         internal void ShowFeedback(string text, Color tint) => Feedback(text, tint);
         internal void RecordDeflect(Vector3 point, string msg)
         {
@@ -198,9 +197,7 @@ namespace DarkWoods
         public void Kill(string reason = null)
         {
             if (health <= 0 || Reconstructing) return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (dev && dev.God) return;
-#endif
             if (!string.IsNullOrEmpty(reason)) Feedback(reason, new Color(1f, .18f, .08f));
             health = 0; BeginRecovery();
             Sound("S_Hit");
@@ -214,7 +211,7 @@ namespace DarkWoods
             flightEnd = Time.time + Mathf.Max(.05f, duration);
             ResetSlide();
         }
-        float respawnAt = -1f, restartConfirmUntil = -10f, coyoteUntil, jumpBufferUntil, lowStaminaNoticeAt;
+        float respawnAt = -1f, coyoteUntil, jumpBufferUntil, lowStaminaNoticeAt;
         internal float BaseFov = 77f;
         public void ReloadCurrentScene()
         {
@@ -269,6 +266,7 @@ namespace DarkWoods
             feedback = ""; feedbackTime = attackTime = defenseTime = -100f;
             confirmed = critical = absorbed = false;
             pitch = checkpoint.HasValue ? 0 : EntryPitch;
+            stepLag = stepSpeed = 0;
             crouch = slideLean = recoil = vertical = stagger = broken = reloadEnd = slideReady = 0;
             equipEnd = equipStart = sampleNextShot = inspecting = dashRemaining = coyoteUntil = jumpBufferUntil = slideCoyoteUntil = slideBufferUntil = 0;
             System.Array.Clear(slotNextShot, 0, slotNextShot.Length);
@@ -386,10 +384,7 @@ namespace DarkWoods
             SetView();Lock(true);
             body = gameObject.AddComponent<HunterBody>();
             body.Bind(this);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            dev=gameObject.AddComponent<DevDebugController>();
-            dev.Ammo=InStudio;
-#endif
+            if (DebugPlay.Enabled) AttachDebugControls();
 
         }
         void OnDestroy(){EndRecovery();bayonet.Release();if(Current==this)Current=null;if(balance)Destroy(balance);if(controls){controls.Disable();Destroy(controls);}RestoreFlight();}
@@ -492,13 +487,9 @@ namespace DarkWoods
             slot=i;Draw();
         }
         void Draw(){
-            SyncGuns();reloadEnd=0;guard=false;equipStart=Time.time;equipEnd=equipStart+
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-((dev && dev.FastDraw)?0:Weapon.draw);
-#else
-Weapon.draw;
-#endif
-if(outgoing){Destroy(outgoing.gameObject);outgoing=null;}
+            SyncGuns();reloadEnd=0;guard=false;equipStart=Time.time;
+            equipEnd=equipStart+((dev && dev.FastDraw)?0:Weapon.draw);
+            if(outgoing){Destroy(outgoing.gameObject);outgoing=null;}
             if(slot==2)LowerForKnife();
             SetView();
             if(slot==2)WeaponSound("S_KnifeDraw");
@@ -550,21 +541,9 @@ if(outgoing){Destroy(outgoing.gameObject);outgoing=null;}
         Vector2 Look(){var action=A("Look");return action.ReadValue<Vector2>()*(action.activeControl?.device is Gamepad?Time.unscaledDeltaTime*1700:1);}
         void Actions(){
             var mouse=Mouse.current;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-if(dev && dev.InputTick()){guard=false;return;}
-#endif
+            if(dev && dev.InputTick()){guard=false;return;}
 
             if(cinematic||HarbourWorld.Loading){guard=false;return;}
-            if(A("Restart").WasPressedThisFrame()){
-                if((arena.TryGetComponent<PortDistrict>(out var district) && district.LockedFight) || (TrafficNexus.Instance && TrafficNexus.Instance.Active))return;
-                if(HypnosTransit.TryLeave() || SpecialZoneSession.TryAbandon())return;
-                if((InHarbour || Prologue) && Time.unscaledTime>restartConfirmUntil){
-                    restartConfirmUntil=Time.unscaledTime+2.5f;
-                    Notice(Prologue ? "再按一次 P 重开新手教程关" : "再按一次 P 重置灰潮港场景");
-                    return;
-                }
-                ReloadCurrentScene();return;
-            }
             if(health<=0)return;
             if(map){CancelModalActions();return;}
             if(arena.IsPolarity&&A("Pack").WasPressedThisFrame()){bag=!bag;tuning=wheel=false;if(bag){CancelModalActions();selectedKit=null;}Lock(!bag);}
@@ -572,7 +551,7 @@ if(dev && dev.InputTick()){guard=false;return;}
             if (!bag) Searching = null;
             if (bag && Searching && A("Use").WasPressedThisFrame()) { bag=false; Searching=null; Lock(true); return; }
             if(bag||tuning){SyncGuns();Scope=0;guard=false;return;}CheckEquippedWeapon();
-            if(Keyboard.current!=null && Keyboard.current.cKey.wasPressedThisFrame && !wheel) SetThirdPersonPreview(!ThirdPersonPreview);
+            if(DebugPlay.Enabled && Keyboard.current!=null && Keyboard.current.cKey.wasPressedThisFrame && !wheel) SetThirdPersonPreview(!ThirdPersonPreview);
             if(arena.IsPolarity&&A("Wheel").WasPressedThisFrame()){
                 if(Healing){Feedback("正在急救中（右键可取消）",new Color(1f,.76f,.32f));}
                 else{wheel=true;Scope=0;Lock(false);selectedKit=null;GetComponent<HunterHUD>().BeginWheel();}
@@ -608,12 +587,15 @@ if(dev && dev.InputTick()){guard=false;return;}
                 if(interactF && !door && !computer && !signalDoor && !aimedLoot && !bayonet.UsesCharacter)inspecting=Time.time+1.4f;
                 if(A("Guard").WasPressedThisFrame()&&Time.time>=equipEnd){if(slot==1){suppressed=!suppressed;equipEnd=Time.time+1.1f;equipStart=Time.time;WeaponSound("S_Draw");}else if(slot==2)Fire(true);}
             }
-            if(A("NextWave").WasPressedThisFrame()&&arena.IsPolarity)arena.NextWave();if(A("Reload").WasPressedThisFrame())Reload();if(
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-!(dev && dev.Flying) &&
-#endif
-aimedLoot){aimedLoot.Use(this);if(bag)return;}
-            if(A("Mode1").WasPressedThisFrame())arena.SetMode(0);if(A("Mode2").WasPressedThisFrame())arena.SetMode(1);if(A("Mode3").WasPressedThisFrame())arena.SetMode(2);
+            if(DebugPlay.Enabled && A("NextWave").WasPressedThisFrame()&&arena.IsPolarity)arena.NextWave();
+            if(A("Reload").WasPressedThisFrame())Reload();
+            if(!(dev && dev.Flying) && aimedLoot){aimedLoot.Use(this);if(bag)return;}
+            if(DebugPlay.Enabled)
+            {
+                if(A("Mode1").WasPressedThisFrame())arena.SetMode(0);
+                if(A("Mode2").WasPressedThisFrame())arena.SetMode(1);
+                if(A("Mode3").WasPressedThisFrame())arena.SetMode(2);
+            }
             bool guardPressed = A("Guard").WasPressedThisFrame();
             bool wasHealing = Healing;
             if(wasHealing && guardPressed)CancelHeal();
@@ -929,9 +911,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
                 float cost=shot==Shot.领域?70:shot==Shot.直线?balance.直线弹消耗:balance.追踪弹消耗;
                 bool match=shot==Shot.直线||shot==Shot.空中追踪||slot==color;bool enough=stamina>=cost;
                 stamina=match?Mathf.Max(0,stamina-cost):0;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if(dev && dev.InfiniteStamina)stamina=balance.体力上限;
-#endif
                 if(stamina<=0){broken=Time.time+balance.破盾时长;guard=false;}
                 if(match&&(shot!=Shot.领域||enough)){blocks++;absorbed=true;
                     Feedback(Broken?"护盾耗尽":"已格挡",defenseColor);
@@ -943,9 +923,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
                 :guarding&&!front&&shot!=Shot.近战?"侧面受击（护盾仅防正面）"
                 :"玩家受击";
             Feedback(hitFeedback,defenseColor);
-            #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if(dev && dev.God)return;
-#endif
             health=Mathf.Max(0,health-damage);if(Healing&&damage>balance.打断伤害)CancelHeal();
             if(shot==Shot.领域){stamina=0;guard=false;stagger=Time.time+1.5f;broken=Time.time+balance.破盾时长;Scope=0;if(wheel){wheel=false;selectedKit=null;if(!Frozen)Lock(true);}}
             Sound("S_Hit");if(health==0)BeginRecovery();
@@ -993,11 +971,8 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
                 }
             }
             if(!motor)return;
-            if(!editingView && !Frozen
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-&& !(dev && dev.Popup)
-#endif
-) Move(); else { ResetSlide(); LocalMoveVelocity = Vector3.zero; }
+            if(!editingView && !Frozen && !(dev && dev.Popup)) Move();
+            else { ResetSlide(); LocalMoveVelocity = Vector3.zero; }
             recoil=Mathf.MoveTowards(recoil,0,Time.deltaTime*.3f);
             float lift=equipEnd>Time.time?Mathf.Clamp01((equipEnd-Time.time)/Mathf.Max(.02f,equipEnd-equipStart)):0;
             if(outgoing){
@@ -1039,7 +1014,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
         {
             if (!ThirdPersonPreview || Scope > 0)
             {
-                eye.transform.localPosition = Vector3.up * (motor.height - .14f);
+                eye.transform.localPosition = Vector3.up * (motor.height - .14f + stepLag);
                 eye.transform.localRotation = Quaternion.Euler(pitch - recoil * 24, 0, HasStudioWeapon ? 0 : -3f * slideLean);
                 return;
             }
@@ -1070,9 +1045,7 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             eye.transform.localRotation = aimRot;
         }
         public void Launch(ArenaObject target,float time,float height){
-            #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if(dev && dev.Flying)return;
-#endif
             RestoreFlight();vertical=Mathf.Sqrt(2*18*Mathf.Max(.5f,height));Jumped?.Invoke();FieldSound("Jump",.75f);if(!target)return;
             var diff=target.transform.position-transform.position;time=Mathf.Max(time,new Vector2(diff.x,diff.z).magnitude/11.5f,Mathf.Sqrt(2*Mathf.Abs(diff.y)/18)+.48f);
             launchFrom=transform.position;flightTarget=target.transform.position+Vector3.up*.025f;flightStart=Time.time;flightTime=time;flight=new Vector3(diff.x,0,diff.z)/time;vertical=diff.y/time+9*time;flightEnd=Time.time+time;landing=target;
@@ -1111,9 +1084,11 @@ aimedLoot){aimedLoot.Use(this);if(bag)return;}
             return slideDirection * Mathf.Lerp(balance.滑铲初速,endSpeed,Mathf.SmoothStep(0,1,t));
         }
         void Move(){
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-if(dev && dev.Flying){ResetSlide();if(!wheel)dev.Fly(A("Move").ReadValue<Vector2>(),A("Jump").IsPressed(),A("Crouch").IsPressed(),A("Sprint").IsPressed());return;}
-#endif
+            if(dev && dev.Flying){
+                ResetSlide();
+                if(!wheel)dev.Fly(A("Move").ReadValue<Vector2>(),A("Jump").IsPressed(),A("Crouch").IsPressed(),A("Sprint").IsPressed());
+                return;
+            }
 
             var axis=wheel?Vector2.zero:A("Move").ReadValue<Vector2>();
             var wish=transform.TransformDirection(new Vector3(axis.x,0,axis.y).normalized);
@@ -1265,6 +1240,7 @@ if(dev && dev.Flying){ResetSlide();if(!wheel)dev.Fly(A("Move").ReadValue<Vector2
             if (wasDashing && (collisions & CollisionFlags.Sides) != 0) dashRemaining = 0;
             if (!wasDashing && !onSurface) FollowStepDown(grounded,velocity);
             Vector3 frameDelta = transform.position - before;
+            if(Prologue)FollowStairs(frameDelta, grounded && Grounded && !onSurface && !wasDashing && !Sliding);
             MovementAudio(frameDelta, vertical <= 0 && (motor.isGrounded || (collisions & CollisionFlags.Below) != 0),
                 axis.sqrMagnitude > .01f, sprint, duck, wasDashing || Sliding || onSurface);
             LocalMoveVelocity = Time.deltaTime > 1e-4f ? transform.InverseTransformDirection(frameDelta / Time.deltaTime) : Vector3.zero;

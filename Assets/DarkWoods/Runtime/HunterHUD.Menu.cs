@@ -40,9 +40,7 @@ namespace DarkWoods
                 return true;
             }
             if (!esc || h.bag || h.wheel || h.map || h.tuning || (modal && modalCancel != null)) return false;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (h.dev && h.dev.Popup) return false;
-#endif
             OpenPlayerMenu();
             return true;
         }

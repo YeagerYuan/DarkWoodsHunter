@@ -285,7 +285,7 @@ namespace DarkWoods.EditorTools
                 var n=TrafficNexus.Instance;Check(n,"Nexus");
                 Place(n.transform.position+new Vector3(0,.28f,-42));for(int i=0;i<9;i++)yield return null;
                 Place(n.transform.position+new Vector3(-14,.28f,-19));for(int i=0;i<36;i++)yield return null;
-                Check(n.Active,"T20 triggered");Companion("P3");
+                Check(n.Active && n.Safe==3 && n.Target==0,"T20 triggered, 4 to 1");Companion("P3");
                 CaptureFrame("CornerSW",new Vector3(-43,5,166));
                 CaptureFrame("CornerSE",new Vector3(45,5,167));
                 var t20=n.机体.GetComponentsInChildren<Transform>(true).Single(t=>t.name=="T20");
@@ -306,7 +306,7 @@ namespace DarkWoods.EditorTools
                     var lens=n.灯面[side].灯[1].bounds.center;
                     CaptureFrame("P3_"+side,lens);
                 }
-                Place(n.Corner(0));
+                Place(n.Corner(3));
                 for(int f=0;f<1200&&n.Active&&!n.Green;f++)yield return null;
                 Check(n.Active&&n.Green&&spill.Select((l,i)=>Vector3.Distance(l.transform.localPosition,states[i])).All(d=>d>.2f),"T20 warning changes to crossing signals");
                 var road=Vector3.Lerp(n.Corner(n.Safe),n.Corner(n.Target),.42f);

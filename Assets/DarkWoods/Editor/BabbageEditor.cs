@@ -245,7 +245,7 @@ namespace DarkWoods.EditorTools
                             SetGuard(step,GuardChoices(step,out _).Find(m=>m && m.种类==Family.工蜂));
                             sequence.isExpanded=step.isExpanded=true;
                         }
-                        EditorGUILayout.HelpBox("序列中的召唤按延迟和并行设置执行，共用本阶段召唤点。首领继续攻击，阶段结束时清除剩余召唤物。",MessageType.None);
+                        EditorGUILayout.HelpBox("序列召唤按延迟和并行设置执行，最多同时存活 2 只，超出部分跳过。只限制战中召唤，不限制开场护卫。首领继续攻击，转阶段时清场。",MessageType.None);
                         EditorGUILayout.LabelField("阶段开场技能 · 召唤护卫",EditorStyles.boldLabel);
                         EditorGUILayout.HelpBox("清单留空即关闭。每阶段只召唤一次，清完护卫后恢复转动与攻击。按点位顺序分配，多出的怪物在各点附近分散。无点位时沿炉体周围布置。",MessageType.None);
                         DrawGuards(phase.FindPropertyRelative("开场召唤"));

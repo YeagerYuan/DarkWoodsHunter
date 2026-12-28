@@ -141,15 +141,6 @@
           "initialStateCheck": false
         },
         {
-          "name": "Restart",
-          "type": "Button",
-          "id": "d52642c8-281c-535b-9853-81c4a48616eb",
-          "expectedControlType": "Button",
-          "processors": "",
-          "interactions": "",
-          "initialStateCheck": false
-        },
-        {
           "name": "NextWave",
           "type": "Button",
           "id": "991092d7-9b8a-5075-863d-5544776d5f61",
@@ -585,17 +576,6 @@
           "processors": "",
           "groups": "",
           "action": "Debug",
-          "isComposite": false,
-          "isPartOfComposite": false
-        },
-        {
-          "name": "",
-          "id": "dffa5218-e670-582f-8b67-c3d966e84229",
-          "path": "<Keyboard>/p",
-          "interactions": "",
-          "processors": "",
-          "groups": "",
-          "action": "Restart",
           "isComposite": false,
           "isPartOfComposite": false
         },

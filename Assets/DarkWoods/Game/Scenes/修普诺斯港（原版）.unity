@@ -777170,6 +777170,14 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 137213924}
     - target: {fileID: 8855822912865923982, guid: 802a9008e0296be4bb09bd573f4d7067, type: 3}
+      propertyPath: "\u6CE2\u6B21.Array.data[2].\u602A\u7269\u6E05\u5355.Array.data[2].\u5C40\u90E8\u504F\u79FB.x"
+      value: -2.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 8855822912865923982, guid: 802a9008e0296be4bb09bd573f4d7067, type: 3}
+      propertyPath: "\u6CE2\u6B21.Array.data[2].\u602A\u7269\u6E05\u5355.Array.data[2].\u5C40\u90E8\u504F\u79FB.y"
+      value: -1.32
+      objectReference: {fileID: 0}
+    - target: {fileID: 8855822912865923982, guid: 802a9008e0296be4bb09bd573f4d7067, type: 3}
       propertyPath: "\u6CE2\u6B21.Array.data[2].\u602A\u7269\u6E05\u5355.Array.data[2].\u5F39\u901F\u500D\u7387"
       value: 1
       objectReference: {fileID: 0}

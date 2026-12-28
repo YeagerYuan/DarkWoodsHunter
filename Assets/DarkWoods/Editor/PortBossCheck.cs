@@ -48,6 +48,7 @@ namespace DarkWoods.EditorTools
             {
                 if(EditorApplication.timeSinceStartup<earliest || EditorApplication.isCompiling || EditorApplication.isUpdating)return;
                 EditorApplication.update-=StartWhenReady;
+                DebugPlay.Enable();
                 EditorApplication.EnterPlaymode();
             }
             EditorApplication.update+=StartWhenReady;
@@ -116,7 +117,19 @@ namespace DarkWoods.EditorTools
                 InputSystem.onAfterUpdate+=Forward;
                 for(int i=0;i<10 && axis<.9f;i++)yield return null;
                 Require(axis>.9f && !H.Frozen,$"W reaches live movement controls axis={axis} enabled={move.enabled} frozen={H.Frozen}");
-                for(int i=0;i<300 && !nexus.Active && Vector3.Distance(start,H.transform.position)<36;i++)yield return null;
+                var beforeEntry=H.transform.position;
+                for(int i=0;i<300 && !nexus.Active && Vector3.Distance(start,H.transform.position)<36;i++)
+                {
+                    beforeEntry=H.transform.position;
+                    yield return null;
+                }
+                var entry=H.transform.position;
+                float speed=Mathf.Max(2f,H.balance.持枪走跑蹲.x);
+                float preparation=Mathf.Max(.5f,nexus.配置.首次准备秒数)+Vector3.Distance(entry,nexus.Corner(3))/speed;
+                Require(nexus.Active && !nexus.Green && nexus.Safe==3 && nexus.Target==0 &&
+                    Vector3.Distance(entry,beforeEntry)<speed*Time.maximumDeltaTime+.5f &&
+                    Mathf.Abs(nexus.Remaining-preparation)<.5f,
+                    $"street starts in place, 4 to 1, preparation {nexus.Remaining:F2}/{preparation:F2}s");
             }
             finally
             {
@@ -154,11 +167,16 @@ namespace DarkWoods.EditorTools
             float restored=H.health;
             foreach(var step in WalkToNexus(nexus,3))yield return step;
             Require(district.路口==nexus && district.中枢奖励.战区中心==nexus.transform,"district and P3 reward point at the same boss");
-            for(int i=0;i<6;i++)yield return null;
-            var title=battle.Q<Label>("bossTitle").text;
-            Require(title.Contains("交通中枢") && !title.Contains("%") && !title.Contains("生命") &&
-                battle.Q("bossShieldWrap").resolvedStyle.display==DisplayStyle.None &&
-                !GameObject.Find("利维坦 · 海上风暴"),"traffic boss keeps its own HUD and weather");
+            // UI Toolkit 的样式在布局更新后才可读，冷启动时等待实际就绪。
+            var heading=battle.Q<Label>("bossTitle");
+            var shield=battle.Q("bossShieldWrap");
+            for(int i=0;i<60 && (i<6 || heading.text!="赫尔墨斯" ||
+                shield.resolvedStyle.display!=DisplayStyle.None);i++)yield return null;
+            var title=heading.text;
+            Require(title=="赫尔墨斯" && battle.Q<Label>("bossSub").text=="神使" &&
+                battle.Q<Label>("bossAction").text.Contains("区") &&
+                shield.resolvedStyle.display==DisplayStyle.None && !GameObject.Find("利维坦 · 海上风暴"),
+                $"traffic boss keeps its own HUD and weather (title={title}, shield={shield.resolvedStyle.display})");
             Require(initial==5000 && H.balance.生命上限==5000 && restored==5000 && Mathf.Approximately(bar,50),
                 $"test HP {initial}, half bar {bar}%, upload restores {restored}");
             LeviathanCheck.CaptureFrame(H.eye,"TerminalActive");
@@ -263,7 +281,8 @@ namespace DarkWoods.EditorTools
                 var battle=(VisualElement)typeof(HunterHUD).GetField("battle",Private).GetValue(hud);
                 double refreshDeadline=EditorApplication.timeSinceStartup+2;
                 while(!battle.Q<Label>("bossTitle").text.Contains("利维坦") && EditorApplication.timeSinceStartup<refreshDeadline)yield return null;
-                Require(battle.Q("bossLife")!=null && battle.Q<Label>("bossTitle").text.Contains("利维坦") &&
+                Require(battle.Q("bossLife")!=null && battle.Q<Label>("bossTitle").text=="利维坦" &&
+                    battle.Q<Label>("bossSub").text=="这片海域的支配者" &&
                     !battle.Q<Label>("bossTitle").text.Contains("/") && !battle.Q<Label>("bossTitle").text.Contains("%"),"no numeric boss health");
                 Require(battle.Q("bossShieldWrap").resolvedStyle.display!=DisplayStyle.None && battle.Q("bossShieldBar").style.width.value.value>99,"blue shield visible");
                 Require(battle.Q("healTrack")==null && battle.Q("healBar")==null && battle.Q("bossCue")==null &&

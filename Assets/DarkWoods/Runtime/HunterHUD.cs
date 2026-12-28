@@ -86,6 +86,7 @@ namespace DarkWoods
             closeBagBtn.focusable = false;
             closeBagBtn.clicked += () => { h.bag = false; h.Lock(true); ClearFocus(); };
             var closeSettingsBtn = root.Q<Button>("closeSettings");
+            if (DebugPlay.Enabled) closeSettingsBtn.text = "返回游戏（I / Esc）";
             closeSettingsBtn.focusable = false;
             closeSettingsBtn.clicked += () => { h.tuning = false; ClearFocus(); };
             foreach (var btnName in new[] { "archive", "traces", "hitboxes", "resetLab" })
@@ -199,10 +200,8 @@ namespace DarkWoods
                     Show(battle, false); Show(bag, false); Show(wheel, false);
                     if (wasBag) { EndDrag(); wasBag = false; }
                     settings.BringToFront(); Show(settings, true);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
                     if (modal || CanSkipDialogue) tab = 5;
                     if (tab == 5) root.Q<ScrollView>("options").scrollOffset = Vector2.zero;
-#endif
                     if (studioHud != null)
                     {
                         Show(studioHud, false);
@@ -227,10 +226,7 @@ namespace DarkWoods
             // 首次翻盖时搜格已经开始，开盖完成后再显示物资界面。
             Show(bag, h.bag && (!h.Searching || !h.Searching.Opening));
             Show(settings, h.tuning); Show(wheel, h.wheel);
-            bool visible = true;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            visible = !(h.dev && (h.dev.HideHud || h.dev.Popup));
-#endif
+            bool visible = !(h.dev && (h.dev.HideHud || h.dev.Popup));
             if (studioHud != null) UpdateStudioHUD(visible);
             else Show(battle, visible && !h.bag && !h.tuning && !h.wheel && !h.map);
             if (h.bag && !wasBag) { packNotice = ""; RefreshPack(); }
@@ -281,6 +277,7 @@ namespace DarkWoods
 
             Show(root.Q("boss"), showBoss);
             Show(bossShieldWrap, false);
+            Show(root.Q("bossAction"), nyx || nexusActive);
 
             // 修普诺斯港不分配任务。交通中枢的战斗信息由首领栏显示。
             bool showEncounter = !h.portHUD && !h.Prologue &&
@@ -296,7 +293,8 @@ namespace DarkWoods
             if (nyx)
             {
                 Write("bossTitle", nyx.Title);
-                Write("bossSub", nyx.Hint);
+                Write("bossSub", "名为人类之梦的守护者");
+                Write("bossAction", nyx.Hint);
                 UpdateBossTrack(nyx.GetInstanceID() + nyx.Phase, nyx.Life / nyx.每阶段核心生命);
                 Show(bossShieldWrap, nyx.Shield > .001f);
                 Bar("bossShieldBar", nyx.Shield);
@@ -304,10 +302,7 @@ namespace DarkWoods
             else if (whale)
             {
                 Write("bossTitle", "利维坦");
-                string sub = whale.Alive
-                    ? (whale.配置.Count > 1 ? whale.CurrentPhase.阶段名 : "外海巨构守卫")
-                    : "已击破";
-                Write("bossSub", sub);
+                Write("bossSub", "这片海域的支配者");
                 UpdateBossTrack(whale.GetInstanceID(), whale.Life / Mathf.Max(1f, whale.CurrentPhase.核心生命));
                 float shieldFrac = whale.Alive && whale.CurrentPhase.破盾所需累计反射秒数 > 0.01f
                     ? Mathf.Clamp01(whale.Shield / whale.CurrentPhase.破盾所需累计反射秒数)
@@ -325,7 +320,7 @@ namespace DarkWoods
                 else
                 {
                     Write("bossTitle", boss.data.名称);
-                    Write("bossSub", boss.StageTitle);
+                    Write("bossSub", "");
                 }
                 UpdateBossTrack(boss.GetInstanceID(), boss.StageHP / Mathf.Max(1f, boss.StageMax));
             }

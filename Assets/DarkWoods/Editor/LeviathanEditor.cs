@@ -59,6 +59,32 @@ namespace DarkWoods.EditorTools
             if(index<0)EditorGUILayout.HelpBox("此原型不可孵化，请选择小怪。",MessageType.Warning);
             else EditorGUILayout.HelpBox("未击破的蓝仓及被任意枪击中的白仓各孵化一只，鲸鱼继续出招。飞行蝠鲼从球位起飞，其余原型落在同侧甲板。激光结束或破盾时，小怪停火并返回海里。",MessageType.Info);
         }
+        // 只保存激光持续时间。旧配置、复制阶段、撤销和跨船飞行都沿用同一套计时。
+        internal static float SweepSpeed(SerializedProperty phase) =>
+            2 * phase.FindPropertyRelative("扫射半程").floatValue /
+            Mathf.Max(.1f, phase.FindPropertyRelative("激光持续").floatValue);
+
+        internal static void SetSweepSpeed(SerializedProperty phase, float speed)
+        {
+            if (!float.IsFinite(speed) || speed <= 0) return;
+            float seconds = 2 * phase.FindPropertyRelative("扫射半程").floatValue / speed;
+            if (float.IsFinite(seconds)) phase.FindPropertyRelative("激光持续").floatValue = Mathf.Max(.1f, seconds);
+        }
+
+        static void DrawSweep(SerializedProperty phase, SerializedProperty half)
+        {
+            float speed = SweepSpeed(phase);
+            EditorGUI.BeginChangeCheck();
+            EditorGUILayout.PropertyField(half);
+            if (EditorGUI.EndChangeCheck()) SetSweepSpeed(phase, speed);
+
+            EditorGUI.BeginChangeCheck();
+            float value = EditorGUILayout.DelayedFloatField(new GUIContent("激光移动速度（米/秒）",
+                "接光圆阵沿甲板移动的速度。请输入正数。修改扫射半程会保持速度，修改持续时间会重新计算速度。"), SweepSpeed(phase));
+            if (EditorGUI.EndChangeCheck()) SetSweepSpeed(phase, value);
+            EditorGUILayout.PropertyField(phase.FindPropertyRelative("激光持续"), new GUIContent("激光持续（秒）"));
+        }
+
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
@@ -116,6 +142,12 @@ namespace DarkWoods.EditorTools
                     if(iter.name is "阶段名" or "开场召唤" or "召唤点")continue;
                     bool sweep=phase.FindPropertyRelative("跃起扫射").boolValue;
                     if(iter.name=="孵化怪物"){HatchChoice(iter);continue;}
+                    if(iter.name=="孵化仓移动速度")
+                    {
+                        EditorGUILayout.PropertyField(iter,new GUIContent("孵化仓移动速度（米/秒）",iter.tooltip));
+                        iter.floatValue=Mathf.Max(0,iter.floatValue);
+                        continue;
+                    }
                     if(iter.name is "水柱覆盖率" or "反射体力门槛")
                     {
                         EditorGUILayout.PropertyField(iter,new GUIContent(iter.displayName+"（%）",iter.tooltip));
@@ -124,7 +156,8 @@ namespace DarkWoods.EditorTools
                     bool crossing=sweep && phase.FindPropertyRelative("跨船跃击").boolValue;
                     if(!crossing && iter.name=="跨船纵向偏移" || crossing && iter.name=="鲸体游动半程")continue;
                     if(!sweep && iter.name is ("跨船跃击" or "扫射半程" or "跃起高度" or "鲸体游动半程" or "落点半径"))continue;
-                    if(sweep && iter.name=="预警线最大纵向偏移")continue;
+                    if(sweep && iter.name is ("预警线最大纵向偏移" or "激光持续"))continue;
+                    if(sweep && iter.name=="扫射半程"){DrawSweep(phase,iter);continue;}
                     if(sweep && iter.name=="破盾僵直")
                         EditorGUILayout.PropertyField(iter,new GUIContent("核心暴露时间","破盾后沿原轨迹走完剩余行程，期间可以用红枪击中独眼。"));
                     else EditorGUILayout.PropertyField(iter,true);
@@ -136,10 +169,12 @@ namespace DarkWoods.EditorTools
                     EditorGUILayout.HelpBox("跨船时独眼持续对准圆阵，鲸首离中线控制起落距离，跃起高度控制抛物线顶点。破盾后沿原轨迹飞向对侧入海。",MessageType.Info);
                 float seconds=phase.FindPropertyRelative("激光持续").floatValue;
                 float distance=2*phase.FindPropertyRelative("扫射半程").floatValue;
-                float speed=distance/Mathf.Max(.1f,seconds);
+                float speed=SweepSpeed(phase);
                 float radius=phase.FindPropertyRelative("落点半径").floatValue;
-                float stationary=Mathf.Min(seconds,2*radius/Mathf.Max(.01f,speed));
-                EditorGUILayout.HelpBox($"每轮随机方向。落点半径决定接光范围，激光宽度决定光束粗细。甲板行程 {distance:0.##} 米，速度 {speed:0.##} 米/秒。原地接光每轮最多约 {stationary:0.##} 秒。",MessageType.Info);
+                float stationary=Mathf.Min(seconds,2*radius/speed);
+                var player=library ? library.玩家 : null;
+                string reference=player ? $"全局持枪举盾步速 {player.持枪走跑蹲.x*player.举盾移速系数:0.###} 米/秒。" : "";
+                EditorGUILayout.HelpBox($"{reference}圆阵每轮随机选方向，沿甲板移动 {distance:0.##} 米。原地接光每轮最多约 {stationary:0.##} 秒。落点半径决定接光范围，激光宽度决定光束粗细。",MessageType.Info);
             }
             serializedObject.ApplyModifiedProperties();
         }

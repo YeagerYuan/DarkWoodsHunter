@@ -23,6 +23,7 @@ namespace DarkWoods
         BattleScore replyScore;
         AudioSource voice;
         AudioClip phrase;
+        Label skipSentence;
         string lastText;
         float untilSpeech, restoreScale, acceptAt, opened, deferAirSince = -1f, baseVoiceVolume;
         bool modal, closing, prologueCompleted;
@@ -70,6 +71,18 @@ namespace DarkWoods
             root.Q<Button>("archive").clicked += OpenIndex;
             if (!h.Prologue) return;
             signals = new SonnySignals(h, archive);
+            skipSentence = new Label("按 Z 跳过") { name = "skipSentence", pickingMode = PickingMode.Ignore };
+            battle.Add(skipSentence);
+            var prompt = skipSentence.style;
+            prompt.position = Position.Absolute;
+            prompt.right = 32; prompt.top = Length.Percent(67);
+            prompt.paddingLeft = prompt.paddingRight = 14;
+            prompt.paddingTop = prompt.paddingBottom = 6;
+            prompt.fontSize = 15;
+            prompt.color = EndflowerUI.Ivory;
+            prompt.backgroundColor = EndflowerUI.ObsidianSoft;
+            Frame(skipSentence, EndflowerUI.Hairline, 0);
+            Show(skipSentence, false);
             script = archive.对话.text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
 
             // Action reminders use the HUD. Dialogue and choices stay in SonnyProjection's world canvas.
@@ -197,6 +210,19 @@ namespace DarkWoods
         bool StoryTick()
         {
             if (!archive) return false;
+            if (skipSentence != null)
+            {
+                bool speaking = signals != null && !modal && !h.Frozen && !h.wheel && Time.time < untilSpeech;
+                if (speaking && Keyboard.current != null && Keyboard.current.zKey.wasPressedThisFrame)
+                {
+                    // Say 已移到下一行，交给原流程处理问题、档案卡与教学条件。
+                    if (voice) voice.Stop();
+                    sonny?.Stop();
+                    untilSpeech = 0;
+                    speaking = false;
+                }
+                Show(skipSentence, speaking);
+            }
             if (modal && closing && Time.unscaledTime >= acceptAt) ReleaseStory();
 
             if (modal)
@@ -258,10 +284,8 @@ namespace DarkWoods
             }
             if (SonnyLine.IsAnswer(entry))
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (debugQuestionReady) debugQuestionReady = false;
                 else
-#endif
                 if (ShouldDeferModal()) return false;
                 if (line + 2 >= script.Length || !SonnyLine.IsAnswer(script[line + 1].Trim()) ||
                     !SonnyLine.IsAnswer(script[line + 2].Trim()))

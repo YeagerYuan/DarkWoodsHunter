@@ -23,8 +23,20 @@ namespace DarkWoods.EditorTools
                     RestoreStartScene();
                     WaitForPlayer();
                 }
-                if(state==PlayModeStateChange.EnteredEditMode || state==PlayModeStateChange.ExitingPlayMode)Clear();
+                if(state==PlayModeStateChange.EnteredEditMode || state==PlayModeStateChange.ExitingPlayMode)
+                {
+                    SessionState.EraseBool(DebugPlay.SessionKey);
+                    Clear();
+                }
             };
+        }
+
+        [MenuItem("工具/调试运行当前关卡")]
+        static void PlayWithTools()
+        {
+            if(EditorApplication.isCompiling || Pending)return;
+            DebugPlay.Enable();
+            if(!EditorApplication.isPlaying)EditorApplication.EnterPlaymode();
         }
 
         static bool Pending=>SessionState.GetString(Key+"scene","")!="";
@@ -56,6 +68,7 @@ namespace DarkWoods.EditorTools
             if(Pending || EditorApplication.isCompiling)return;
             var port=AssetDatabase.LoadAssetAtPath<SceneAsset>(PortScene);
             if(!port){Debug.LogError("找不到修普诺斯港场景："+PortScene);return;}
+            DebugPlay.Enable();
             SessionState.SetString(Key+"scene",PortScene);
             SessionState.SetInt(Key+"boss",boss);
             try
@@ -117,6 +130,7 @@ namespace DarkWoods.EditorTools
         static void Clear()
         {
             RestoreStartScene();
+            if(!EditorApplication.isPlaying)SessionState.EraseBool(DebugPlay.SessionKey);
             EditorApplication.update-=TryLaunch;
             SessionState.EraseString(Key+"scene");
             SessionState.EraseString(Key+"gate");
@@ -157,6 +171,7 @@ namespace DarkWoods.EditorTools
             var gate=target as MonsterGate;
             if(EditorApplication.isPlaying)
             {
+                DebugPlay.Enable();
                 if(!Hunter.Current || !Hunter.Current.TryGetComponent<DevDebugController>(out var dev) ||
                    Hunter.Current.gameObject.scene!=target.gameObject.scene ||
                    !(boss>=0?dev.StartBoss(boss):dev.StartGate(gate)))
@@ -171,6 +186,7 @@ namespace DarkWoods.EditorTools
                 Debug.LogWarning("请先保存并激活目标关卡，确保播放时会进入该场景。",target);
                 return;
             }
+            DebugPlay.Enable();
             SessionState.SetString(Key+"scene",scene.path);
             SessionState.SetInt(Key+"boss",boss);
             if(gate)

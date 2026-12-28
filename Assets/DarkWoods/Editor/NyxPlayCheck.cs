@@ -91,6 +91,9 @@ public static class NyxPlayCheck
         typeof(Hunter).GetField("pitch",B).SetValue(H,Mathf.DeltaAngle(0,a.x));
         H.eye.transform.LookAt(dest);Physics.SyncTransforms();
     }
+    // 步枪连续射击会向上偏移。模拟玩家打短点射，保留真实弹道与回正时间。
+    static bool BurstReady()=>!H.IsCarbine(H.slot) || Get<int>(H,"patternIndex")<4 ||
+        Time.time-Get<float>(H,"lastRound")>.32f;
     static string Tag()
     {
         var tag=Get<VisualElement>(H.GetComponent<HunterHUD>(),"lootTag");
@@ -122,8 +125,13 @@ public static class NyxPlayCheck
             H.pack.Add(keys[2],1,true);
             key=UnityEngine.InputSystem.Key.F;yield return null;key=0;yield return null;
             Check(gate.Playing && keys.All(k=>!H.pack.items.Any(stack=>stack.kind==k)),"F removes three keys exactly once");
-            for(int i=0;i<246;i++)yield return null;
-            Check(gate.信物.All(t=>t.gameObject.activeSelf) && gate.右闸.localPosition.x>4 && !gate.信物.Any(t=>t.GetComponent<Collider>()),"all sockets occupied, aperture open, no second pickups");
+            Check(gate.左闸.Find("ForgeL") && gate.右闸.Find("ForgeR"),"port foundry door leaves");
+            var seats=gate.信物.Select(t=>t.localPosition).ToArray();
+            for(int i=0;i<320 && gate && gate.Playing && gate.右闸.localPosition.x<4.7f;i++)yield return null;
+            Check(gate && gate.信物.Length==3 && gate.信物.Select((t,i)=>t.gameObject.activeSelf &&
+                t.localPosition==seats[i] && !t.GetComponentInChildren<Collider>()).All(v=>v) &&
+                gate.左闸.localPosition.x<-4.7f && gate.右闸.localPosition.x>4.7f,
+                "all sockets occupied, aperture open, no second pickups");
             for(int i=0;i<750 && (!H||!H.arena||!N);i++)yield return null;
             Check(H && H.arena && N,"enter tower");
             for(int i=0;i<6;i++)yield return null;Device();
@@ -196,7 +204,7 @@ public static class NyxPlayCheck
         for(int i=0;i<102 && Get<bool>(N,"echo");i++){
             key=H.slot==c?0:c==1?UnityEngine.InputSystem.Key.Digit2:UnityEngine.InputSystem.Key.Digit1;
             Aim(eye.position);
-            fire=H.slot==c && i%3!=0;yield return null;
+            fire=H.slot==c && i%3!=0 && BurstReady();yield return null;
         }
         fire=false;key=0;
         Check(!Get<bool>(N,"echo")&&N.Hint.Contains("回声已碎")&&!Get<LineRenderer[]>(N,"marks").Any(l=>l.enabled),"breaking active eye clears warning before seals");
@@ -246,7 +254,7 @@ public static class NyxPlayCheck
                     if(H.spent[1]>0){tried=true;wrong=seals[0]==N.单环耐久;}
                 }
                 Aim(zones[target].position);
-                fire=H.slot==color && (loops%3!=0);
+                fire=H.slot==color && (loops%3!=0) && BurstReady();
             }
             else Aim(N.Throat);
             if(H.slot!=color && (guard||target>=0))key=color==0?UnityEngine.InputSystem.Key.Digit1:UnityEngine.InputSystem.Key.Digit2;

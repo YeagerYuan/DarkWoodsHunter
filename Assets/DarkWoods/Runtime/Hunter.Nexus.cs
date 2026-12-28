@@ -6,9 +6,8 @@ namespace DarkWoods
     public partial class Hunter
     {
         Vector3 nexusPush;
-        internal void DeployAtCrossing(Vector3 point)
+        internal void DeployAtCrossing(Vector3 point, Quaternion heading)
         {
-            var heading = Quaternion.Euler(0, 116, 0);
             if (Driving) ResumeWalking(point, heading);
             RestoreFlight();
             motor.enabled = false;
@@ -18,7 +17,7 @@ namespace DarkWoods
             nexusPush = Vector3.zero;
             pitch = -7; vertical = 0; guard = false; flightEnd = 0; Scope = 0;
             if (pack.Count(Item.红弹) + magazine[0] < 12) pack.Add(Item.红弹, 12, true, true);
-            Notice("已进入 1 区　沿箭头前往 2 区");
+            Notice("已进入 4 区　沿箭头前往 1 区");
         }
         int lastNexusBodyFrame = -1;
         internal void RecordNexusHit(float dealt, bool core, Vector3 point)
@@ -85,7 +84,8 @@ namespace DarkWoods
                     Frame(label, EndflowerUI.HairlineStrong, 0);
                     battle.Insert(0, label);
                 }
-                var b = corners[i]; bool target = i == n.Target;
+                var b = corners[i]; bool target = i == n.Destination;
+                b.style.opacity = n.FlashOff && (target || i == n.Safe) ? .2f : 1f;
                 var world = n.Corner(i);
                 var v = h.eye.WorldToViewportPoint(world + Vector3.up * 2.42f);
                 bool near = (world - h.transform.position).sqrMagnitude < 9;
@@ -104,7 +104,7 @@ namespace DarkWoods
         void CrosswalkReadout(TrafficNexus n, bool showEncounter)
         {
             string timer = n.Disabled ? $"停火 {n.Remaining:0.0}s" : $"{(n.Green ? "通行" : "黄灯准备")} {n.Remaining:0.0}s";
-            string route = n.Disabled ? $"前往 {n.Target + 1} 区" : $"{n.Safe + 1} 区 → {n.Target + 1} 区";
+            string route = n.Disabled || !n.Green ? $"前往 {n.Destination + 1} 区" : $"{n.Safe + 1} 区 → {n.Target + 1} 区";
             if (showEncounter)
             {
                 Write("title", "行动目标 / 交通中枢");
@@ -112,8 +112,9 @@ namespace DarkWoods
             }
             else timer = $"{route}  ·  {timer}";
             string shield = n.Shielded ? $"  ·  护罩 {n.Reflected}/{n.Required}" : "";
-            Write("bossTitle", "交通中枢");
-            Write("bossSub", $"{n.配置.阶段[n.PhaseIndex].阶段名}  ·  {timer}{shield}");
+            Write("bossTitle", "赫尔墨斯");
+            Write("bossSub", "神使");
+            Write("bossAction", timer + shield);
             float frac = (n.Health - n.配置.Remaining(n.PhaseIndex + 1)) / Mathf.Max(1, n.配置.阶段[n.PhaseIndex].阶段生命);
             UpdateBossTrack(n.GetInstanceID(), frac);
         }

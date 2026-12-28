@@ -22,6 +22,12 @@ namespace DarkWoods
             LeviathanDeck.Install(transform,deck);
             whaleWarmup=StartCoroutine(MarineRig.Prepare("LV01"));
             SetGuns(0);
+            InstallTestStations();
+        }
+
+        internal void InstallTestStations()
+        {
+            if(!DebugPlay.Enabled || !UsesWhale || bossTerminals[0] || !TryGetComponent<PortDistrict>(out var district))return;
             var template=System.Array.Find(记忆体,t=>t && t.复活位置 && t.屏幕);
             if(!template){Debug.LogError("缺少记忆体电脑原型",this);return;}
             void Station(int id,string title,Vector3 point,Quaternion rotation)
@@ -60,8 +66,8 @@ namespace DarkWoods
             hero.arena.Whale=whale;
             bridgeWall=BossBoundary.Wall(transform,deck-Vector3.right*16.65f,Quaternion.identity,new Vector3(.45f,16,76));
             whale.BridgeWall=bridgeWall.GetComponent<Collider>();
-            var spawn=bossTerminals[1].复活位置;
-            hero.SetCheckpoint(spawn.position,spawn.rotation);
+            // 同一处战败回程点不依赖试战用的实体电脑。
+            hero.SetCheckpoint(deck-Vector3.right*22+Vector3.up*.045f,Quaternion.Euler(0,90,0));
             hero.portHUD?.Cue(HunterHUD.PortCue.Deck,"P2");
         }
 

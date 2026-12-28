@@ -53,7 +53,7 @@ namespace DarkWoods
         readonly List<Monster> bikes = new();
         enum State { Waiting, Warning, Driving, Flying, Done, Intermission }
         State state;
-        Transform car, marker;
+        Transform car;
         float remaining;
         Vector3 takeoff, direction;
         Wave Current => 波次[WaveIndex];
@@ -78,9 +78,7 @@ namespace DarkWoods
                 return;
             }
             if (h.cinematic || Time.deltaTime <= 0) return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (DevDebugController.FrozenAI) return;
-#endif
             if (主门 && !Running && !Completed) BeginAttempt();
             if (!Running) return;
             float dt = Time.deltaTime;
@@ -182,27 +180,9 @@ namespace DarkWoods
         {
             var lane = Current.汽车;
             direction = (lane.回收.position - lane.来车.position).normalized;
-            var color = Effects.Polar(ColorIndex);
             car = Child(Current.蓝车 ? "蓝车" : "红车", lane.来车.position, Quaternion.LookRotation(direction));
             var rig = NexusVehicleRig.Attach(car, true, ColorIndex, null);
             if (rig) rig.ResetForSpawn();
-            marker = Child("同色盾 · 双箭头", lane.拦截.position + Vector3.up * .06f, Quaternion.LookRotation(-direction));
-            Effects.Radius(Effects.Ring(marker, color, .12f), 1.15f);
-            for (int i = 0; i < 2; i++)
-            {
-                var arrow = Effects.Ring(marker, color, .16f);
-                arrow.loop = false;
-                arrow.positionCount = 3;
-                float z = i * .7f;
-                arrow.SetPosition(0, new Vector3(-.68f, 0, z - .65f));
-                arrow.SetPosition(1, new Vector3(0, 0, z));
-                arrow.SetPosition(2, new Vector3(.68f, 0, z - .65f));
-            }
-            var trace = Effects.Ring(marker, color, .065f);
-            trace.loop = false;
-            trace.positionCount = 2;
-            trace.SetPosition(0, Vector3.forward * 1.3f);
-            trace.SetPosition(1, Vector3.forward * Vector3.Distance(lane.拦截.position, lane.来车.position));
             h.FieldSound("Impact", .36f, .8f);
             Released++;
             remaining = Current.预告倍率 > 0 ? Mathf.Max(.5f, 预告秒数 * Current.预告倍率) : 预告秒数;
@@ -224,7 +204,6 @@ namespace DarkWoods
                 {
                     Returns++;
                     takeoff = car.position;
-                    Retire(ref marker);
                     state = State.Flying;
                     remaining = 0;
                     return;
@@ -239,13 +218,11 @@ namespace DarkWoods
                 Retry();
                 return;
             }
-            if (marker && Vector3.Dot(lane.拦截.position - car.position, direction) < -2.4f) Retire(ref marker);
             if (car.position == lane.回收.position) Retry();
         }
 
         void Retry()
         {
-            Retire(ref marker);
             Retire(ref car);
             remaining = 重试间隔;
             state = State.Waiting;
@@ -273,7 +250,6 @@ namespace DarkWoods
 
         public void CancelAttempt()
         {
-            Retire(ref marker);
             Retire(ref car);
             foreach (var bike in bikes)
             {

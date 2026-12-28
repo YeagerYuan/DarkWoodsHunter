@@ -129,6 +129,9 @@ namespace DarkWoods
 
         static void Shoot(Monster bike)
         {
+            var point = bike.transform.Find("头部弱点");
+            Require(point && point.TryGetComponent<SphereCollider>(out var weak) && weak.enabled &&
+                !point.GetComponentInChildren<Renderer>(true), $"极性 {bike.polarity} 单车车头保留判定且无球体显示");
             var box = bike.GetComponent<BoxCollider>();
             var before = bike.health;
             bike.Hit(box,1-bike.polarity,1000,1);

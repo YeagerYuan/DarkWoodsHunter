@@ -71,7 +71,6 @@ namespace DarkWoods
             railAudio.Halt();
             MovePanels();
         }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal void DevClose()
         {
             RememberHome();
@@ -79,7 +78,6 @@ namespace DarkWoods
             progress=0;railAudio.Halt();
             if(haveHome)MovePanels();
         }
-#endif
 
         void MovePanels()
         {

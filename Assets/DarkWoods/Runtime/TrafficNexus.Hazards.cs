@@ -12,10 +12,9 @@ namespace DarkWoods
             public GameObject root;
             public BoxCollider box;
             public NexusVehicleRig presentation;
-            public GameObject mark;
             public Vector3 takeoff,destination;
             public Quaternion rotation;
-            public bool locked,signal;
+            public bool locked;
             public float began,duration;
             public Kind kind;
             public Vector3 direction;
@@ -62,7 +61,7 @@ namespace DarkWoods
                     }
                 }
             }
-            a.signal=false;a.direction=forward;
+            a.direction=forward;
             a.root.transform.SetPositionAndRotation(position,Quaternion.LookRotation(forward));
             a.root.SetActive(true);
             if(a.presentation)a.presentation.ResetForSpawn();
@@ -74,7 +73,6 @@ namespace DarkWoods
         void Retire(int i)
         {
             var a=moving[i];moving.RemoveAt(i);
-            if(a.mark)a.mark.SetActive(false);
             a.root.SetActive(false);
             free[a.key].Push(a);
         }
@@ -86,7 +84,7 @@ namespace DarkWoods
             for(int j=flying.Count-1;j>=0;j--)PoolFlight(j);
             foreach(var bolt in FindObjectsByType<EnemyBolt>(FindObjectsSortMode.None))
                 if(bolt.OwnedBy(机体)){bolt.gameObject.SetActive(false);Destroy(bolt.gameObject);}
-            foreach(var pool in free.Values)foreach(var a in pool){if(a.mark)Destroy(a.mark);if(a.root){a.root.SetActive(false);Destroy(a.root);}}
+            foreach(var pool in free.Values)foreach(var a in pool){if(a.root){a.root.SetActive(false);Destroy(a.root);}}
             free.Clear();
         }
         void LaunchWhite(Hunter h)
@@ -133,8 +131,6 @@ namespace DarkWoods
                 GameObject model=null;
                 if(crossing.车型 is {Length:>0})model=crossing.车型[k%crossing.车型.Length];
                 var a=Rent(Kind.Car,color,model,start,dir);
-                if(ReturnsToShell(point,dir) || (Shielded && lane==0 && Vector3.Dot(point-Origin,dir)>0))
-                    MarkReturn(a,point);
                 a.speed=speed;a.life=crossing.车身生命;a.damage=crossing.撞击伤害;
                 a.expires=Time.time+lead+82/speed;
             }
@@ -149,7 +145,6 @@ namespace DarkWoods
                 var a=moving[i];var t=a.root.transform;
                 Vector3 prev=t.position;
                 if(!Green)continue;
-                RefreshMarker(a);
                 bool bike=a.kind==Kind.Bike;
                 if(!bike && Time.time>a.expires){Retire(i);continue;}
                 if(bike)
@@ -288,7 +283,6 @@ namespace DarkWoods
         void BuildBike(Transform root,int variant)
         {
             var paint=variant==0?红漆:蓝漆;
-            var lamp=variant==0?红:蓝;
             void Rod(Vector3 a,Vector3 b,float width,Material mat)
             {
                 var beam=Shape(root,PrimitiveType.Cylinder,(a+b)*.5f,new Vector3(width,(a-b).magnitude*.5f,width),mat);
@@ -314,8 +308,6 @@ namespace DarkWoods
             Rod(hub,bar,.14f,paint);Rod(seat,bar,.1f,paint);Rod(front,bar,.095f,黑);
             Rod(bar-Vector3.right*.37f,bar+Vector3.right*.37f,.072f,黑);
             Shape(root,PrimitiveType.Cube,seat,new Vector3(.28f,.13f,.4f),黑);
-            Shape(root,PrimitiveType.Sphere,bar,new Vector3(.52f,.42f,.48f),paint);
-            Shape(root,PrimitiveType.Sphere,bar+Vector3.forward*.22f,new Vector3(.32f,.16f,.15f),lamp);
         }
     }
 }

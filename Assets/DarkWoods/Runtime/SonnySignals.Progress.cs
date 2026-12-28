@@ -7,7 +7,8 @@ namespace DarkWoods
         string waiting;
         SonnyRegions regions;
         ArenaObject[] guns;
-        BreakableBarrier threshold, upper;
+        BreakableBarrier threshold;
+        Vector3? doorway;
         bool destroyedColor, searched, readyForGuards;
         readonly RaycastHit[] sight=new RaycastHit[16];
         internal bool ReadyToBoard;
@@ -24,8 +25,7 @@ namespace DarkWoods
                 .Where(b=>b.gameObject.scene==scene && b.颜色==BarrierColor.黑色)
                 .OrderBy(b=>b.transform.position.z).ToArray();
             threshold=black.FirstOrDefault();
-            upper=black.LastOrDefault();
-
+            if(black.Length>0)doorway=black[black.Length-1].transform.position;
         }
         bool InZone(string name)
         {
@@ -37,9 +37,22 @@ namespace DarkWoods
             // 旧关卡的额外位置判定仅在未绑定场景点时生效。
             return name switch {
                 "风道"=>h.transform.position.z>39,
-                "密室"=>upper && (upper.transform.position-h.eye.transform.position).sqrMagnitude<8,
+                "密室"=>doorway.HasValue && (doorway.Value-h.eye.transform.position).sqrMagnitude<8,
                 _=>false
             };
+        }
+        bool InsideLastRoom()
+        {
+            if(!last || !last.HasOpened)return false;
+            // 门前通道在局部 +Z 一侧。保留足够纵深，快跑穿过后仍能触发。
+            var p=last.transform.InverseTransformPoint(h.transform.position);
+            return p.z<-.65f && p.z>-24f && Mathf.Abs(p.x)<5.3f && p.y>-.5f && p.y<3.5f;
+        }
+        bool LandedBelowTerminal()
+        {
+            // 井口下方是弹幕走廊。上层及途中经过的楼板均不能触发。
+            var p=h.transform.position;
+            return h.Grounded && p.y< -18 && p.y> -26 && p.x>90 && p.x<122 && p.z>106 && p.z<136;
         }
         bool GunsVisible()
         {
@@ -80,12 +93,12 @@ namespace DarkWoods
                 "双枪"=>GunsVisible(),
                 "取枪"=>h.pack.Equipped(0)!=null && h.pack.Equipped(1)!=null,
                 "首门"=>door && door.HasOpened,
-                "尾门"=>last && last.HasOpened,
+                "尾门"=>InsideLastRoom(),
                 "拆障"=>destroyedColor,
                 "备弹"=>searched && h.pack.Count(Item.红弹)+h.pack.Count(Item.蓝弹)>0,
                 "换弹"=>h.Reloaded,
                 "守卫"=>gate && gate.Unlocked && gate.WavesStarted>0,
-                "终端二"=>second && second.Uploaded,
+                "终端二"=>LandedBelowTerminal(),
                 "红盾"=>h.guard && h.slot<2,
                 "急救包"=>h.pack.Count(Item.急救包)>0,
                 "治疗"=>h.PracticedKit,
@@ -103,7 +116,10 @@ namespace DarkWoods
         internal static bool AllowTerminal(Hunter p,MemoryTerminal terminal)
         {
             var s=For(p);
-            return s==null || terminal.Uploaded || s.Permit(s.waiting==(terminal==s.first?"终端一":"终端二"));
+            if(s==null || terminal.Uploaded)return true;
+            if(terminal==s.first)return s.Permit(s.waiting=="终端一");
+            // 直接跳下后若在上层重生，仍可补存一次。
+            return s.Permit(s.waiting=="终端二" || (terminal==s.second && (s.Done("守卫") || s.Done("终端二"))));
         }
         internal static bool AllowLoot(Hunter p,ArenaObject loot)
         {
@@ -131,7 +147,6 @@ namespace DarkWoods
             var s=For(Hunter.Current);
             if(s==null || b.gameObject.scene!=s.h.gameObject.scene)return true;
             if(b.颜色!=BarrierColor.黑色)return s.Permit(s.waiting=="拆障" || s.Done("拆障"));
-            if(b==s.upper)return s.Permit(s.waiting=="双枪" || s.Done("双枪"));
             return s.Permit(s.Done("终端一"));
         }
         internal static void Broken(BreakableBarrier b)
@@ -155,11 +170,6 @@ namespace DarkWoods
             var s=For(p);
             if(s==null)return step;
             var at=p.transform.position;var to=at+step;
-            if(s.second && !s.Done("终端二") && at.y>=16 && to.y<16 && at.x>89 && at.x<110 && at.z>110 && at.z<134)
-            {
-                p.ReturnToStreet(s.second.复活位置?s.second.复活位置:s.second.transform);
-                p.Notice("先在上层电脑按 F 上传记忆体");return Vector3.zero;
-            }
             if(!s.readyForGuards && at.x<=43 && to.x>43 && at.z>106 && at.z<150)
             {
                 step.x=43-at.x;p.Notice(s.Guidance);
@@ -168,11 +178,13 @@ namespace DarkWoods
         }
         internal string Tip(string name)=>name switch
         {
-            "终端一" or "终端二"=>"靠近电脑，按 F 上传记忆体",
+            "终端二"=>"从保存室的井口跳到下层（可先按 F 上传记忆体）",
+            "终端一"=>"靠近电脑，按 F 上传记忆体",
             "风道"=>"左键挥刀劈开黑色障碍，按住 Ctrl 穿过风道",
             "密室"=>"穿过断桥，靠近前方第二道黑色障碍",
             "双枪"=>"劈开障碍，落到一楼，查看桌上的红蓝双枪",
             "取枪"=>"对准两把枪，分别按 F 拾取并装备",
+            "尾门" when last && last.HasOpened=>"穿过最后一道蓝门，进入下一个房间",
             "首门" or "尾门"=>"用同色枪射击按钮开门",
             "拆障"=>"用同色枪击破红蓝障碍",
             "弹药"=>"前往补给台",
