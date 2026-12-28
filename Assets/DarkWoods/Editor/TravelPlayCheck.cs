@@ -267,6 +267,9 @@ namespace DarkWoods.EditorTools
             h.health = 146.5f;
             var hud = h.GetComponent<HunterHUD>();
             var signals = Get<object>(hud, "signals");
+            // 此处聚焦登机交接。教程联测另从实战清场推进到同一状态。
+            Get<MonsterGate>(signals, "roof").RestoreCompleted();
+            Get<System.Collections.Generic.HashSet<string>>(signals, "seen").Add("直升机");
             Set(signals, "ReadyToBoard", true);
             var motor = h.GetComponent<CharacterController>();
             motor.enabled = false;
@@ -279,14 +282,14 @@ namespace DarkWoods.EditorTools
             h.health = 0;
             goPort();
             Check(!GameObject.Find("修普诺斯港 · 载入"), "no boarding with zero health");
-            h.health = 146.5f;
+            h.health = .5f;
             goPort();
             goPort();
             string expected = Inventory(h);
             foreach (var value in Landing()) yield return value;
             Check(Inventory(Hero) == expected && Hero.pack.Equipped(0).kind == Item.红狙 && Hero.slot == 1 &&
                 Hero.magazine.SequenceEqual(new[] { 2, 0 }), "exact pack, spare gun, selected slots and magazines " + expected);
-            Check(Hero.health == 146.5f && Hero.balance.生命上限 == 731, "wounded health and cap carried");
+            Check(Hero.health == .5f && Hero.balance.生命上限 == 731, "wounded health and cap carried");
             Check(PlayerPrefs.GetInt(OpeningMenu.Unlock) == 1 && PlayerPrefs.GetInt("DWH.Archive.1.sonny") == 2, "unlock and archive retained");
             SceneManager.LoadScene(OpeningMenu.Path);
             while (!Menu) yield return null;

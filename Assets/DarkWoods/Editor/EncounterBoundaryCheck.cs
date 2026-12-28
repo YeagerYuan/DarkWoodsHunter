@@ -293,6 +293,8 @@ namespace DarkWoods.EditorTools
             var entry = Object.FindObjectsByType<PassageDoor>(FindObjectsSortMode.None)
                 .Single(d => (d.transform.position - new Vector3(97, -23.14f, 106)).sqrMagnitude < 1);
             entry.RestoreOpen();
+            Open("gallery before activation", door, east);
+            second.Activate();
             Closed("gallery", door, east, 1.5f);
             Call(second, "DevWithdraw");
             Open("gallery withdrawal", door, east);
@@ -304,41 +306,14 @@ namespace DarkWoods.EditorTools
             var stairs = new Vector3(214.5f, 50.5f, 94.25f);
             var side = new Vector3(212.75f, 50.5f, 105);
             Open("roof before activation", stairs, Vector3.back);
-            var roof = entries.FirstOrDefault(g => g != first && g != second);
-            bool fixture = !roof;
-            if (fixture)
-            {
-                // Exercise a dynamically added gate without changing the locked scene.
-                var test = new GameObject("停机坪测试主门");
-                test.transform.position = new Vector3(190, 51.4f, 96);
-                roof = test.AddComponent<MonsterGate>();
-                roof.遭遇启动条件.条件 = EncounterSignal.外部调用;
-                var wave = new GateWave();
-                wave.怪物清单.Add(new GateGroup
-                {
-                    怪物 = first.波次.SelectMany(w => w.怪物清单).First(g => g.怪物).怪物,
-                    出生位置 = test.transform, 允许攻击 = false, 允许移动 = false
-                });
-                roof.波次.Add(wave);
-                Debug.Log("GATES roof fixture");
-                yield return null;
-            }
+            var roof = entries.Single(g => g.name == "停机坪主门");
             roof.Activate();
             for (int i = 0; i < 12 && roof.WavesStarted == 0; i++) yield return null;
             Check(roof.WavesStarted == 1 && !roof.Unlocked, "roof first wave");
             Closed("roof stair", stairs, Vector3.back, 1.4f);
             Closed("roof side", side, Vector3.left, 10);
             Open("stair below roof", side - Vector3.up * 10, Vector3.left);
-            if (fixture)
-            {
-                var resident = Object.FindObjectsByType<Monster>(FindObjectsSortMode.None).Single(m => m.health > 0);
-                Check(resident.transform.position.y > 49, "roof enemy spawned");
-                resident.health = 0;
-                resident.gameObject.SetActive(false);
-                Object.Destroy(resident.gameObject);
-                yield return null;
-            }
-            else Call(roof, "DevFinish");
+            Call(roof, "DevFinish");
             Check(roof.Unlocked, "roof gate complete");
             Open("roof stair", stairs, Vector3.back);
             Open("roof side", side, Vector3.left);

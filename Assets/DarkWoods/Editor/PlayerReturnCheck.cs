@@ -324,6 +324,10 @@ namespace DarkWoods.EditorTools
             supply.散落类型=Item.蓝弹;
             supply.散落数量=12;
             supply.Use(H);
+            Check(supply.gameObject.activeSelf && H.pack.Count(Item.蓝弹)==0,"备弹前提前拾取不消耗物资");
+            var signals = Get(H.GetComponent<HunterHUD>(),"signals");
+            Call(signals,"Complete","备弹");
+            supply.Use(H);
             Check(!supply.gameObject.activeSelf && H.pack.Count(Item.蓝弹)==12 && H.pack.CountStorage(Item.蓝弹)==0,
                 "巨构序章实际拾取优先进入装备区");
             yield return Input(Key.Escape);

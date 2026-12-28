@@ -129,7 +129,7 @@ namespace DarkWoods
                 heldSlot = h.slot;
                 previousGun = h.lastGun;
                 maximum = Mathf.Max(1, h.balance.生命上限);
-                life = Mathf.Clamp(h.health, 1, maximum);
+                life = Mathf.Min(h.health, maximum);
                 energy = h.stamina;
             }
 

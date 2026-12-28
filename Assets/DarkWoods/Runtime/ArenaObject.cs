@@ -69,6 +69,7 @@ namespace DarkWoods
             {
                 bool preferTactical = !p.Prologue;
                 if(!p.pack.PickUp(LooseKind,LooseCount,preferTactical,out bool equippedNow,out bool storedInBag)){p.Notice("背包装不下整组物资");return;}
+                if(p.Prologue && LooseKind is Item.红弹 or Item.蓝弹) SonnySignals.AmmoCollected(p);
                 if(TokenAccess.Kind(LooseKind)!=BossTokens.无)
                 {
                     if(p.arena && p.arena.TryGetComponent<HypnosPort>(out var port))port.TookToken(this);

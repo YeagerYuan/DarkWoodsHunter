@@ -43,6 +43,18 @@ namespace DarkWoods.EditorTools
             Set(hud, "line", i);
             Next();
         }
+        static IEnumerable SkipLesson(string step, string flag)
+        {
+            Jump(step);
+            float deadline = Time.unscaledTime + 6;
+            while (!Read<bool>(hud, flag) && Time.unscaledTime < deadline) yield return null;
+            Check(Read<bool>(hud, flag) && h.StoryLocked, step + " 前投影已锁定操作");
+            while (Time.unscaledTime < Read<float>(hud, "acceptAt")) yield return null;
+            Read<Action>(hud, "modalCancel")();
+            while (h.StoryLocked && Time.unscaledTime < deadline) yield return null;
+            Tick();
+            Check(!h.StoryLocked && (Done(step) || Read<string>(signals, "waiting") == step), step + " 跳过后恢复引导");
+        }
         static void Check(bool success, string message)
         {
             if (!success) throw new Exception(message);
@@ -211,6 +223,18 @@ namespace DarkWoods.EditorTools
             Move(ammo.transform.position + Vector3.up);
             Jump("弹药");
             Check(Done("弹药"), "进入弹药区域");
+            foreach (var frame in SkipLesson("备弹", "ammoFilmShown")) yield return frame;
+            // 先验证实录里的散落物资，再复位本步骤以独立覆盖弹药桌路径。
+            var loose = new GameObject("QA 蓝色备弹").AddComponent<ArenaObject>();
+            loose.类型 = Role.散落物资;
+            loose.散落类型 = Item.蓝弹;
+            loose.散落数量 = 3;
+            int beforeBlue = h.pack.Count(Item.蓝弹);
+            loose.Use(h);
+            Tick();
+            Check(Done("备弹") && h.pack.Count(Item.蓝弹) == beforeBlue + 3, "散落蓝弹优先进装备区并完成备弹");
+            Read<HashSet<string>>(signals, "seen").Remove("备弹");
+            Set(signals, "searched", false);
             Jump("备弹");
             ammo.Use(h);
             Check(h.Searching, "可以搜索弹药桌");
@@ -244,6 +268,7 @@ namespace DarkWoods.EditorTools
             Tick();
             h.guard = false;
             Check(Done("红盾"), "持枪举盾");
+            foreach (var frame in SkipLesson("通过", "shieldFilmShown")) yield return frame;
             var kit = Read<GameObject>(signals, "practiceKit").GetComponent<ArenaObject>();
             kit.Use(h);
             Check(kit.gameObject.activeSelf, "未到急救步骤不可提前取包");
@@ -310,7 +335,14 @@ namespace DarkWoods.EditorTools
             Move(exit.transform.TransformPoint(new Vector3(0,0,-1)));
             yield return null;
             Check(Spoken == "" && !Done("塔顶"), "回穿不重播");
+            var boundary = Read<object>(h, "encounterBoundary");
+            void CheckStairs(bool blocked, string message)
+            {
+                var back = (Vector3)Call(boundary, "Limit", new Vector3(214.5f, 50.5f, 93.25f), Vector3.forward * 4f);
+                Check(Mathf.Abs(back.z - (blocked ? 1 : 4)) < .01f, message);
+            }
             Move(new Vector3(214.5f, 47, 93));
+            CheckStairs(false, "登顶前楼梯畅通");
             Tick();
             Check(roof.WavesStarted == 0 && !Done("塔顶"), "下层楼梯不触发塔顶战");
             Move(new Vector3(214.5f, 50.42f, 93));
@@ -318,6 +350,7 @@ namespace DarkWoods.EditorTools
             var rotor = Read<HelicopterRotor>(signals, "rotor");
             var near = rotor.transform.position + Vector3.right * 5;
             int guards = Alive(roof).Length;
+            CheckStairs(true, "正式停机坪开战封锁退路");
             Check(Done("塔顶") && guards > 0 && Spoken == "直升机被这些家伙控制了，兰，干掉它们！", "到达真实塔顶触发战斗与指定台词");
             foreach (var g in Alive(roof))
             {
@@ -333,12 +366,15 @@ namespace DarkWoods.EditorTools
             foreach (var step in Retry()) yield return step;
             Check(h.Deaths == 2 && !h.Frozen && roof.WavesStarted == 0 && Alive(roof).Length == 0 && room.Unlocked && first.Unlocked,
                 "死亡后未清场的塔顶战复位，已通关主门保留");
+            CheckStairs(false, "死亡重置放开楼梯");
             Call(hud, "DevStopSpeech");
             Move(near);
             for (int i = 0; i < 6; i++) yield return null;
             Check(Alive(roof).Length == guards && !Done("直升机") && Board() && !rotor.启动旋翼, "再次到达塔顶只重生一批，仍不能登机");
+            CheckStairs(true, "重新登顶再次封锁");
             foreach (var g in Alive(roof)) Kill(g);
             for (int i = 0; i < 6; i++) yield return null;
+            CheckStairs(false, "清场后楼梯放行");
             Check(roof.Unlocked && Done("直升机") && Spoken.StartsWith("干得好，兰！") && Board() && !rotor.启动旋翼,
                 "清场后继续直升机剧情，对白中未解锁");
             Next();

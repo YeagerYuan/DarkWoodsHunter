@@ -127,17 +127,23 @@ namespace DarkWoods
         {
             var s=For(p);
             if(s==null)return true;
-            if(loot.类型==Role.弹药桌){
+            if(loot.类型 is Role.弹药桌 or Role.搜索容器){
                 if(!s.Permit(s.waiting=="备弹" || s.Done("备弹")))return false;
                 s.searched=true;
             }
             if(loot.类型==Role.急救包 || loot.类型==Role.散落物资 && loot.LooseKind==Item.急救包)
                 return s.Permit(s.waiting=="急救包" || s.Done("急救包"));
-            if(loot.类型==Role.搜索容器 || loot.类型==Role.散落物资 && loot.LooseKind is Item.红弹 or Item.蓝弹)
+            if(loot.类型==Role.散落物资 && loot.LooseKind is Item.红弹 or Item.蓝弹)
                 return s.Permit(s.waiting=="备弹" || s.Done("备弹"));
             if(loot.类型==Role.散落物资 && loot.LooseKind is Item.红枪 or Item.蓝枪)
                 return s.Permit(s.waiting=="取枪");
             return true;
+        }
+        // 散落子弹直接进装备区，教学和搜索弹药桌一样允许进入换弹步骤。
+        internal static void AmmoCollected(Hunter p)
+        {
+            var s=For(p);
+            if(s!=null && s.waiting=="备弹")s.searched=true;
         }
         internal static bool AllowSwitch(Hunter p,ColorSwitch button)
         {
