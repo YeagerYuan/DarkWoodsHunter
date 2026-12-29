@@ -54,20 +54,23 @@ namespace DarkWoods.EditorTools
             }
         }
 
-        static IEnumerable SaltFight(string key,Vector3 start)
+        static IEnumerable SaltFight(string key,Vector3 start,int firstWave=1,float elapsedRest=0)
         {
             var room=RoomFor(key);
             var gate=room.波次;
             Check(gate.TotalWaves==6 && gate.波次.Select(x=>x.名称).Distinct().Count()==6,key+" six distinct waves");
             Place(start);
-            float cleared=Time.time;
-            for(int n=1;n<=6;n++)
+            float cleared=Time.time-elapsedRest;
+            for(int n=firstWave;n<=6;n++)
             {
                 var wave=gate.波次[n-1];
                 for(int i=0;i<160 && gate.WavesStarted<n;i++)yield return null;
                 float pause=Time.time-cleared;
                 Check(gate.WavesStarted==n && pause+.04f>=wave.整备秒数 && !gate.Unlocked && !gate.Reward.Granted,
                     $"{key} wave {n}: {wave.名称} pause={pause:F2}s");
+                if(n==firstWave && elapsedRest>0)
+                    Check(pause<=wave.整备秒数+.17f,
+                        $"{key} resumed remaining interval: before={elapsedRest:F2}s after={pause-elapsedRest:F2}s");
                 for(int i=0;i<240 && gate.HasPendingSpawns;i++)yield return null;
                 for(int i=0;i<9;i++)yield return null;
                 var alive=Guards();
@@ -185,14 +188,23 @@ namespace DarkWoods.EditorTools
             Place(main);
             for(int i=0;i<25;i++)yield return null;
             var direct=RoomFor("E4").波次;
-            Check(direct.WavesStarted==1 && !Flag("E5"),"E4 accessible without optional E5");
-            ClearGuardsByColor("E4 preview",Guards());
-            for(int i=0;i<4;i++)yield return null;
+            var first=Guards();
+            Check(direct.WavesStarted==1 && !Flag("E5") && !direct.HasPendingSpawns &&
+                first.Length==direct.波次[0].怪物清单.Sum(x=>x.数量),"E4 accessible without optional E5");
+            WaveText("E4",1);
+            ClearGuardsByColor("E4 wave 1",first);
+            // 在整备间歇中途去外堤，回转运廊后只等待剩余时间，不能重刷第一波。
+            float cleared=Time.time;
+            while(Time.time-cleared<direct.波次[1].整备秒数*.5f)yield return null;
+            float elapsed=Time.time-cleared;
             Place(new Vector3(52,.12f,56));
             for(int i=0;i<35;i++)yield return null;
-            Check(direct.WavesStarted==0 && !direct.Unlocked && Guards().Length==0,"retreat during interval resets E4");
+            Check(direct.WavesStarted==1 && !direct.Unlocked && !direct.Reward.Granted && Guards().Length==0,
+                "E4 interval suspended away from room");
             foreach(var _ in SaltFight("E5",new Vector3(103,.1f,70)))yield return null;
-            foreach(var _ in SaltFight("E4",main))yield return null;
+            Check(direct.WavesStarted==1 && !direct.Unlocked && !Flag("E4") && Guards().Length==0,
+                "E4 retained while E5 was cleared");
+            foreach(var _ in SaltFight("E4",main,2,elapsed))yield return null;
             foreach(var _ in Switch("B2"))yield return null;
             var roads=Object.FindObjectsByType<RoadTraining>(FindObjectsSortMode.None).OrderBy(x=>x.编号).ToArray();
             Check(roads.Length==3,"three linked road encounters");

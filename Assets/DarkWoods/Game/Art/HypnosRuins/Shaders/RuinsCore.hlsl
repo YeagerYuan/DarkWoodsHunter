@@ -91,7 +91,9 @@ void RuinEnclose(inout SurfaceData s,inout InputData d)
     half open=clamp(Lum(d.bakedGI)/(Lum(SampleSH(d.normalWS))*.8+.01),.06,1);
     half ao=GetScreenSpaceAmbientOcclusion(d.normalizedScreenSpaceUV).indirectAmbientOcclusion;
     half want=min(ao,s.occlusion);
-    s.occlusion*=open;
+    // 潮湿地坪和裸金属还会反射近处的窗、梁和灯。仅压低漏进室内的天空亮度。
+    half localReflection=saturate(.164h+.287h*s.metallic+.197h*smoothstep(.38h,.84h,s.smoothness));
+    s.occlusion*=lerp(localReflection,1,open);
     d.bakedGI*=want/max(min(ao,s.occlusion),.01);
     #endif
 }

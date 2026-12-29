@@ -370,12 +370,6 @@ namespace DarkWoods.Studio
             bool high=State==Motion.Guard || State==Motion.Lower && Frame>=Release && Frame<Gripped;
             crouchAmount=Mathf.MoveTowards(crouchAmount,hunter.Sliding||high?0:hunter.StudioCrouch,dt*6);
             offset.y-=.013f*crouchAmount;
-            if(hunter.Healing)
-            {
-                float u=Ease(Mathf.Min(hunter.HealFraction,1-hunter.HealFraction)*9);
-                offset.y-=.49f*u;
-                angles+=new Vector3(15,5,-8)*u;
-            }
             rig.transform.SetLocalPositionAndRotation(offset,Quaternion.Euler(angles));
         }
 

@@ -132,7 +132,43 @@ Shader "DarkWoods/HypnosRuins/DockSignal"
                 SurfaceData s=(SurfaceData)0;
                 s.albedo=base*.19+.023+gleam*.14+salt*.08;
                 s.alpha=1;s.metallic=edge*.26;s.smoothness=.85-.29*edge-.32*salt;
-                s.emission=tint*max(.13,strength)*(1.-edge*.79)*(1.-salt*.58)+gleam*.16;
+                // 射击靶芯、色环和闸门灯条的亮度各自标定。窄而亮的芯透过有污垢的厚玻璃。
+                half3 lightOut;
+                if(_Type<.5)
+                {
+                    half r=length(q);
+                    half band=1-smoothstep(.058,.149,abs(r-.692));
+                    half rim=1-smoothstep(.025,.053,abs(r-.842));
+                    half fresnel=lerp(.53,1,saturate(dot(ng,GetWorldSpaceNormalizeViewDir(i.ws))));
+                    // 老式信号透镜的同心棱圈和纵向散射棱；压低正面大色块的亮度。
+                    half ribs=ridges(q.x*22.74+q.y*.091);
+                    half facets=ridges(r*17.12+.127);
+                    half window=saturate(.858+.296*ribs+.154*facets-.213*dirt.r);
+                    half3 transmission=lerp(tint*.042,tint*.441,band);
+                    lightOut=transmission*clamp(strength,.19,1.13)*fresnel*window+rim*tint*.035;
+                    gleam+=.212*band*max(0,ribs)*saturate(dot(ng,GetWorldSpaceNormalizeViewDir(i.ws)));
+                    s.albedo=lerp(half3(.008,.009,.009),tint*.057,band*.64+.36)+salt*.039;
+                    s.smoothness=clamp(.619-.3*salt+.16*band-.21*edge,.23,.714);
+                }
+                else if(_Type<1.5)
+                {
+                    half center=1-smoothstep(.031,.607,length(q));
+                    half prism=.817+.175*ridges(q.x*9.2)+.119*ridges(length(q)*6.1);
+                    lightOut=lerp(tint*.16,tint*2.516,center)*clamp(strength,.281,1.35)*prism;
+                    s.smoothness=.661-.23*salt;
+                }
+                else
+                {
+                    half width=max(.01h,fwidth(q.x));
+                    half filament=1-smoothstep(.087,.468+width*.369,abs(q.x));
+                    half central=filament*saturate(1.48h/width);
+                    half balance=saturate((_Glow.r-_Glow.b)*2.);
+                    half3 glass=lerp(half3(.046,.493,2.29),half3(2.514,.041,.016),balance);
+                    half3 core=lerp(half3(.51,1.48,3.41),half3(2.97,.29,.102),balance);
+                    lightOut=(glass+central*core)*max(.217,strength);
+                    s.smoothness=clamp(.59-.25*salt-.132*edge,.24,.622);
+                }
+                s.emission=lightOut*(1.-edge*.89)*(1.-salt*.66)+gleam*.097;
                 s.occlusion=1.-.25*edge;
                 InputData d=RuinInput(i,n);
                 RuinEnclose(s,d);

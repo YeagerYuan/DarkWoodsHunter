@@ -244,7 +244,13 @@ namespace DarkWoods.EditorTools
             var ship=deck.transform.GetComponentsInChildren<Transform>().Single(t=>t.name=="港区运输船");
             Check(ship.Find("主甲板").GetComponent<MeshRenderer>().enabled &&
                 ship.Find("主甲板").GetComponent<MeshRenderer>().sharedMaterial==source.Find("主甲板").GetComponent<MeshRenderer>().sharedMaterial &&
-                !deck.mainDeck.GetComponent<MeshRenderer>().enabled && !ship.GetComponentInChildren<Collider>(),"port visuals and synchronized collision");
+                !deck.mainDeck.GetComponent<MeshRenderer>().enabled,"port visuals and synchronized deck");
+            var precise=ship.Find("碰撞/船体与管堆");
+            var hits=ship.GetComponentsInChildren<Collider>(true);
+            Check(precise && hits.Length==source.Find("碰撞/船体与管堆").GetComponentsInChildren<MeshCollider>(true).Length &&
+                hits.Length>0 && hits.All(c=>c is MeshCollider m && m.sharedMesh && m.enabled && c.transform.IsChildOf(precise)) &&
+                !deck.GetComponentsInChildren<BoxCollider>().Any(c=>c.name=="管堆碰撞" && c.enabled),
+                "one set of fitted ship colliders, no coarse pipe proxies");
             var sky=RenderSettings.skybox;
             var fog=RenderSettings.fogColor;
             var sun=RenderSettings.sun;

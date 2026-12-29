@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: 1d9da5b7d69d048cc97f421e889ce297, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _PORT_YARD
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -23,6 +24,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _Apertures:
+        m_Texture: {fileID: 2800000, guid: b4d3ab479feb14ddcabfa864c45cac1f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BaseMap:
         m_Texture: {fileID: 2800000, guid: a5282c7155fb541ef9de1ec21ecff408, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -33,6 +38,10 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _Control:
         m_Texture: {fileID: 2800000, guid: 8f644b48089ea45d7aca8863796ff901, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _FloorNR:
+        m_Texture: {fileID: 2800000, guid: 04960c1e2d8d54e8ebf9224447ca880a, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MossBump:
@@ -74,6 +83,7 @@ Material:
     - _Desat: 0.62
     - _Growth: 0
     - _PatinaAmount: 1
+    - _Runoff: 1
     - _Salt: 0
     - _Smoothness: 0.16
     - _Tile: 0.21

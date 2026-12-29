@@ -54,7 +54,7 @@ namespace DarkWoods
             if(!hull || hull.Find("港区运输船"))return;
             var model=Resources.Load<GameObject>("PortFreighter");
             if(!model)return;
-            // 船舶网格和旧白模采用同一建模原点。只停用旧外观，不移动碰撞、物资或触发器。
+            // 船舶网格和旧白模采用同一建模原点。沿用物资、主甲板和触发器的位置。
             foreach(var group in hull.GetComponentsInChildren<LODGroup>(true))
                 if(!group.GetComponentInParent<ArenaObject>())group.enabled=false;
             foreach(var r in hull.GetComponentsInChildren<MeshRenderer>(true))
@@ -62,6 +62,17 @@ namespace DarkWoods
             var skin=Instantiate(model,hull,false);
             skin.name="港区运输船";
             skin.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
+
+            // 船模自带同坐标的管堆、栏杆和舰桥碰撞，两处战场共用。
+            // 首尾楼体盒仍参与移动和露天水圈计算，不挡射击与反射。
+            var solids=skin.transform.Find("碰撞/船体与管堆");
+            var proxies=hull.Find("碰撞");
+            if(!solids || !solids.GetComponentInChildren<MeshCollider>() || !proxies)return;
+            foreach(var box in proxies.GetComponentsInChildren<BoxCollider>())
+            {
+                if(box.name=="管堆碰撞")box.enabled=false;
+                if(box.name=="楼体碰撞")box.gameObject.layer=LayerMask.NameToLayer("Ignore Raycast");
+            }
         }
     }
 }

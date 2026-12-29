@@ -43,12 +43,28 @@ Material:
         m_Texture: {fileID: 2800000, guid: 5397a7da71131bc43a58bd40e84de967, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _BrickC:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BrickNR:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BumpMap:
         m_Texture: {fileID: 2800000, guid: e7b48f5ceb53df645b815a5e64b61617, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Color_Tint_Mask:
         m_Texture: {fileID: 2800000, guid: de483a2f8c33d15478acd1116553702e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _FinishNR:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrainNR:
+        m_Texture: {fileID: 2800000, guid: 6c33290b7bc17483e8e439c7098b8997, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Grunge01:
@@ -63,8 +79,20 @@ Material:
         m_Texture: {fileID: 2800000, guid: 9f6f30cda803e3d459c8dd4e9016427d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _LayerC:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerNR:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _NoiseMap:
         m_Texture: {fileID: 2800000, guid: f087ca23416d84bafa34bbe4fab0dca6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OldIronNR:
+        m_Texture: {fileID: 2800000, guid: bbbc5c60c2e394c04848c08535f18244, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _SecondNormalMap:
@@ -77,6 +105,10 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _T_Normal:
         m_Texture: {fileID: 2800000, guid: 8fedac27752597e458982e4ddfb4f675, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VaultSun:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - unity_Lightmaps:
@@ -106,6 +138,8 @@ Material:
     - _Blend: 0
     - _BlendMode: 0
     - _BumpScale: 1
+    - _Casing: 0
+    - _CastArea: 0
     - _CastShadows: 1
     - _ConservativeDepthOffsetEnable: 0
     - _Contrast: 1
@@ -124,15 +158,26 @@ Material:
     - _EnableBlendModePreserveSpecularLighting: 1
     - _EnableFogOnTransparent: 1
     - _Enable_Grunge: 0
+    - _Facade: 0
+    - _Fitting: 0
+    - _Forge: 0
     - _Form: 0
     - _Grunge_Mask_Invert: 0
     - _Grunge_Mask_Size: 512
     - _Grunge_Size: 512
+    - _Hawser: 0
+    - _HazeRelief: 0
+    - _HullSteel: 0
     - _Metallic: 0
+    - _Mineral: 0
     - _Moss: 0.3
     - _NormalMapStrength: 1
     - _NormalStrength: 0.9
     - _OpaqueCullMode: 2
+    - _PortDst: 0
+    - _PortLayer: 0
+    - _PortSrc: 1
+    - _PortWrite: 1
     - _QueueControl: 1
     - _QueueOffset: 0
     - _RayTracing: 0
@@ -184,6 +229,7 @@ Material:
     - _Use_Texture_Inputs: 1
     - _VC: 0
     - _Vary: 0.35
+    - _Vault: 0
     - _Wet: 0
     - _WorkflowMode: 1
     - _ZTest: 4
@@ -206,6 +252,7 @@ Material:
     - _Dirt_Controls: {r: 0.5, g: 0.8, b: 0.5, a: 1}
     - _DoubleSidedConstants: {r: 1, g: 1, b: -1, a: 0}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _Finish: {r: 0, g: 0, b: 0, a: 0}
     - _FormSize: {r: 2.4, g: 1.2, b: 0.018, a: 0}
     - _Grunge01_Size: {r: 800, g: 800, b: 800, a: 0}
     - _Grunge02_Size: {r: 256, g: 256, b: 256, a: 0}

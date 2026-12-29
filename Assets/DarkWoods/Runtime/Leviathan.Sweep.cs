@@ -64,7 +64,7 @@ namespace DarkWoods
             }
             AlignBody((1+4*progress)/6);
             // 中线为连续主甲板，避开用敌人或玩家碰撞体作为光阵支点。
-            if(landing)landing.localPosition=new Vector3(0,.095f,lane);
+            if(landing)landing.localPosition=new Vector3(0,warningPlane,lane);
         }
 
         // 02L 的光轴相对鲸头有外倾角。每次采样脊椎后按真实镜组校准，
@@ -130,7 +130,7 @@ namespace DarkWoods
             stripe.transform.SetParent(transform,false);
             landing=new GameObject("接光圆阵").transform;
             landing.SetParent(stripe.transform,false);
-            landing.localPosition=new Vector3(0,.095f,lane);
+            landing.localPosition=new Vector3(0,warningPlane,lane);
             float r=C.落点半径;
             // 箭头留在甲板上，圆阵随光束移动。
             var forward=Vector3.forward*sweepDirection;

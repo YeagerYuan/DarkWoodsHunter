@@ -16,6 +16,7 @@ namespace DarkWoods
         Material warningMaterial;
         Mesh waterSheet, warningQuad;
         MeshRenderer waterStamp;
+        float warningPlane;
 
         MeshRenderer ProjectWarning(GameObject root, Mesh mesh)
         {
@@ -44,7 +45,10 @@ namespace DarkWoods
             waterSheet.MarkDynamic();
             var root = new GameObject("水柱预警 · 波前");
             root.transform.SetParent(transform, false);
-            root.transform.localPosition = Vector3.up * .035f;
+            // 与风暴水膜共用实船甲板基准，避开钢板接缝和铆钉。引桥、掩体均不参与定高。
+            WaterBounds();
+            warningPlane = (waterDeck ? waterDeck.bounds.max.y - transform.position.y : 0) + .035f;
+            root.transform.localPosition = Vector3.up * warningPlane;
             waterStamp = ProjectWarning(root, waterSheet);
             waterStamp.enabled = false;
         }
@@ -127,7 +131,7 @@ namespace DarkWoods
             {
                 stripe = new GameObject("横贯甲板的预警带");
                 stripe.transform.SetParent(transform, false);
-                stripe.transform.localPosition = new Vector3(0, .033f, lane);
+                stripe.transform.localPosition = new Vector3(0, warningPlane, lane);
                 stripe.transform.localScale = new Vector3(15.8f, 1, C.激光宽度 * .5f);
                 ProjectWarning(stripe, warningQuad);
             }

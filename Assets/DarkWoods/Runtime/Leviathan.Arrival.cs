@@ -93,7 +93,7 @@ namespace DarkWoods
                 {
                     float age=Mathf.Clamp01((t-start)/2.8f);
                     var point=transform.TransformPoint(x-13*scale,SeaLevel,z*scale);
-                    spray.Frame(point,age,width*scale,high*scale,false);
+                    ShowSplash(spray,point,age,width*scale,high*scale);
                 }
                 Plume(breach,1.04f,48,154,93);
                 Plume(impact,4.93f,-90,173,135);

@@ -76,8 +76,7 @@ namespace DarkWoods
             HideWaterWarnings();
             HideJets();
             sprayAge=impactAge=-1;
-            if(breach)breach.Frame(Vector3.zero,0,0,0,false);
-            if(impact)impact.Frame(Vector3.zero,0,0,0,false);
+            ClearSplashes();
             marks.Clear();buoys.Clear();heights.Clear();incubators.Clear();
             if(whale)whale.gameObject.SetActive(false);
         }

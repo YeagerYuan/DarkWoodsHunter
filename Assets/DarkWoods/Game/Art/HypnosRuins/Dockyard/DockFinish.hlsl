@@ -164,10 +164,21 @@ void QuaySurface(RuinV i,half3 ng,half3 on,half3 base,inout SurfaceData s,inout 
         soot=saturate(grease*(dirt*.62+water*.23+contact*.4)*(.48+.56*medium.r));
         half rustBase=saturate(.57*spots+.135*edge+.16*water+.11*contact+.18*flow.r+.16*medium.r+.07*cloudy);
         half3 weights=FacingWeights(on);
-        float3 q=p*.53+float3(shift.x,shift.y,shift.x+shift.y);
+        // 装配偏移固定在自有门扇上。不同构件打散钢锈层与原污垢遮罩的相位。
+        float3 q=p*.536+float3(shift.x,shift.y,shift.x+shift.y)+float3(.268,.072,.543)*_Placement.w;
         half3 sheet=TILE(_Hull,q.zy).rgb*weights.x+TILE(_Hull,q.xz).rgb*weights.y+TILE(_Hull,q.xy).rgb*weights.z;
         half sheetGrain=clamp((Lum(sheet)-.148)*4.9,-.53,.66);
         half pits=saturate((sheet.r-sheet.b)*9);
+        half enameled=saturate((base.r-base.b-.128)*7.3)*saturate((base.g-.092)*8.33);
+        half washPlate=max(enameled,saturate(_Placement.z));
+        sheetGrain*=1-.683*washPlate;
+        pits*=1-.39*washPlate;
+        half4 rinse=NOISE(uv*float2(.29,.048)+shift*.37);
+        half4 bloom=NOISE(uv*float2(1.413,.154)+.268);
+        half streaks=smoothstep(.522,.794,rinse.g*.52+bloom.r*.18+low.a*.30);
+        half weep=streaks*vertical*saturate(under*.831+.47*trough+.21*wear);
+        rustBase=lerp(rustBase,rustBase*.76+.21*weep+.122*trough+.052*bloom.a,washPlate);
+        water=saturate(water+.26*weep);
         half run=saturate(smoothstep(.41,.79,path)*vertical*(.26+.55*under+.25*trough));
         // 锡皮、水泵旧漆、铸铁的擦亮、底漆、锈核是三种不同的反光。
         half paint=(kind==DOCK_PAINT || kind==DOCK_IRON || kind==DOCK_SCALE)?1:0;
@@ -187,6 +198,8 @@ void QuaySurface(RuinV i,half3 ng,half3 on,half3 base,inout SurfaceData s,inout 
         c=lerp(c,c*half3(.78,.53,.32),saturate(trail*wear*1.18));
         c=lerp(c,subcoat,chipped);
         c=lerp(c,rustTone,saturate(oxide));
+        c=lerp(c,lerp(c*half3(.773,.752,.688),half3(.118,.042,.018),.543),weep*.593);
+        c=lerp(c,half3(.239,.239,.212),washPlate*vertical*smoothstep(.688,.877,rinse.a*.59+.41*bloom.g)*.24);
         metal=saturate(lerp(metal,.58,polish)*(1-oxide*.97));
         gloss+=.058*polish-.19*oxide-.15*mottled-.09*sheetGrain+.047*lines;
         height=.00103*sheetGrain+.00115*mottled-.0014*chipped+.00165*oxide-.0008*lines;
@@ -289,9 +302,28 @@ void QuaySurface(RuinV i,half3 ng,half3 on,half3 base,inout SurfaceData s,inout 
         }
         normal=ReliefNormal(i.ws,ng,height,_Relief*bump);
     }
+    // 分件遮蔽贴图负责锈蚀位置。细法线和反射锥宽度跟随物体旋转，
+    // 合页、门扇移动时不发生纹理滑动。非金属保留原来的材质属性。
+    bool aggregate=kind==DOCK_CEMENT || kind==DOCK_BREAK;
+    bool hard=kind==DOCK_PAINT || kind==DOCK_IRON || kind==DOCK_SCALE || exposed;
+    float3 U,V;
+    float2 q=MillPlane(p,on,U,V);
+    half4 steel=TILE(_OldIronNR,q*.917+shift);
+    half4 grit=TILE(_GrainNR,q*.522+shift);
+    if(!lit && (aggregate||hard)){
+        half4 grain=aggregate?grit:steel;
+        half bare=hard?grain.a*(1-oxide)*saturate(chipped+polish+metal*.587):0;
+        half gritScale=aggregate?.87h:(.64h+.29h*oxide);
+        half3 b=MillNormal(on,U,V,(grain.xy-.5)*gritScale*_Relief);
+        half3 offset=TransformObjectToWorldNormal(b)-ng;
+        normal=normalize(normal+offset);
+        half subpixel=smoothstep(.006,.041,max(length(ddx(q)),length(ddy(q))));
+        gloss=clamp(gloss+(.734-grain.b)*(aggregate?.32:.411)+bare*.062-.088*subpixel,.068,.727);
+        metal=aggregate?0:saturate(metal+bare*(1-metal)*.644);
+    }
     s.albedo=max(0,c);
     s.metallic=saturate(metal);
-    s.smoothness=gloss;
+    s.smoothness=GeometricNormalFiltering(gloss,normal,.126,.217);
     s.occlusion=lerp(.43,1,ao);
 }
 #endif

@@ -1,6 +1,11 @@
 Shader "DarkWoods/HypnosRuins/LeviathanStormSky"
 {
-    Properties { [NoScaleOffset]_CloudNoise("Noise",2D)="gray"{} _Squall("Storm",Range(0,1))=1 }
+    Properties
+    {
+        [NoScaleOffset]_CloudNoise("Noise",2D)="gray"{}
+        _Squall("Storm",Range(0,1))=1
+        _Lightning("Cloud flash",Vector)=(0,0,0,0)
+    }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox" }
@@ -14,6 +19,7 @@ Shader "DarkWoods/HypnosRuins/LeviathanStormSky"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_CloudNoise);
             CBUFFER_START(UnityPerMaterial)
+                float4 _Lightning;
                 float _Squall;
             CBUFFER_END
             struct V { float4 cs:SV_POSITION; float3 ray:TEXCOORD0; };
@@ -47,13 +53,13 @@ Shader "DarkWoods/HypnosRuins/LeviathanStormSky"
                 float y=saturate(d.y);
                 float t=_Time.y;
                 float2 p=d.xz/(y+.115);
-                float2 drift=float2(.046,-.023)*t;
+                float2 drift=float2(.058,.026)*t;
                 float2 uv=p*float2(1.84,1.46)+14.3+drift;
                 float2 flow=float2(n(uv*.82),n(uv.yx*.67+3.7));
                 float low=cloud(uv+.72*flow);
                 float mid=cloud(p*3.6+1.9*flow+drift*.54);
                 float edge=smoothstep(.31,.73,mid*.38+low*.62);
-                float3 breakDir=normalize(float3(1,.31,.33));
+                float3 breakDir=normalize(float3(.912,.31,.409));
                 float facing=saturate(dot(d,breakDir));
                 float falloff=pow(facing,6);
                 float backlight=falloff*.68+pow(facing,32)*.6;
@@ -69,7 +75,23 @@ Shader "DarkWoods/HypnosRuins/LeviathanStormSky"
                 float3 marine=unity_FogColor.rgb*(.94+.23*falloff);
                 sky=lerp(marine,sky,smoothstep(0,.34,y));
                 sky+=float3(.25,.32,.37)*pow(facing,45)*(.29+.82*lining);
-                float3 day=lerp(unity_FogColor.rgb,float3(.53,.69,.66)*(1.22-edge*.45),smoothstep(0,.52,y));
+                // 闪电从积雨云背面照亮云缘，分支藏入云底和远处海雾。
+                UNITY_BRANCH if(_Lightning.z>0)
+                {
+                    float aim=saturate(dot(d.xz,_Lightning.xy)+y*.22);
+                    float axis=dot(d.xz,float2(-_Lightning.y,_Lightning.x));
+                    float2 bolt=float2(y,_Lightning.w);
+                    float jitter=(n(bolt*19)-.5)*.068+(n(bolt*77)-.5)*.023+(n(bolt*294)-.5)*.008;
+                    float path=axis-.19*(y-.22)+jitter;
+                    float width=max(.0008,fwidth(path)*.38);
+                    float wire=1-smoothstep(.00018,width+.00032,abs(path));
+                    float fork=1-smoothstep(0,width,abs(path+.57*(.16-y)+.34*jitter));
+                    float arc=(wire+fork*.38*(1-smoothstep(.12,.16,y)))*smoothstep(.018,.093,y)*(1-smoothstep(.16,.28,y));
+                    float cloudLight=pow(aim,23)*(.25+lining*.46+mid*.24);
+                    sky+=float3(.48,.66,1)*_Lightning.z*(cloudLight+aim*arc*1.63);
+                }
+                float3 overcast=lerp(float3(.67,.80,.92),float3(.18,.32,.48),smoothstep(.12,.85,y));
+                float3 day=lerp(unity_FogColor.rgb,overcast*(1.24-edge*.48),smoothstep(0,.52,y));
                 return half4(lerp(day,sky,_Squall),1);
             }
             ENDHLSL

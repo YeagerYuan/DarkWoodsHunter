@@ -5,6 +5,7 @@ namespace DarkWoods
     {
         public Shot kind; public int polarity; public float damage;
         Vector3 direction;float speed,turn,expires,plumeUntil; Transform owner;
+        Monster pursuingGuard;
         bool furnace, machineRoomTracker;
         internal float PlinthClearance;
         GroundDroneVisual model;
@@ -12,6 +13,7 @@ namespace DarkWoods
         public static EnemyBolt Fire(Monster source,Shot type,int color,Vector3 position,Vector3 target,float velocity,float hit,float turnRate=120)
         {
             var bolt=Spawn(source ? source.transform : null, type, color, position, target, velocity, hit, turnRate, source && source.P15);
+            if (type is Shot.空中追踪 or Shot.机械鼠) bolt.pursuingGuard = source;
             bolt.machineRoomTracker = type==Shot.空中追踪 && SonnySignals.IsMachineRoomGuard(source);
             if(source && source.hatchOwner)source.hatchOwner.TrackHatchShot(bolt);
             if(source && source.data && source.data.种类==Family.叹息之柱 && type==Shot.空中追踪)
@@ -108,7 +110,7 @@ namespace DarkWoods
         public bool OwnedBy(Transform source) => owner==source;
         bool SphereCastIgnoringOwner(Vector3 origin, float radius, Vector3 dir, float maxDist, out RaycastHit nearest)
         {
-            int count = Physics.SphereCastNonAlloc(origin, radius, dir, castHits, maxDist, -1, QueryTriggerInteraction.Ignore);
+            int count = Physics.SphereCastNonAlloc(origin, radius, dir, castHits, maxDist, kind == Shot.机械鼠 || !Hunter.Current ? Physics.AllLayers : Hunter.Current.ShotMask, QueryTriggerInteraction.Ignore);
             nearest = default;
             float best = float.PositiveInfinity;
             for (int i = 0; i < count; i++)
@@ -141,7 +143,7 @@ namespace DarkWoods
         void Update()
         {
             if(Time.deltaTime<=0)return;
-            var h=Hunter.Current;if(!h||Time.time>expires){Destroy(gameObject);return;}
+            var h=Hunter.Current;if(!h||Time.time>expires || (pursuingGuard && pursuingGuard.StandingDown)){Destroy(gameObject);return;}
             var p=transform.position;var target=h.transform.position+Vector3.up*(kind==Shot.机械鼠?.12f:h.BodyCenterHeight);
             if(Time.time<plumeUntil)
             {

@@ -13,6 +13,7 @@ Shader "DarkWoods/HypnosRuins/Water"
         _Flow("流向和速度",Vector)=(.02,.012,0,0)
         _Edge("岸边柔化（米）",Float)=.12
         _Open("见天程度",Range(0,1))=1
+        _Offshore("外海涌浪",Range(0,1))=0
         _Reflect("倒影强度",Range(0,1.5))=1
     }
     SubShader
@@ -43,7 +44,7 @@ Shader "DarkWoods/HypnosRuins/Water"
             half4 _Shallow,_Deep;
             float4 _Flow;
             float _Clear,_Scale,_Edge;
-            half _Wave,_Reflect,_Open;
+            half _Wave,_Reflect,_Open,_Offshore;
             CBUFFER_END
             struct A{float4 pos:POSITION;UNITY_VERTEX_INPUT_INSTANCE_ID};
             struct V{float4 cs:SV_POSITION;float3 ws:TEXCOORD0;UNITY_VERTEX_OUTPUT_STEREO};
@@ -86,6 +87,13 @@ Shader "DarkWoods/HypnosRuins/Water"
                 b+=UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,p.yx*.43-_Flow.yx*t*.7));
                 half calm=SAMPLE_TEXTURE2D(_NoiseMap,sampler_LinearRepeat,i.ws.xz*.013+t*.002).r;
                 half amp=_Wave*(.35+.9*calm)*saturate(1.2-dist/420);
+                // 近堤浪脊斜穿短波。高频随视距减小，海天线仍服从同一高度雾。
+                UNITY_BRANCH if(_Offshore>.5)
+                {
+                    float2 swell=float2(dot(i.ws.xz,float2(.912,.409)),dot(i.ws.xz,float2(-.409,.912)));
+                    half2 ripples=UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,swell*float2(.027,.056)+float2(-.005,.009)*t)).xy;
+                    b.xy=b.xy*lerp(.88,.38,smoothstep(35,122,dist))+ripples*half2(.79,1.49);
+                }
                 half3 n=normalize(half3(b.x*amp,1,b.y*amp));
                 float raw=LinearEyeDepth(SampleSceneDepth(uv),_ZBufferParams);
                 float self=LinearEyeDepth(i.ws,UNITY_MATRIX_V);
@@ -105,7 +113,11 @@ Shader "DarkWoods/HypnosRuins/Water"
                 float jit=InterleavedGradientNoise(i.cs.xy,0);
                 half4 ss=Mirror(i.ws,r,jit);
                 env=lerp(env,ss.rgb,ss.a);
-                c=lerp(c,env,saturate(f*1.15+.035)*_Reflect);
+                half visibility=saturate(f*1.15+.035);
+                // 翻转的浪面保留可辨的青灰水体和被风打碎的倒影。控制低视角截白。
+                half trough=lerp(.515,.862,smoothstep(-.11,.105,dot(n.xz,v.xz)));
+                visibility*=lerp(1,lerp(trough,1,ss.a*.73),_Offshore);
+                c=lerp(c,env,visibility*_Reflect);
                 half sp=pow(saturate(dot(r,m.direction)),420)*6+pow(saturate(dot(r,m.direction)),60)*.35;
                 c+=m.color*sp*m.shadowAttenuation*(.4+f);
                 c=RuinAir(c,i.ws);

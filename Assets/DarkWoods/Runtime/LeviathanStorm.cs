@@ -11,6 +11,7 @@ namespace DarkWoods
     {
         const string Folder="DarkWoodsVFX/LeviathanStorm";
         static readonly int Storm=Shader.PropertyToID("_Squall");
+        static readonly int Lightning=Shader.PropertyToID("_Lightning");
         readonly List<Object> owned=new();
         readonly List<Material> materials=new();
         readonly List<MeshRenderer> layers=new();
@@ -33,24 +34,15 @@ namespace DarkWoods
         Volume volume;
         bool weather;
         bool controlled;
-        Transform breakers;
-        Material spray;
-        static readonly int Plume=Shader.PropertyToID("_Plume");
+        readonly System.Random thunder=new(122929);
+        float squall, strikeIn=5.2f;
+        Vector4 flash;
 
         public void ArrivalWeather(float progress,float seconds,float scale)
         {
             controlled=progress<1;
             age=1.65f*progress;
             Set(progress);
-            if(!breakers)return;
-            bool falling=seconds>=4.8f;
-            float t=seconds-(falling?4.93f:1.12f);
-            bool visible=t>=0 && t<2.74f;
-            if(breakers.gameObject.activeSelf!=visible)breakers.gameObject.SetActive(visible);
-            if(!visible)return;
-            breakers.localPosition=new Vector3(18+87*scale,-1.49f,(falling?-91:48)*scale);
-            breakers.localScale=Vector3.one*scale;
-            spray.SetVector(Plume,new Vector4(t,falling?1.31f:1,0,0));
         }
 
         public static LeviathanStorm StartFor(Leviathan boss)
@@ -138,19 +130,17 @@ namespace DarkWoods
             }
             else deck=new Bounds(new Vector3(0,-.4f,-3.95f),new Vector3(31.6f,.8f,76.1f));
             var min=deck.min;var max=deck.max;
+            // 主甲板本身有约一厘米起伏，水膜仅压在低处，高出的铆钉、焊缝保留原材质。
             Add("甲板雨水",Grid(min.x+.14f,max.x-.14f,min.z,max.z,max.y+.008f,1,1),Make("Deck"));
             // 近船处加密。左右舷共用连续波相，港区西侧在岸线前逐渐收平。
             var swell=Make("Swell");
             swell.SetFloat("_Harbour",boss.PortDeck ? 1 : 0);
             Add("外海涌浪",Grid(-215,215,-215,215,boss.SeaLevel+.08f,248,248,true),swell);
-            var rain=RainMesh(random);
-            Add("斜雨",rain,Make("Rain"));
-            if(controlled)
-            {
-                spray=Make("Breakers");
-                breakers=Add("出水与鲸落 · 破浪",rain,spray);
-                breakers.gameObject.SetActive(false);
-            }
+            Add("斜雨",Seeds(random,Application.isMobilePlatform?4200:13120,new Vector3(130,120,160)),Make("Rain"));
+            var spindrift=Make("Spindrift");
+            spindrift.SetFloat("_Harbour",boss.PortDeck ? 1 : 0);
+            Add("拍舷飞沫",Seeds(random,Application.isMobilePlatform?380:1280,new Vector3(52,14,106)),spindrift)
+                .localPosition=Vector3.up*(boss.SeaLevel+.08f);
             Add("舷灯",LampMesh(),Make("Lamps"));
             var shell=boss.transform.Find("独眼鲸/蓝色护盾");
             if(shell)
@@ -181,22 +171,24 @@ namespace DarkWoods
 
         void Set(float t)
         {
-            if(!applied)
+            if(applied && squall==t)return;
+            // 登船演出前半沿用港区的天空、海水倒影和光线，只为远处鲸体放开裁剪距离。
+            if(!applied || (squall>0)!=(t>0))
             {
                 applied=true;
-                ShowEffects(true);
-                RenderSettings.skybox=sky;
+                ShowEffects(t>0);
+                if(eye)eye.farClipPlane=stormClip;
+                RenderSettings.skybox=t>0 ? sky : oldSky;
             }
-            RenderSettings.fogColor=Color.Lerp(fogTint,new Color(.525f,.594f,.632f),t);
+            squall=t;
+            if(t<=0)flash=Vector4.zero;
+            LightWeather();
             RenderSettings.fogDensity=Mathf.Lerp(density,.0062f,t);
-            RenderSettings.ambientSkyColor=Color.Lerp(zenith,new Color(.68f,.77f,.85f),t);
-            RenderSettings.ambientEquatorColor=Color.Lerp(horizon,new Color(.42f,.47f,.51f),t);
             RenderSettings.ambientGroundColor=Color.Lerp(ground,new Color(.21f,.23f,.27f),t);
-            RenderSettings.reflectionIntensity=Mathf.Lerp(reflection,.37f,t);
+            RenderSettings.reflectionIntensity=Mathf.Lerp(reflection,.54f,t);
             if(sun)
             {
-                sun.intensity=Mathf.Lerp(sunPower,1.72f,t);
-                sun.transform.rotation=Quaternion.Slerp(sunAngle,Quaternion.LookRotation(new Vector3(.59f,-1,-.38f)),t);
+                sun.transform.rotation=Quaternion.Slerp(sunAngle,Quaternion.LookRotation(new Vector3(-.67f,-1,-.30f)),t);
                 sun.color=Color.Lerp(sunTint,new Color(.90f,.95f,.99f),t);
             }
             volume.weight=t;
@@ -204,8 +196,37 @@ namespace DarkWoods
             foreach(var mat in materials)mat.SetFloat(Storm,t);
         }
 
+        // 云内放电仅一次缓升、衰减。天空、积水、雨丝和主光共用包络，不使用全屏闪白。
+        void LightWeather()
+        {
+            var light=new Color(.56f,.78f,1,0)*flash.z;
+            RenderSettings.fogColor=Color.Lerp(fogTint,new Color(.525f,.594f,.632f)+light*.083f,squall);
+            RenderSettings.ambientSkyColor=Color.Lerp(zenith,new Color(.68f,.77f,.85f)+light*.28f,squall);
+            RenderSettings.ambientEquatorColor=Color.Lerp(horizon,new Color(.42f,.47f,.51f)+light*.15f,squall);
+            if(sun)sun.intensity=Mathf.Lerp(sunPower,1.72f+flash.z*.84f,squall);
+            foreach(var mat in materials)if(mat.HasProperty(Lightning))mat.SetVector(Lightning,flash);
+        }
+
+        void Thunderhead()
+        {
+            if(!applied || squall<.99f || Time.deltaTime<=0)return;
+            float before=strikeIn;
+            strikeIn-=Time.deltaTime;
+            if(strikeIn>0)return;
+            if(before>0)
+            {
+                float angle=((float)thunder.NextDouble()-.5f)*2.6f;
+                flash=new Vector4(Mathf.Cos(angle),Mathf.Sin(angle),0,(float)thunder.NextDouble()*11);
+            }
+            float t=-strikeIn;
+            flash.z=Mathf.SmoothStep(0,1,t/.095f)*(1-Mathf.SmoothStep(0,1,(t-.095f)/.53f));
+            if(t>=.625f)strikeIn=10+13*(float)thunder.NextDouble();
+            LightWeather();
+        }
+
         void Update()
         {
+            Thunderhead();
             if(controlled || offshore)return;
             // 通过调试入口切到港区其他场地时也不让风暴跟着玩家走。
             var player=Hunter.Current;
@@ -327,12 +348,12 @@ namespace DarkWoods
             return mesh;
         }
 
-        Mesh RainMesh(System.Random rnd)
+        Mesh Seeds(System.Random rnd,int count,Vector3 size)
         {
-            var drops=new Vector3[Application.isMobilePlatform?4200:13120];
+            var drops=new Vector3[count];
             float Next()=>(float)rnd.NextDouble();
             for(int i=0;i<drops.Length;i++)drops[i]=new Vector3(Next(),Next(),Next());
-            return Own(Billboards(drops,new Bounds(Vector3.zero,new Vector3(130,120,160))));
+            return Own(Billboards(drops,new Bounds(Vector3.zero,size)));
         }
 
         Mesh LampMesh()

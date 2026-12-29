@@ -1,6 +1,6 @@
 # 修普诺斯港 · 重构版的第三方素材
 
-本页记录[重构场景](../Assets/DarkWoods/Game/Scenes/修普诺斯港_重构.unity)用到的外部模型和贴图，文件都在 [HypnosRuins](../Assets/DarkWoods/Game/Art/HypnosRuins/)。来源按本机「城市搭景库」的取用记录整理。场景里原有的玩法部件沿用各自的来源说明。
+本页记录[正式港区](../Assets/DarkWoods/Game/Scenes/修普诺斯港.unity)用到的外部模型和贴图，文件都在 [HypnosRuins](../Assets/DarkWoods/Game/Art/HypnosRuins/)。来源按本机「城市搭景库」的取用记录整理。场景里原有的玩法部件沿用各自的来源说明。
 
 ## 需要署名 · CC BY 4.0
 
@@ -25,6 +25,17 @@
 | Cracked Salt Flat Ground | 3d.freegameui.net | CC0（按下载记录） | `盐壳_色` |
 
 草叶、水纹、做旧噪声、地面总控图和帆布底色由本项目脚本生成。
+
+## 2026-12-27 · 工业区表面细节
+
+正式版沿用「首层车间」在本机归档的 [Poly Haven](https://polyhaven.com/license) 和 CGBookcase 材质。下面列出这次实际进入 [Furnace/Maps](../Assets/DarkWoods/Game/Art/HypnosRuins/Furnace/Maps/) 的来源。本机用材记录均为 CC0。源图经过裁切或降采样，按需保留底色并重组法线、粗糙度、金属度与灰皮高度通道。
+
+| 用途 | 图组与来源 |
+| --- | --- |
+| 钢梁、压型板与锈层 | Oxide [Rusty Metal 04](https://polyhaven.com/a/rusty_metal_04)、Flake [Rust Coarse 01](https://polyhaven.com/a/rust_coarse_01)、Zinc [Worn Corrugated Iron](https://polyhaven.com/a/worn_corrugated_iron) |
+| 混凝土、抹灰与砖 | Cast [Dirty Concrete](https://polyhaven.com/a/dirty_concrete)、Vein [Concrete Layers](https://polyhaven.com/a/concrete_layers)、Lime [Cracked Concrete Wall](https://polyhaven.com/a/cracked_concrete_wall)、Brick [Red Brick Plaster Patch 02](https://polyhaven.com/a/red_brick_plaster_patch_02) |
+| 地面骨料、磨耗 | Grit [Gravel Embedded Concrete 02](https://polyhaven.com/a/gravel_embedded_concrete_02)、Floor [Worn Concrete Floor](https://polyhaven.com/a/worn_concrete_floor) |
+| 叶脉表面 | Leaf_NR [Autumn Leaf 17](https://www.cgbookcase.com/textures/autumn-leaf-17)，Dorian Zgraggen，CGBookcase |
 
 ## 仍待核对 · 发布前要确认来源
 

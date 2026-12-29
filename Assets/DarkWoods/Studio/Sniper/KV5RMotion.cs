@@ -357,7 +357,6 @@ namespace DarkWoods.Studio
                 if(state!=Move.Heal)Start(Move.Heal,10);
                 focus=0;
                 Sample(1);
-                rig.nodes[0].localPosition+=Vector3.down*.51f;
             }
             else if(Aim || state==Move.Aim && focus>0)
             {

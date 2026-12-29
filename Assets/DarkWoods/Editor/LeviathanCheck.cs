@@ -110,7 +110,8 @@ namespace DarkWoods.EditorTools
                     h=Hunter.Current;
                     w=Object.FindFirstObjectByType<Leviathan>();
                     Check(h && w && w.Alive && h.health>0 && h.Armed,"player and live encounter");
-                    Check(!GameObject.Find("利维坦 · 海上风暴") && !Object.FindFirstObjectByType<LeviathanDeck>(),"standalone keeps its own sky and deck");
+                    Check(GameObject.Find("利维坦 · 海上风暴") && !h.cinematic && !Object.FindFirstObjectByType<LeviathanDeck>() &&
+                        GameObject.Find("港区运输船") && GameObject.Find("船体与管堆"),"standalone storm with local deck and fitted hull");
                     var area=(Rect)typeof(Leviathan).GetMethod("WaterBounds",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(w,null);
                     Check(Mathf.Abs(area.yMin+26.6f)<.05f && Mathf.Abs(area.yMax-34.1f)<.05f,"open weather deck "+area);
                     Check(Physics.Raycast(h.transform.position+Vector3.up,Vector3.down,out var floor,2) && floor.collider.name=="主甲板","deck");
@@ -240,8 +241,14 @@ namespace DarkWoods.EditorTools
                         Check(!Strike(c,1,1000),"blue cannot harm exposed eye");
                         h.slot=0;h.guard=false;
                         var cast=typeof(Hunter).GetMethod("CastWeaponRay",BindingFlags.NonPublic|BindingFlags.Instance);
-                        cast.Invoke(h,new object[]{false,h.Weapon,1000f});
-                        Check(!w.Alive,"red gun ray kills core");
+                        // 独眼在手枪衰减区，命中一次未必击破。每发都走真实射线并验证扣血。
+                        for(int shot=0;shot<4 && w.Alive;shot++)
+                        {
+                            float before=w.Life;
+                            cast.Invoke(h,new object[]{false,h.Weapon,1000f});
+                            Check(w.Life<before,$"red gun ray {shot+1} on exposed eye {before} -> {w.Life}");
+                        }
+                        Check(!w.Alive,"red gun rays kill core");
                         defeated=true;
                     }
                     if(w.State==Stage.击破)

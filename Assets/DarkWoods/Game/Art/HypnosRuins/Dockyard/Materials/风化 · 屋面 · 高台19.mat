@@ -23,6 +23,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _Apertures:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BaseMap:
         m_Texture: {fileID: 2800000, guid: a5282c7155fb541ef9de1ec21ecff408, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -33,6 +37,14 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _Control:
         m_Texture: {fileID: 2800000, guid: 8f644b48089ea45d7aca8863796ff901, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _FloorNR:
+        m_Texture: {fileID: 2800000, guid: 04960c1e2d8d54e8ebf9224447ca880a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HaliteNR:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MossBump:
@@ -71,11 +83,15 @@ Material:
     m_Floats:
     - _BumpScale: 1.1
     - _Contrast: 1
+    - _Deck: 0
     - _Desat: 0.62
     - _Growth: 0.1
+    - _HaliteScale: 0
     - _PatinaAmount: 0.95
+    - _Runoff: 0
     - _Salt: 0
     - _Smoothness: 0.16
+    - _StreetRain: 0
     - _Tile: 0.26
     - _UseControl: 0
     - _Water: 0.16

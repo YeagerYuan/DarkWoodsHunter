@@ -20,9 +20,9 @@ namespace DarkWoods
         bool steppingAside;
         Vector3 stepAsideOrigin, stepAsideDir;
         float stepAsideTargetDist, stepAsideMaxDuration, stepAsideStartTime = -1f, stepAsideBlockedTime;
-        internal bool InCombat => Signal.EndsWith("预警") ||
+        internal bool InCombat => !StandingDown && (Signal.EndsWith("预警") ||
             (engaged && player && player.health>0 && (player.transform.position-transform.position).sqrMagnitude<=52f*52f &&
-             (spawnSettings==null || spawnSettings.允许移动 || spawnSettings.允许攻击));
+             (spawnSettings==null || spawnSettings.允许移动 || spawnSettings.允许攻击)));
         Transform wheelFront, wheelRear;
         PatrolOptics optics;
         PowerMillRig mill;
@@ -119,8 +119,7 @@ namespace DarkWoods
             if (spawnSettings != null && !spawnSettings.允许攻击) RunAI(PassiveCore());
             else if(data.种类==Family.蜂王)RunAI(Queen());else RunAI(Pillar());
         }
-        float AIClock =>
-            DevDebugController.AITime;
+        float AIClock => (PauseGuardClock ? sleepSince : DevDebugController.AITime) - slept;
         void RunAI(IEnumerator routine){
             StartCoroutine(DevRun(routine));
         }
@@ -233,7 +232,7 @@ namespace DarkWoods
             yield return WaitSpawnStun();
             while (health > 0)
             {
-                if (!player || player.health <= 0 || dummy || (spawnSettings != null && !spawnSettings.允许攻击)) { yield return null; continue; }
+                if (StandingDown || !player || player.health <= 0 || dummy || (spawnSettings != null && !spawnSettings.允许攻击)) { yield return null; continue; }
                 Vector3 delta = player.transform.position - transform.position;
                 float flatDist = new Vector2(delta.x, delta.z).magnitude;
                 float heightDiff = Mathf.Abs(delta.y);
@@ -252,13 +251,13 @@ namespace DarkWoods
         }
         bool CanSeePlayer(float maxRange)
         {
-            if (!player || player.health <= 0) return false;
+            if (StandingDown || !player || player.health <= 0) return false;
             if (Mathf.Abs(player.transform.position.y - transform.position.y) > 16f) return false;
             Vector3 from = transform.position + Vector3.up * .75f;
             Vector3 to = player.transform.position + Vector3.up * 1.1f;
             Vector3 diff = to - from;
             if (diff.sqrMagnitude > maxRange * maxRange) return false;
-            if (Physics.Linecast(from, to, out var hit, -1, QueryTriggerInteraction.Ignore)
+            if (Physics.Linecast(from, to, out var hit, player.ShotMask, QueryTriggerInteraction.Ignore)
                 && !hit.transform.IsChildOf(player.transform) && !hit.transform.IsChildOf(transform))
                 return false;
             return true;
@@ -267,7 +266,7 @@ namespace DarkWoods
             yield return WaitSpawnStun();
             yield return WaitAI(.8f);float swap=AIClock+data.换色间隔;
             while(health>0){
-                if(!player||player.health<=0||dummy){yield return null;continue;}
+                if(StandingDown||!player||player.health<=0||dummy){yield return null;continue;}
                 if(data.种类!=Family.射击敌人&&data.固定极性<0&&data.换色间隔>0&&AIClock>=swap){yield return Change();swap=AIClock+data.换色间隔;}
                 if (spawnSettings != null && !spawnSettings.允许攻击) { yield return null; continue; }
                 if (changing) { yield return null; continue; }
@@ -308,7 +307,36 @@ namespace DarkWoods
             Signal="";
             SetColor();
         }
-        UnityEngine.AI.NavMeshPath path; float replan;
+        UnityEngine.AI.NavMeshPath path;
+        Vector3[] route;
+        int nextCorner;
+        float replan;
+
+        // 每次规划只取一次拐点，经过的点不再倒回去追。采样点只作方向参考。
+        Vector3 FollowRoute(Vector3 fallback)
+        {
+            if (flyingWorker || !arena.GetComponent<ArenaNavigation>()) return fallback;
+            if (AIClock >= replan)
+            {
+                replan = AIClock + .6f;
+                path ??= new UnityEngine.AI.NavMeshPath();
+                route = null;
+                nextCorner = 1;
+                if (UnityEngine.AI.NavMesh.SamplePosition(transform.position, out var start, 2, -1)
+                    && UnityEngine.AI.NavMesh.SamplePosition(player.transform.position, out var end, 2, -1)
+                    && UnityEngine.AI.NavMesh.CalculatePath(start.position, end.position, -1, path)
+                    && path.status != UnityEngine.AI.NavMeshPathStatus.PathInvalid)
+                    route = path.corners;
+            }
+            while (route != null && nextCorner < route.Length)
+            {
+                Vector3 offset = route[nextCorner] - transform.position;
+                offset.y = 0;
+                if (offset.sqrMagnitude > .45f * .45f) return offset.normalized;
+                nextCorner++;
+            }
+            return fallback;
+        }
         // 从浮标平滑飞至甲板上方。移动不依赖海面的地面射线，射击仍走巡逻机视线和预警。
         void FlyManta(MassOrb field)
         {
@@ -340,6 +368,7 @@ namespace DarkWoods
                 step=Vector3.zero;
             }
             step.y=Mathf.MoveTowards(pos.y,altitude,rise)-pos.y;
+            step = LimitEncounterStep(step);
             if(!field || !field.BlocksStep(pos,pos+step))transform.position=pos+step;
         }
         void Update(){
@@ -347,6 +376,7 @@ namespace DarkWoods
             if(DevDebugController.FrozenAI)return;
 
             if(P15){TurnFurnace();return;}
+            if (portRoom != null && health > 0) UpdatePortGuard();
             if (mill) mill.Tick(Time.deltaTime);
             if(Major&&opening!=null)for(int i=0;i<shutters.Length;i++){
                 float lift=Mathf.MoveTowards(lifts[i],opening[i]?1:0,Time.deltaTime*4);
@@ -358,28 +388,32 @@ namespace DarkWoods
             }
             var field = arena && data && FieldAffectsMovement ? arena.ActiveMassOrb : null;
             bool displaced = field && health > 0 && field.Displace(this);
-            TickGroundGravity();
+            // 悬浮机在力场里由力场控制高度，脱离后再平滑恢复离地距离。
+            if (!displaced || !flyingWorker) TickGroundGravity();
             if (!Major && health > 0 && transform.position.y < startY - 28f)
             {
                 ApplyHealthDamage(health + 1f);
                 return;
             }
-            if (displaced) return;
+            if (displaced) { ResetPatrolMove(); return; }
             if (steppingAside)
             {
                 TickSpawnStepAside();
+                // 同点出兵时，前一只让开后的落脚处才是它的独立驻点。
+                if (!steppingAside && portRoom != null) SetGuardPost();
                 return;
             }
             if (SpawnStunned) return;
             if (health <= 0 || !data || Major || dummy || !arena) return;
-            if (!player || player.health <= 0) { engaged = false; path?.ClearCorners(); return; }
+            if (!player || player.health <= 0) { engaged = false; ResetPatrolMove(); return; }
             if (spawnSettings != null && !spawnSettings.允许移动) return;
+            if (StandingDown) { ReturnToPost(field); return; }
             if(IsManta){FlyManta(field);return;}
             bool bike = data.种类 == Family.共享单车;
             var d=player.transform.position-transform.position;
             float dy = Mathf.Abs(d.y);
             d.y=0;
-            if (d.sqrMagnitude > 52f * 52f || dy > 16f) { engaged = false; path?.ClearCorners(); return; }
+            if (d.sqrMagnitude > 52f * 52f || dy > 16f) { engaged = false; ResetPatrolMove(); return; }
             if (!engaged)
             {
                 if (Time.time >= nextEngageCheck)
@@ -389,31 +423,25 @@ namespace DarkWoods
                 }
                 if (!engaged) return;
             }
+            if(IsPatrolBot)
+            {
+                MovePatrol(d, field);
+                return;
+            }
             if(d.sqrMagnitude>.01f)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(d),Time.deltaTime*(bike||data.近战追踪?260:155));
             Vector3 move = bike || data.近战追踪 ? (d.magnitude > .75f ? d.normalized : Vector3.zero) : (d.magnitude>9?d.normalized:d.magnitude<4?-d.normalized:transform.right*.38f);
-            if(!flyingWorker && d.magnitude>(bike?4.5f:8f) && arena.GetComponent<ArenaNavigation>()){
-                if(AIClock>=replan){
-                    replan=AIClock+.6f;
-                    path??=new UnityEngine.AI.NavMeshPath();
-                    if(!UnityEngine.AI.NavMesh.SamplePosition(transform.position,out var start,2,-1)
-                        || !UnityEngine.AI.NavMesh.SamplePosition(player.transform.position,out var end,2,-1)
-                        || !UnityEngine.AI.NavMesh.CalculatePath(start.position,end.position,-1,path)
-                        || path.status==UnityEngine.AI.NavMeshPathStatus.PathInvalid)
-                        path.ClearCorners();
-                }
-                if(path!=null && path.corners.Length>1){Vector3 corner=path.corners.Skip(1).FirstOrDefault(c=>Vector3.Distance(new Vector3(c.x,0,c.z),new Vector3(transform.position.x,0,transform.position.z))>.45f);if(corner!=Vector3.zero){move=corner-transform.position;move.y=0;move.Normalize();}}
-            }
+            if(d.magnitude>(bike?4.5f:8f)) move = FollowRoute(move);
             var anim=GetComponentInChildren<Animator>();if(anim&&anim.runtimeAnimatorController)anim.SetFloat("Speed",data.移速);
-            Vector3 step = move * data.移速 * Time.deltaTime;
+            Vector3 step = LimitEncounterStep(move * data.移速 * Time.deltaTime);
             bool ledgeBlocked = false;
             if (!flyingWorker && step.sqrMagnitude > .00001f)
             {
                 float probeDist = Mathf.Max(step.magnitude, bike ? .65f : .42f);
-                Vector3 probePos = transform.position + move.normalized * probeDist;
+                Vector3 probePos = transform.position + step.normalized * probeDist;
                 ledgeBlocked = !TryRaycastGround(probePos + Vector3.up * .9f, bike ? 2.15f : 2.75f, out _, true);
             }
             bool blocked = ledgeBlocked || (field && field.BlocksStep(transform.position, transform.position + step)) ||
-                (move.sqrMagnitude > .001f && HasMoveObstacle(transform.position + Vector3.up * (bike ? .68f : .35f), bike ? .34f : .28f, move, bike ? .72f : .62f, bike));
+                (step.sqrMagnitude > 1e-8f && HasMoveObstacle(transform.position + Vector3.up * (bike ? .68f : .35f), bike ? .34f : .28f, step, Mathf.Max(step.magnitude, bike ? .72f : .62f), bike));
             if(!blocked)
             {
                 transform.position += step;
@@ -469,13 +497,14 @@ namespace DarkWoods
 
             bool CanAdvance(Vector3 dir, out Vector3 candidateStep)
             {
-                candidateStep = dir * (moveSpeed * dt);
+                candidateStep = LimitEncounterStep(dir * (IsPatrolBot ? Mathf.Min(.3f,moveSpeed * dt) : moveSpeed * dt));
                 if (candidateStep.sqrMagnitude <= 1e-6f) return false;
+                dir = candidateStep.normalized;
                 if (!flyingWorker)
                 {
                     float probeDist = Mathf.Max(candidateStep.magnitude, bike ? .65f : .42f);
                     Vector3 probePos = transform.position + dir * probeDist;
-                    if (!TryRaycastGround(probePos + Vector3.up * .9f, bike ? 2.15f : 2.75f, out _, true))
+                    if (!TryRaycastGround(probePos + Vector3.up * .9f, bike ? 2.15f : 2.75f, out _, true, true))
                         return false;
                 }
                 if (field && field.BlocksStep(transform.position, transform.position + candidateStep))
@@ -484,7 +513,7 @@ namespace DarkWoods
                     transform.position + Vector3.up * (bike ? .68f : .35f),
                     bike ? .34f : .28f,
                     dir,
-                    bike ? .72f : .62f,
+                    Mathf.Max(candidateStep.magnitude, bike ? .72f : .62f),
                     bike);
             }
 
@@ -526,7 +555,7 @@ namespace DarkWoods
                 if (wheelFront) wheelFront.Rotate(spin, 0, 0, Space.Self);
                 if (wheelRear) wheelRear.Rotate(spin, 0, 0, Space.Self);
             }
-            if (fallSpeed <= 0f && TryRaycastGround(transform.position + Vector3.up * .5f, 4f, out var g, true))
+            if (!IsPatrolBot && fallSpeed <= 0f && TryRaycastGround(transform.position + Vector3.up * .5f, 4f, out var g, true))
             {
                 float targetY = g.point.y + (bike ? 0f : flyingWorker ? 1.4f : .66f);
                 if (flyingWorker || transform.position.y <= targetY + 1.25f)
@@ -536,8 +565,10 @@ namespace DarkWoods
 
         void TickGroundGravity()
         {
-            if (!data || Major || flyingWorker || dummy || health <= 0) return;
+            if (!data || Major || dummy || health <= 0) return;
             if (spawnSettings != null && !spawnSettings.允许移动 && data.力场位移 != FieldResponse.可以位移) return;
+            if (IsPatrolBot) { FollowPatrolGround(); return; }
+            if (flyingWorker) return;
             bool bike = data.种类 == Family.共享单车;
             float clearance = bike ? 0f : .66f;
             if (TryRaycastGround(transform.position + Vector3.up * .5f, 4f, out var g, true))
@@ -560,7 +591,7 @@ namespace DarkWoods
             transform.position += Vector3.down * (fallSpeed * Time.deltaTime);
         }
         void Shoot(Shot kind,int color,float speed,float damage,Vector3? mount=null,float turn=120){
-            if(!player || (IsManta && kind==Shot.机械鼠))return;
+            if(StandingDown || !player || (IsManta && kind==Shot.机械鼠))return;
             if(P15){FurnaceShot(kind,color,speed,damage,turn);return;}
             var target=player.transform.position+Vector3.up*(kind==Shot.机械鼠?.1f:1.1f);
             var p=mount??(transform.position+Vector3.up*(Major?1.5f:.55f));

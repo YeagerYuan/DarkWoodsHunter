@@ -59,8 +59,7 @@ namespace DarkWoods
         Wave Current => 波次[WaveIndex];
         int ColorIndex => Current.蓝车 ? 1 : 0;
 
-        // 01 resets WavesStarted on withdrawal and on death. A restored gate never
-        // starts training. LateUpdate observes both the room and the gate after Update.
+        // 死亡或主动重开会重置主门。暂时离开则保留方向、车组和剩余预警时间。
         void LateUpdate()
         {
             // A gate can also restore a previously completed room without a local attempt.
@@ -79,6 +78,7 @@ namespace DarkWoods
             }
             if (h.cinematic || Time.deltaTime <= 0) return;
             if (DevDebugController.FrozenAI) return;
+            if (主门 && 主门.PortRoom?.Away == true) return;
             if (主门 && !Running && !Completed) BeginAttempt();
             if (!Running) return;
             float dt = Time.deltaTime;
@@ -165,6 +165,7 @@ namespace DarkWoods
             var unit = root.AddComponent<Monster>();
             unit.data = data;
             unit.health = data.生命;
+            if (主门) unit.BindPortRoom(主门.PortRoom);
             bikes.Add(unit);
         }
 

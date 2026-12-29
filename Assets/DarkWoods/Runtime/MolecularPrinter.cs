@@ -42,12 +42,22 @@ namespace DarkWoods
             var hero = Hunter.Current;
             if (!hero || !hero.arena || !hero.arena.TryGetComponent<HypnosPort>(out var port)
                 || port.gameObject.scene != terminal.gameObject.scene) return;
+            // 同一终端只换静态机柜，扫描轨迹、屏幕与互动仍属于原预制体。
+            if (port.记忆体机柜)
+            {
+                var console = terminal.GetComponentInChildren<DeviceRig>(true);
+                var cabinet = console ? console.transform.Find("Console") : null;
+                if (cabinet && cabinet.TryGetComponent<MeshFilter>(out var body))
+                    body.sharedMesh = port.记忆体机柜;
+            }
             int station = port.记忆体 == null ? -1 : System.Array.IndexOf(port.记忆体, terminal);
             // 铸造厂、巴贝奇和雨后遗城 01 号门保留橙色工业漆。
             if (station == 2 || port.bossTerminals[1] == terminal)
-                rig.Coat(rig.portHarbor);
+                rig.Coat(port.打印机海蓝漆 ? port.打印机海蓝漆 : rig.portHarbor);
             else if (station is 3 or 4 || port.bossTerminals[2] == terminal || (station == 0 && port.UsesWhale))
-                rig.Coat(rig.portSage);
+                rig.Coat(port.打印机灰绿漆 ? port.打印机灰绿漆 : rig.portSage);
+            else if (port.打印机原漆)
+                rig.Coat(port.打印机原漆);
         }
 
         static Vector3 FindSpace(Transform desk, Quaternion facing, Vector3 fallback)

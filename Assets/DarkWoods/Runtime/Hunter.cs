@@ -8,6 +8,7 @@ namespace DarkWoods
     public partial class Hunter : MonoBehaviour
     {
         public static Hunter Current {get;private set;}
+        internal int ShotMask => arena ? arena.射击检测层.value : Physics.AllLayers;
         public Arena arena; public Camera eye; public PlayerBalance balance;
         public float health,stamina,sensitivity=1; public int slot,blocks; public int[] magazine=new int[2],spent=new int[2];
         public FieldPack pack; public bool bag,wheel,guard;
@@ -73,7 +74,9 @@ namespace DarkWoods
         public bool Broken=>Time.time<broken;
         public float BrokenRemaining=>Mathf.Max(0f,broken-Time.time);
         public bool Equipping=>Time.time<equipEnd;
-        public float HealFraction=>Healing?Mathf.Clamp01((Time.time-healStart)/Mathf.Max(.1f,balance.治疗时间)):0;
+        internal const float HealPayment = .9f;
+        // Subtract the timestamps before rounding so the last frame reaches 100% even on a long run.
+        public float HealFraction=>Healing?Mathf.Clamp01((float)((Time.timeAsDouble-healStart)/Mathf.Max(.1f,balance.治疗时间))):0;
         public float ReloadFraction=>reloadEnd>0?Mathf.Clamp01(1-(reloadEnd-Time.time)/Mathf.Max(.01f,reloadLength)):-1;
         public string WeaponName=>!Armed?"空手":arena.mode==Arena.Mode.射击?new[]{"步枪","手枪","榴弹发射器"}[sampleWeapon]:arena.mode==Arena.Mode.经典靶场?new[]{"AK","USP","匕首"}[slot]:(slot == 2 ? "归零之刃" : SlotName(slot));
         internal bool CanInspectUTL => bayonet.UsesCharacter && !ThirdPersonPreview && !CarAtDoor && !Healing && !guard && !Equipping;
@@ -104,9 +107,10 @@ namespace DarkWoods
             deflected++;
             Feedback(string.IsNullOrEmpty(msg) ? "异色弹开" : msg, new Color(1f, .72f, .24f));
         }
-        internal void RecordCarExplosionHit(TrafficCarMonster car, float dealt, Color tint)
+        internal void RecordCarExplosionHit(TrafficCarMonster car, float dealt, Color tint, Vector3 contact)
         {
             if (!car) return;
+            ReportDamage(car.transform, contact, dealt, false, car.Dead);
             contactPoint = car.transform.position; attackTime = Time.time; critical = false; confirmed = true;
             damageDealt += dealt; recent.Enqueue((Time.time, dealt));
             if (car.Dead)
@@ -148,7 +152,8 @@ namespace DarkWoods
                 : (Scope == 0 && rifleMuzzle) ? rifleMuzzle.position : eye.transform.TransformPoint(new Vector3(.17f,-.14f,.55f));
             CombatVfx.Shot(muzzle,endpoint,Classic?new Color(1,.72f,.27f):Effects.Polar(slot),showTraces);
         }
-        GameObject dressing;float guardPose;
+        FirstPersonAid aidView;
+        float guardPose;
         CharacterController motor; AudioSource audioOut; Transform weaponMount; GameObject held;
         HunterBody body;
         public bool Sliding { get; private set; }
@@ -358,10 +363,11 @@ namespace DarkWoods
             }
         }
         float sampleNextShot;
-        Vector3 launchFrom,flightTarget; float flightStart,flightTime; float pitch,vertical,equipEnd,equipStart,reloadEnd,healStart=-100,broken,stagger,crouch,flightEnd,sway,recoil; Vector3 flight;
+        Vector3 launchFrom,flightTarget; float flightStart,flightTime; float pitch,vertical,equipEnd,equipStart,reloadEnd,broken,stagger,crouch,flightEnd,sway,recoil; Vector3 flight;
         ArenaObject landing; Collider[] ignored; bool healPaid,exhausted; public Stack selectedKit; Stack healingKit; int pendingReload;
+        double healStart=-100;
         public bool Healing=>healStart>-99;
-        void CancelHeal(){healStart=-100;healingKit=null;if(!wheel)selectedKit=null;if(dressing)dressing.SetActive(false);}
+        void CancelHeal(){healStart=-100;healingKit=null;if(!wheel)selectedKit=null;if(aidView)aidView.Clear();}
         internal void CancelModalActions(){Scope=0;guard=false;reloadEnd=0;CancelHeal();}
         float EntryPitch => arena.gameObject.scene.name=="Boss_PillarOfLament" ? -16f : arena.Nyx ? -11f : arena.GetComponent<PortDistrict>() ? -8f : 0;
         void Awake()
@@ -387,7 +393,6 @@ namespace DarkWoods
             SyncGuns();
             if(arena.mode==Arena.Mode.经典靶场){magazine[0]=30;magazine[1]=12;}sensitivity=PlayerPrefs.GetFloat("DarkWoods.Mouse",1);
             audioOut=gameObject.AddComponent<AudioSource>();weaponAudio=gameObject.AddComponent<AudioSource>();weaponAudio.playOnAwake=false;weaponMount=new GameObject("第一人称装备").transform;weaponMount.SetParent(eye.transform,false);
-            dressing=Effects.Shape("急救绷带",PrimitiveType.Cylinder,eye.transform,Vector3.zero,new Vector3(.055f,.0425f,.055f),new Color(.92f,.91f,.80f));dressing.SetActive(false);
             if(arena.mode==Arena.Mode.恐怖){var l=eye.gameObject.AddComponent<Light>();l.type=LightType.Spot;l.range=12;l.spotAngle=50;l.intensity=3;}
             if(arena.IsPolarity)weaponMount.gameObject.AddComponent<Studio.WeaponGuardField>().Bind(this);
             SetupCampaignView();
@@ -546,7 +551,8 @@ namespace DarkWoods
                 }
                 return;
             }
-            healingKit=item;selectedKit=item;healStart=Time.time;healPaid=false;reloadEnd=0;guard=false;
+            healingKit=item;selectedKit=item;healStart=Time.timeAsDouble;healPaid=false;reloadEnd=0;guard=false;
+            if(!aidView)aidView=weaponMount.gameObject.AddComponent<FirstPersonAid>();
         }
         Vector2 Look(){if(focusLost || captureFrame==Time.frameCount)return Vector2.zero;var action=A("Look");return action.ReadValue<Vector2>()*(action.activeControl?.device is Gamepad?Time.unscaledDeltaTime*1700:1);}
         void Actions(){
@@ -643,8 +649,23 @@ namespace DarkWoods
             if(StoryLocked||Time.time<stagger||!Armed||guard||Healing||reloadEnd>0||Time.time<equipEnd||Time.time<nextReady||arena.mode==Arena.Mode.恐怖||arena.mode==Arena.Mode.基础)return;
             if(arena.mode==Arena.Mode.射击){
                 if(sampleAmmo[sampleWeapon]<=0){NotifyEmpty();return;}sampleAmmo[sampleWeapon]--;sampleNextShot=Time.time+(sampleWeapon==0?.12f:.3f);WeaponFired?.Invoke();
-                ShotVisual(eye.transform.position+eye.transform.forward*60);if(sampleWeapon==2){SampleGrenade.Throw(eye.transform.position+eye.transform.forward*.55f,eye.transform.forward);WeaponSound("S_Rifle");return;}
-                if(Physics.Raycast(eye.transform.position,eye.transform.forward,out var hit,180,-1,QueryTriggerInteraction.Ignore)){ImpactPrint.Apply(this,hit,false);if(HitBarrier(hit,null,false)){recoil=.055f;WeaponSound(sampleWeapon==0?"S_Rifle":"S_Pistol");return;}if(arena.localMatch&&arena.localMatch.DamageGuest(hit.collider,0,30))return;var npc=hit.collider.GetComponentInParent<Monster>();if(npc)npc.Hit(hit.collider,0,sampleWeapon==0?30:38,2);var target=hit.collider.GetComponentInParent<ArenaObject>();if(target)target.TargetHit(35);}
+                ShotVisual(eye.transform.position+eye.transform.forward*60);
+                if(sampleWeapon==2)
+                {
+                    SampleGrenade.Throw(eye.transform.position+eye.transform.forward*.55f,eye.transform.forward,this);
+                    WeaponSound("S_Rifle");
+                    return;
+                }
+                if(Physics.Raycast(eye.transform.position,eye.transform.forward,out var hit,180,ShotMask,QueryTriggerInteraction.Ignore))
+                {
+                    ImpactPrint.Apply(this,hit,false);
+                    if(HitBarrier(hit,null,false)){recoil=.055f;WeaponSound(sampleWeapon==0?"S_Rifle":"S_Pistol");return;}
+                    if(arena.localMatch && arena.localMatch.DamageGuest(hit.collider,0,30))return;
+                    var npc=hit.collider.GetComponentInParent<Monster>();
+                    if(npc)HitSample(npc,hit.collider,hit.point,sampleWeapon==0?30:38,2);
+                    var target=hit.collider.GetComponentInParent<ArenaObject>();
+                    if(target)target.TargetHit(35,this,hit.point);
+                }
                 recoil=.055f;WeaponSound(sampleWeapon==0?"S_Rifle":"S_Pistol");return;
             }
             inspecting=0;bool blade=slot==2;
@@ -704,7 +725,7 @@ namespace DarkWoods
             Vector3 charOrigin = transform.position + Vector3.up * Mathf.Lerp(1.48f, .94f, crouch);
             Vector3 aimPoint = camOrigin + camDir * range;
             float bestDist = range;
-            foreach (var aimHit in Physics.RaycastAll(camOrigin, camDir, range, -1, QueryTriggerInteraction.Collide).OrderBy(h => h.distance))
+            foreach (var aimHit in Physics.RaycastAll(camOrigin, camDir, range, ShotMask, QueryTriggerInteraction.Collide).OrderBy(h => h.distance))
             {
                 if (aimHit.transform.IsChildOf(transform) || arena && arena.IsDeckBoundary(aimHit.collider)) continue;
                 if (Vector3.Dot(aimHit.point - charOrigin, camDir) <= 0f) continue;
@@ -750,7 +771,7 @@ namespace DarkWoods
                 if (!blade)
                 {
                     Vector3 aimPoint = origin + direction * range;
-                    foreach (var aimHit in Physics.RaycastAll(origin, direction, range, -1, QueryTriggerInteraction.Collide).OrderBy(h => h.distance))
+                    foreach (var aimHit in Physics.RaycastAll(origin, direction, range, ShotMask, QueryTriggerInteraction.Collide).OrderBy(h => h.distance))
                     {
                         if (aimHit.transform.IsChildOf(transform) || arena && arena.IsDeckBoundary(aimHit.collider)) continue;
                         if (Vector3.Dot(aimHit.point - charOrigin, direction) <= 0f) continue;
@@ -768,7 +789,7 @@ namespace DarkWoods
                 }
                 origin = charOrigin;
             }
-            var rayHits=Physics.RaycastAll(origin,direction,range,-1,QueryTriggerInteraction.Collide);
+            var rayHits=Physics.RaycastAll(origin,direction,range,ShotMask,QueryTriggerInteraction.Collide);
             var endpoint=origin+direction*(IsMarksman(slot)?Mathf.Min(range,200f):90f);
             Shot? passedWhiteKind = null;
             int prevFeedbackVersion = feedbackVersion;
@@ -791,6 +812,13 @@ namespace DarkWoods
                 Feedback(passedWhiteKind.Value==Shot.直线?"白色直线弹不可击落（举盾格挡）":"白色追踪弹不可击落（举盾格挡）", Color.white);
             if(!blade)ShotVisual(endpoint);
         }
+        internal void HitSample(Monster target, Collider part, Vector3 point, float damage, float multiplier)
+        {
+            float before = target.health;
+            bool core = target.Hit(part, 0, damage, multiplier);
+            ReportDamage(target.transform, point, before - target.health, core, target.health <= 0);
+        }
+
         void ResolveWeaponHit(RaycastHit hit, int color, bool blade, WeaponSettings round, float hitDamage, float distance)
         {
             ImpactPrint.Apply(this,hit,blade,bayonet.CutAngle);
@@ -799,14 +827,17 @@ namespace DarkWoods
             if(arena.Nyx && hit.collider.TryGetComponent<NyxTarget>(out var seal) && seal.owner==arena.Nyx)
             {
                 contactPoint=hit.point;
-                arena.Nyx.Strike(seal,blade?2:color,scaledDamage,this);
+                // 锁环和蓄能眼只影响机关进度，核心只统计本阶段实际扣血。
+                float before=arena.Nyx.Life;
+                if(arena.Nyx.Strike(seal,blade?2:color,scaledDamage,this) && arena.Nyx.Life<before)
+                    ReportDamage(seal.transform,hit.point,before-arena.Nyx.Life,true,arena.Nyx.Life<=0);
                 return;
             }
             if (arena.Whale && hit.collider.transform.IsChildOf(arena.Whale.transform))
             {
                 float before=arena.Whale.Life;
                 bool pod=arena.Whale.IsPod(hit.collider);
-                confirmed=arena.Whale.Strike(hit.collider,blade?2:color,scaledDamage);
+                confirmed=arena.Whale.StrikeAt(hit.collider,blade?2:color,scaledDamage,hit.point);
                 critical=arena.Whale.Life<before;
                 contactPoint=hit.point;
                 attackTime=Time.time;
@@ -865,11 +896,12 @@ namespace DarkWoods
             if(traffic){
                 if(traffic.Dead) return;
                 if(!blade && arena.IsPolarity){
-                    float dealt=scaledDamage;
+                    float dealt=scaledDamage, oldLife=traffic.生命;
                     bool hurt=traffic.Hit(color,dealt,hit.point);
                     if (campaignShot) combatImpact.StrikeVehicle(hit, hurt, traffic.Dead);
                     attackTime=Time.time;contactPoint=hit.point;critical=false;confirmed=hurt;
                     if(hurt){
+                        ReportDamage(traffic.transform, hit.point, oldLife-traffic.生命, false, traffic.Dead);
                         hits++;damageDealt+=dealt;recent.Enqueue((Time.time,dealt));
                         if(traffic.Dead){kills++;Feedback(traffic.极性==0?"红车已爆毁 · 掉落物资":"蓝车已爆毁 · 掉落物资",Effects.Polar(color));}
                         else Feedback($"击中{(traffic.极性==0?"红":"蓝")}车　{traffic.生命:0}/{traffic.最大生命:0}",Effects.Polar(color));
@@ -898,6 +930,7 @@ namespace DarkWoods
                 bool studioHit = (mechanical || standardShot) && impacts &&
                     impacts.Strike(enemy, hit, dealt, critical, !wasImmune && enemy.polarity != color);
                 if(confirmed){
+                    ReportDamage(enemy.transform, hit.point, dealt, critical, enemy.health <= 0);
                     if(!blade)hits++;damageDealt+=dealt;recent.Enqueue((Time.time,dealt));
                     if(enemy.firstDamage<0)enemy.firstDamage=Time.time;
                     if(enemy.health<=0){kills++;lastTTK=Time.time-enemy.firstDamage;}
@@ -910,7 +943,7 @@ namespace DarkWoods
                 }return;}
             if (campaignShot) combatImpact.Backstop(hit);
             else if (standardShot && rangePreview) rangePreview.Backstop(hit);
-            var prop=hit.collider.GetComponentInParent<ArenaObject>();if(prop&&prop.类型==Role.靶子){if(prop.TargetHit(hitDamage))targetsCleared++;confirmed=true;critical=false;attackTime=Time.time;Feedback("命中靶标",Color.white);}return;
+            var prop=hit.collider.GetComponentInParent<ArenaObject>();if(prop&&prop.类型==Role.靶子){if(prop.TargetHit(hitDamage,this,hit.point))targetsCleared++;confirmed=true;critical=false;attackTime=Time.time;Feedback("命中靶标",Color.white);}return;
         }
         bool HitBarrier(RaycastHit hit,GateColor? gun,bool blade)
         {
@@ -957,6 +990,7 @@ namespace DarkWoods
             Sound("S_Hit");if(health==0)BeginRecovery();
         }
         void Update(){
+            if(aidView)aidView.RestoreSupport();
             UpdateCursor();
             if(health<=0 || Reconstructing){AdvanceRecovery();return;}
             RetrySupplies();
@@ -982,7 +1016,17 @@ namespace DarkWoods
                 if(reloadEnd>0 && added>0){SaveRounds(pendingReload);Reloaded=true;}
                 reloadEnd=0;
             }
-            if(Healing){float elapsed=(Time.time-healStart)/Mathf.Max(.1f,balance.治疗时间);if(elapsed>=.9f&&!healPaid&&healingKit!=null&&pack.items.Remove(healingKit)){health=Mathf.Min(balance.生命上限,health+balance.治疗量);healPaid=true;PracticedKit=true;if(selectedKit==healingKit)selectedKit=null;}if(elapsed>=1){healStart=-100;healingKit=null;if(!wheel)selectedKit=null;}}
+            if(Healing)
+            {
+                float elapsed=HealFraction;
+                if(elapsed>=HealPayment && !healPaid && healingKit!=null && pack.items.Remove(healingKit))
+                {
+                    health=Mathf.Min(balance.生命上限,health+balance.治疗量);
+                    healPaid=true;PracticedKit=true;
+                    if(selectedKit==healingKit)selectedKit=null;
+                }
+                if(elapsed>=1){healStart=-100;healingKit=null;if(!wheel)selectedKit=null;}
+            }
             if(wheel && (Time.time<stagger || editingView || Frozen)){wheel=false;selectedKit=null;if(!Frozen && !editingView)Lock(true);}
             if(!editingView && Time.time>=stagger)Actions();
             // Firing can hand the camera to the boss before this Update finishes.
@@ -1029,14 +1073,13 @@ namespace DarkWoods
                 // The baked block already positions both arms in the camera frame.
                 guardPose=bayonet.UsesClips ? 0 : Mathf.MoveTowards(guardPose,guard?1:0,Time.deltaTime*(guard?18.2f:11.1f));
                 float reloadPose=ReloadFraction<0?0:Mathf.Sin(Mathf.PI*ReloadFraction);
-                float dressingPose=Healing?Mathf.Clamp01(Mathf.Min(HealFraction,1-HealFraction)*12):0;
-                float mountDrop=cameraRig?(guardPose*.12f+reloadPose*.04f+dressingPose*.28f):(guardPose*.24f+reloadPose*.06f+dressingPose*.46f);
+                float mountDrop=cameraRig?(guardPose*.12f+reloadPose*.04f):(guardPose*.24f+reloadPose*.06f);
                 weaponMount.localPosition+=Vector3.down*mountDrop;
-                weaponMount.localRotation*=Quaternion.Euler(18*guardPose+reloadPose*12,0,guardPose*21+reloadPose*24+dressingPose*28);
-                dressing.SetActive(Healing && !ThirdPersonPreview);if(Healing){float t=Time.time-healStart;dressing.transform.localPosition=new Vector3(.01f,-.12f+.02f*Mathf.Sin(t*9),.33f);dressing.transform.localRotation=Quaternion.Euler(20,10,80+15*Mathf.Sin(t*6));}
+                weaponMount.localRotation*=Quaternion.Euler(18*guardPose+reloadPose*12,0,guardPose*21+reloadPose*24);
                 eye.fieldOfView=HarbourFov(BaseFov);
             }
             if (weaponMount) weaponMount.gameObject.SetActive(!ThirdPersonPreview && Scope==0);
+            if(aidView && Healing)aidView.Equip(held);
             slideLean = Mathf.MoveTowards(slideLean, Sliding ? 1f : 0f, Time.deltaTime * 7);
             UpdateCameraTransform();
         }

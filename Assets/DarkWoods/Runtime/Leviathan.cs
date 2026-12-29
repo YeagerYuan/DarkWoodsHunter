@@ -67,6 +67,8 @@ namespace DarkWoods
             if(!PortDeck)Player.eye.backgroundColor=RenderSettings.fogColor;
             if(!PortDeck)
             {
+                if(TryGetComponent<Arena>(out var arena))
+                    arena.射击检测层 = arena.射击检测层.value & Physics.DefaultRaycastLayers;
                 foreach(var root in gameObject.scene.GetRootGameObjects())
                     if(root.name=="运输船 · P2 白盒")LeviathanDeck.Dress(root.transform);
                 BuildApproach();
@@ -88,6 +90,7 @@ namespace DarkWoods
             torrents=DeckTorrent.Create(transform);
             breach=MarineSpray.Create(transform,false);
             impact=MarineSpray.Create(transform,false);
+            BuildBreakers();
             contactMist=MarineSpray.Create(transform,false);
             // The logical target stays in metres regardless of visual scale or pose.
             eye=Shape("红色核心",PrimitiveType.Sphere,whale,Vector3.zero,Vector3.one*配置.核心半径*2,Color.red,true);
@@ -345,8 +348,8 @@ namespace DarkWoods
                 bool hit=t>0 && sq<=ShellRadius*ShellRadius;
                 float distance=hit?t-Mathf.Sqrt(ShellRadius*ShellRadius-sq):100;
                 var blockNormal=Vector3.zero;
-                int count=Physics.RaycastNonAlloc(ray,reflectedHits,distance,-1,QueryTriggerInteraction.Ignore);
-                var blocks=count<reflectedHits.Length ? reflectedHits : Physics.RaycastAll(ray,distance,-1,QueryTriggerInteraction.Ignore);
+                int count=Physics.RaycastNonAlloc(ray,reflectedHits,distance,Player.ShotMask,QueryTriggerInteraction.Ignore);
+                var blocks=count<reflectedHits.Length ? reflectedHits : Physics.RaycastAll(ray,distance,Player.ShotMask,QueryTriggerInteraction.Ignore);
                 if(blocks!=reflectedHits)count=blocks.Length;
                 for(int i=0;i<count;i++)
                 {
@@ -371,12 +374,18 @@ namespace DarkWoods
         }
         internal bool IsPod(Collider target) => buoys.ContainsKey(target);
 
-        internal bool Strike(Collider target,int gun,float damage)
+        // 保留关卡验收工具的三参数入口，实战另传射线命中点用于跳字。
+        internal bool Strike(Collider target,int gun,float damage) =>
+            StrikeAt(target,gun,damage,target.bounds.center);
+
+        internal bool StrikeAt(Collider target,int gun,float damage,Vector3 point)
         {
             if(!Alive || changingPhase)return false;
             if(target.gameObject==eye && State==Stage.僵直 && gun==0)
             {
+                float previous=Life;
                 Life=Mathf.Max(0,Life-damage*C.核心伤害倍率);
+                Player.ReportDamage(target.transform,point,previous-Life,true,Life<=0);
                 if(!Alive)
                 {
                     // 激光停止时已解除孵化怪的战斗能力。保留回海动画直到入水。
@@ -404,6 +413,7 @@ namespace DarkWoods
                 return false;
             }
             if(gun!=1)return false;
+            Player.ReportDamage(target.transform,point,Mathf.Min(hp,damage),false,hp<=damage);
             if(hp>damage)buoys[target]=hp-damage;
             else
             {
@@ -425,6 +435,7 @@ namespace DarkWoods
         {
             ReleaseCamera();
             HideWaterWarnings();
+            ClearSplashes();
             StopBeam();
             RestoreWeather();
             ClearGuards();
@@ -436,6 +447,8 @@ namespace DarkWoods
         {
             DisposeTelegraphs();
             beamArt?.Dispose();
+            if(breakerMesh)Destroy(breakerMesh);
+            if(breakerMaterial)Destroy(breakerMaterial);
         }
         void Dive()
         {
@@ -461,13 +474,15 @@ namespace DarkWoods
                     if(crossing)
                     {
                         var contact=Vector3.Lerp(tip,whale.localPosition,.35f);
-                        point=transform.TransformPoint(contact.x,sea,contact.z);
+                        // 西舷的港池止于码头。越过驳岸的鲸吻只在水面上激起浪花。
+                        float x=PortDeck ? Mathf.Max(-31,contact.x) : contact.x;
+                        point=transform.TransformPoint(x,sea,contact.z);
                     }
                 }
                 if(age<0)return;
                 age+=dt;
-                // 港区近景的浪冠留在舷侧，预警期间保持独眼可见。
-                spray.Frame(point,age/3.1f,width*scale,width*scale*(PortDeck?.54f:1.13f),false);
+                // 战斗近景降低正面雾幕，水线以上的浪头由弹道飞沫补足。
+                ShowSplash(spray,point,age/3.1f,width*scale*.82f,width*scale*(spray==breach?.46f:.64f));
                 if(age>3.1f && !trigger)age=-1;
             }
             Burst(breach,ref sprayAge,ref entryPoint,(State is Stage.上浮 or Stage.预警) && RiseProgress>(Crossing?.67f:.52f),22);
@@ -538,7 +553,11 @@ namespace DarkWoods
                     {
                         whale.gameObject.SetActive(false);
                         if(changingPhase)BeginPhase(PhaseIndex+1);
-                        else Enter(Alive?Stage.潜航:Stage.击破,C.轮间休息);
+                        else
+                        {
+                            if(!Alive)ClearSplashes();
+                            Enter(Alive?Stage.潜航:Stage.击破,C.轮间休息);
+                        }
                     }
                     break;
             }

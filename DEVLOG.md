@@ -23,6 +23,34 @@
 - Unity 6000.3.21f1，Windows DX11 合入前在静音独立工作树验证。通过[设备、物资与击毁 52 项](Logs/Memory122803/port4.log)、[独立关孵化仓 20 项](Logs/Memory122803/sea2.log)、[五张场景物资及 22 台终端 209 项](Logs/Memory122803/props2.log)、[港区首领 63 项](Logs/Memory122803/boss1.log)和[输入、复活与音源 54 项](Logs/Memory122803/return2.log)，共 398 项。部分用例在测试平台生成单位或模拟输入。核对了截图、音源和触发路径，未外放试听，未跑独立发行包。Blender 动作预览中的蝠鲼和蓝仓仍有共面、独立小件等几何告警，蝠鲼另有面朝向告警。项目原网格、贴图与材质未重导。
 - 合入主项目后，保留港区机柜网格、打印机涂装、利维坦风暴、伤害跳字与 M‑07 急救。比对 82 个场景和主工程音频设置，内容未变。在单独的静音副本复测[设备与转移 52](Logs/Memory122803/mergedPort.log)、[孵化仓 20](Logs/Memory122803/mergedSea.log)、[输入及复活 54](Logs/Memory122803/mergedReturn.log)、[港区首领 63](Logs/Memory122803/mergedBoss.log)、[五张场景物资 209](Logs/Memory122803/mergedProps.log)、[伤害跳字 43](Logs/Memory122803/mergedNumbers.log)和[急救 18](Logs/Memory122803/mergedAid.log)，共通过 459 项。批处理无前台系统光标，跳过对应检查。鼠标点击与空格转移使用模拟输入。见[合入文件](Logs/Memory122803/122803-main-files.txt)和[蓝仓分解](Logs/Memory122803/Preview/Pod_blast.png)。
 
+## 2026-12-29 · 命中伤害跳字与 M‑07 急救
+
+- 从 [港区同步分支 9f10962b](https://github.com/YeagerYuan/DarkWoodsHunter/commit/9f10962be966d4c2bdd7a67647f4f610ff5427b9) 选取伤害数字和第一人称治疗整套资源。普通命中显示白字，弱点显示金字，连击分目标累计并列出逐发明细，击杀后短暂保留。补齐示例枪与榴弹的怪物扣血反馈。见[双目标实拍](Logs/DmgNums1229/Preview/NumbersPair.png)和[战斗专题](任务需求/Docs/Combat.md)。
+- 左手取出、按压和收回注射器，替换简易绷带。同步共享 06 手甲网格及三枪的治疗姿势，保留射击、换弹和刀具动作。港区实测一次急救持续 2.5 秒，2.25 秒时生命从 40 恢复到 190，药包从 2 减到 1。提前取消保留生命和药包，左手 55 个关节复位。见[取药](Logs/DmgNums1229/Preview/AidReady.png)、[按压](Logs/DmgNums1229/Preview/AidPress.png)、[回握](Logs/DmgNums1229/Preview/AidAfter.png)。
+- Unity 6000.3.21f1 静音 DX11 副本 PlayMode 通过 284 项。含[跳字 43](Logs/DmgNums1229/numbers2.log)、[港区急救 18](Logs/DmgNums1229/aid2.log)、[摄影棚固定靶、移动靶和四种持枪视图 42](Logs/DmgNums1229/studio1.log)、[港区首领 63](Logs/DmgNums1229/port1.log)、[交通中枢 20](Logs/DmgNums1229/nexus1.log)、[利维坦 62](Logs/DmgNums1229/lev2.log)和[塔内战斗 36](Logs/DmgNums1229/nxFocus.log)。[合入文件校验](Logs/DmgNums1229/assets.sha256)与实测副本一致，5 个 LFS 文件与远端指针一致。
+- 利维坦独立关首次无打印机复活用时 2.25 秒，超过用例的 2 秒限制。原样重跑为 1.35 秒。塔内后台自动开火在[合入前](Logs/DmgNums1229/nxBefore.log)和[合入后](Logs/DmgNums1229/nx1.log)都未打断蓄能眼，验收副本补模拟取得输入焦点后通过。主工程焦点逻辑未变。跳字检查使用实景巡逻机与固定输入伤害的相机射线，未逐一截图所有首领和武器组合，未验证移动端或发布包。
+
+## 2026-12-29 · 修普诺斯港美术更新与利维坦风暴
+
+- 从港区同步分支 `9f10962b` 选取厂房、泵站、码头、运输船、盐仓、塔门、材质和对应碰撞。保留本地 6,405 个预制体实例的摆放、主门配置、掉落点、记忆体、宝箱及已删除补给的现状，未放入两组共 8 个新增海运箱。保留 H01 机体并应用 94 处港区涂装覆盖。未合入远端武器、双臂、角色动作或其他关卡。维护方法见[港区专题](任务需求/Docs/HypnosPort.md#重构美术与烘焙)。
+- 登船后可看到鲸跃与入水浪冠、贴船泡沫、飞沫、闪电、雨雾及甲板反光。两关共享新船和细分碰撞。港区首次登船播演出，独立关直接开战。保留攻击参数、反射机制和预警时序。[码头](Logs/Sync1229/Preview/HypnosDock.png)　[入水](Logs/Sync1229/Preview/LVArrival6.png)　[风暴甲板](Logs/Sync1229/Preview/StormWake.png)　[移动圆阵](Logs/Sync1229/Preview/LVP2Sweep2.png)
+- Unity 6000.3.21f1，静音 DX11 副本。[遮挡、间接光与反射](Logs/Sync1229/bakeFinal.log)按最终布局重烘，核验 15,714 条静态渲染记录、16 个探针分区、22 枚外场反射及天空，铸造井保留。[场景检查](Logs/Sync1229/looksFinal.log)覆盖 17,102 个启用的网格渲染器，未发现缺失网格、材质或无效脚本。烘焙进程退出时 Unity 报告两笔 Persistent 分配未释放，无调用栈。
+- PlayMode 共 889 项通过，含[入口与续战 420](Logs/Sync1229/gatesFinal.log)、[七区路线 165](Logs/Sync1229/saltFinal.txt)、[道路续战 24](Logs/Sync1229/roadFinal.log)、[港区首领 63](Logs/Sync1229/portFinal.log)、[风暴与碰撞 28](Logs/Sync1229/stormFinal.log)、[独立关 62](Logs/Sync1229/lev3.log)、[三阶段预警 41](Logs/Sync1229/lvArt1.log)、[扫射与孵化 86](Logs/Sync1229/sweep1.log)。独立关测试按实际远距离衰减逐发验证红枪扣血。一次无打印机复活用时 2.23 秒，保留 2 秒检查上限，原样复跑 1.35 秒。部分用例用测试站位、缩短等待或临时配置驱动，未手动走完整张地图、测试发布包或移动端。
+
+## 2026-12-29 · 修普诺斯港小关撤离与续战
+
+- 正式港区 13 个小关的入口只挡小兵。玩家能回到记忆体整备，走远不会复活已击杀的敌人，幸存者剩余生命和波次进度保持不变。主路与外堤各自保留战斗。首领战、巨构和塔内边界沿用原规则。续战限本次港区场景，死亡和主动重开仍重置未完成遭遇。
+- 小兵脱离玩家后停止攻击，沿来路返回原位。同点出兵的怪物回到各自让位后的驻点。固定射手停火，机械蝠鲼恢复原高度，追踪弹和机械鼠解除追击。调整位置见[港区小关撤离与续战](任务需求/Docs/HypnosPort.md#战时封锁来路)。
+- 在最新保存的港区场景实测。FAC01 击杀一只、击伤另一只，撤出 65 米以上并在记忆体回血后，原来两只幸存者仍在，伤者保留 180/240 生命。E1 暂停了两只待出兵的小兵，回来继续出兵。E4 间歇中途撤出，打完 E5 六波后回到 E4，等待剩余 0.4 秒后进入第二波。RD03 同辆残血单车回位后重新追击，同一辆汽车从暂停处继续行驶。
+- Unity 6000.3.21f1，Windows DX11 静音 PlayMode。[入口与续战 420 项](Logs/PortReturn1229/gates3.log)、[巡逻和回位 28 项](Logs/PortReturn1229/patrol3.log)、[道路续战 24 项](Logs/PortReturn1229/road3.log)、[港区首领 63 项](Logs/PortReturn1229/port3.log)、[路口 20 项](Logs/PortReturn1229/nexus3.log)、[七区路线 165 项](Logs/PortReturn1229/salt3.txt)、[巨构 67 项](Logs/PortReturn1229/tutorial2.log)、[利维坦 86 项](Logs/PortReturn1229/sweep2.log)、[主次门 48 项](Logs/PortReturn1229/spawn2.txt)，共 921 项通过。[Windows 非开发版玩家脚本编译](Logs/PortReturn1229/release2.log)通过。部分用例直接设置测试位置和执行交互，未手动跑完全部路线或运行独立打包版本。
+
+## 2026-12-29 · 战斗入口与巡逻机器人移动
+
+- 巨构序章、正式港区和修普诺斯塔沿用现有战斗入口。小兵追击、出生让位和受质量球推拉时均受封锁，允许沿墙移动和从场外进场。清场或撤回后解除。未改场景布局和首领本体的移动。
+- 远程巡逻机器人根据距离逼近或后撤，短距离换位后停稳瞄准。受阻时尝试绕开掩体。高度、导航拐点和质量球位移逐帧处理，避免突然跳到其他小兵上方。追踪机在攻击距离内减速刹停，保留命中击退。
+- [巡逻机 21 项](Logs/Patrol1228/patrol5.log)在正式港区 FAC01 实测追击、让位、推力封锁和清场放行。另在隔离平地记录 20 秒轨迹，标准机停稳后重新换位 9 次，方位在 −8.3° 至 14.2° 间。追击用例曾将玩家挤离靶位，修正刹停距离并改用实际玩家位置测距后，无攻击时玩家位移为 0，实际命中时击退 1.5 米。
+- Unity 6000.3.21f1，Windows DX11 静音副本。连同[入口封锁 309 项](Logs/Patrol1228/gates5.log)、[巨构 67 项](Logs/Patrol1228/tutorial5.log)、[港区 63 项](Logs/Patrol1228/port5.log)、[交通中枢 20 项](Logs/Patrol1228/nexus5.log)、[利维坦与机械蝠鲼 86 项](Logs/Patrol1228/sweep5.log)、[怪物门 48 项](Logs/Patrol1228/GateSmoke.txt)，共 614 项通过。[Windows 非开发版玩家脚本编译](Logs/Patrol1228/release5.log)通过。入口测试覆盖各战区的位移判定，未逐个入口手动引怪，也未运行独立打包版本。
+
 ## 2026-12-28 · 122802 六组集成与联测
 
 - 合入巨构教学与停机坪、Sonny 实机教学投影、玩家操作、难度与入港继承、场景物资及战斗封锁。巨构版按现有场景加载，布局未重写。关卡与生命数值使用联测前主项目最新保存的版本。港区场景仅额外调整一只宝箱的位置。

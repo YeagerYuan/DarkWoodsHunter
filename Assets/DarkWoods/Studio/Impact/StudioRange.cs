@@ -28,6 +28,7 @@ namespace DarkWoods
 
         // Distance, elevation and colour stay consistent across A/B passes.
         static readonly Vector3[] Posts = { new(0, 1.52f, 5.1f), new(-2.85f, 1.20f, 7.5f), new(3.38f, 1.82f, 9f) };
+        internal static int PostCount => Posts.Length;
         readonly Target[] targets = new Target[Posts.Length];
         Hunter shooter;
         MonsterData model;
@@ -200,6 +201,33 @@ namespace DarkWoods
             sound.Play(impact);
         }
 
+        // All weapons supply the actual loss of health, including multi-target
+        // fusion hits. Only the three preview guns use the separate Strike effects.
+        internal void RecordDamage(Transform subject, float amount, bool critical, Vector3 impact, bool killed)
+        {
+            if (!Enhanced || !Active || amount <= 0) return;
+            foreach (var target in targets)
+            {
+                if (target == null || !target.Unit || target.Unit.transform != subject) continue;
+                target.Burst.Add(subject, impact, amount, critical, killed);
+                return;
+            }
+        }
+
+        internal bool TryGetBurst(int index, out DamageBurst burst)
+        {
+            burst = targets[index]?.Burst;
+            if (burst == null || !burst.Visible) return false;
+            // The HUD runs before LateUpdate. Follow the hit on the rendered pose,
+            // and keep the lethal hit in world space while the wreck falls.
+            if (!burst.Killed)
+            {
+                var post = Post(index);
+                burst.TargetPose = new Pose(post, Facing(post));
+            }
+            return true;
+        }
+
         internal bool Strike(Monster bot, RaycastHit contact, float damage, bool critical, bool bounced)
         {
             if (!Active || !Enhanced || !bot) return false;
@@ -317,6 +345,7 @@ namespace DarkWoods
         sealed class Target
         {
             internal readonly Monster Unit;
+            internal readonly DamageBurst Burst = new();
             readonly PatrolOptics optics;
             readonly Transform pivot;
             Vector3 rotation, angular, push, velocity;

@@ -17,6 +17,8 @@ namespace DarkWoods
         public Mode mode; [Range(1,4)]public int 射击示例本地玩家数=1; public LocalShooterSession localMatch{get;private set;}
         public GameLibrary library;
         public PlayerBalance balance;
+        [Tooltip("仅影响瞄准、射击和视线。港区的防坠边界不遮挡射线，行走仍受限。")]
+        public LayerMask 射击检测层 = Physics.AllLayers;
         public bool 手工波次,自动进波=true,训练场补给;
         public int 同屏上限=3,刷怪模式;
         public float 波次延迟=1.25f;

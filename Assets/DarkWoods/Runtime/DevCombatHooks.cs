@@ -22,7 +22,7 @@ namespace DarkWoods
         }
         internal IEnumerator DevRun(IEnumerator routine){
             while(true){
-                while(DevDebugController.FrozenAI || Time.timeScale<=0)yield return null;
+                while(DevDebugController.FrozenAI || Time.timeScale<=0 || PauseGuardClock)yield return null;
                 if(!routine.MoveNext())yield break;
                 var value=routine.Current;
                 if(value is IEnumerator nested)yield return DevRun(nested);else yield return value;

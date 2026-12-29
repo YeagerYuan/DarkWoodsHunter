@@ -270,7 +270,9 @@ namespace DarkWoods.EditorTools
             player = Hunter.Current;
             boss = Object.FindFirstObjectByType<Leviathan>();
             Require(player && boss && boss.Alive && boss.配置.Count >= 3 && !player.cinematic &&
-                    !GameObject.Find("利维坦 · 海上风暴"), "independent battle has no port intro or storm");
+                    GameObject.Find("利维坦 · 海上风暴") && boss.State != Stage.入场 &&
+                    GameObject.Find("拍舷飞沫") && GameObject.Find("港区运输船") && GameObject.Find("PortGangway(Clone)"),
+                    "independent battle starts in the storm with no boarding intro");
             player.enabled = false;
             player.GetComponent<CharacterController>().enabled = false;
             player.health = 10000;

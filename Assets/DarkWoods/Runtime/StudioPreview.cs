@@ -27,7 +27,7 @@ namespace DarkWoods
     {
         VisualElement studioHud, studioTools, fullSettings;
         Label studioReadout;
-        bool studioGuide, lensVisible;
+        bool studioGuide, lensVisible, showReticle;
 
         void SetupStudioHUD()
         {
@@ -47,6 +47,7 @@ namespace DarkWoods
             root.Add(studioHud);
             studioHud.generateVisualContent += ctx =>
             {
+                if (!showReticle) return;
                 var center = studioHud.contentRect.center;
                 PaintRange(ctx.painter2D, center);
                 if (lensVisible) return;
@@ -57,6 +58,12 @@ namespace DarkWoods
             studioHud.Add(studioReadout);
             rangePrompt = new Label { name = "range-prompt", pickingMode = PickingMode.Ignore };
             studioHud.Add(rangePrompt);
+            rangeNumbers = new RangeNumber[StudioRange.PostCount];
+            for (int i = 0; i < rangeNumbers.Length; ++i)
+            {
+                rangeNumbers[i] = new RangeNumber();
+                studioHud.Add(rangeNumbers[i]);
+            }
         }
 
         // Keep the original sandbox controls available, but outside the preview area.
@@ -212,12 +219,15 @@ namespace DarkWoods
                 studioGuide = !studioGuide;
             bool aiming = UpdateRange(available);
             bool throughGlass = h.StudioSniper?.Optic.Visible == true;
-            if (throughGlass != lensVisible)
+            bool reticle = studioGuide || aiming;
+            if (throughGlass != lensVisible || reticle != showReticle)
             {
                 lensVisible = throughGlass;
+                showReticle = reticle;
                 studioHud.MarkDirtyRepaint();
             }
-            Show(studioHud, available && (studioGuide || aiming));
+            bool damage = available && DrawRangeNumbers();
+            Show(studioHud, available && (showReticle || damage));
             Show(studioReadout, studioGuide);
             if (!available || !studioGuide) return;
             if (Time.unscaledTime < nextReadout && (!aiming || h.rangePreview.HitTime != Time.time)) return;

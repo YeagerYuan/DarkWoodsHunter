@@ -88,6 +88,7 @@ namespace DarkWoods
         public GameObject 骷髅标志;
         bool cleared, externalMet;
         internal bool EncounterActive => isActiveAndEnabled && IsPrimary && started && !cleared;
+        internal HypnosPort.Room PortRoom { get; set; }
         public bool Unlocked => IsPrimary ? cleared : Primary && 主门.cleared;
         public int WavesStarted { get; private set; }
         public int TotalWaves => IsPrimary ? 波次.Count : Primary ? 主门.TotalWaves : 0;
@@ -333,6 +334,12 @@ namespace DarkWoods
         {
             if(Time.timeScale<=0)return;
             if (!IsPrimary || !initialized || !started || cleared) return;
+            if (PortRoom?.Away == true && (HasPendingSpawns || WavesStarted < TotalWaves))
+            {
+                // 保留同点出兵队列和剩余整备时间。末波已清空仍可正常结算。
+                if (readyAt > 0) readyAt += Time.deltaTime;
+                return;
+            }
             TickSpawnQueues();
             if (living.Exists(Alive) || HasPendingSpawns) return;
             if (!arena && !等待外部达成) return;
@@ -541,6 +548,7 @@ namespace DarkWoods
             if (!unit) return null;
             unit.transform.rotation = rotation;
             unit.spawnSettings = group;
+            unit.BindPortRoom(PortRoom);
             if (group.初始颜色 == SpawnPolarity.红色) unit.startingColor = 0;
             if (group.初始颜色 == SpawnPolarity.蓝色) unit.startingColor = 1;
             unit.health *= Mathf.Max(.01f, group.生命倍率);

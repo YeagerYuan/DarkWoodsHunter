@@ -27,12 +27,15 @@ Shader "DarkWoods/Combat/LeviathanWarning"
             {
                 float4 positionCS : SV_POSITION;
                 float2 p : TEXCOORD0;
+                float2 steel : TEXCOORD1;
             };
 
             Varyings vert(float3 vertex : POSITION, float2 uv : TEXCOORD0)
             {
                 Varyings o;
-                o.positionCS = TransformObjectToHClip(vertex);
+                float3 world = TransformObjectToWorld(vertex);
+                o.positionCS = TransformWorldToHClip(world);
+                o.steel = world.xz;
                 o.p = 2 * uv - 1;
                 return o;
             }
@@ -51,7 +54,16 @@ Shader "DarkWoods/Combat/LeviathanWarning"
                 return lerp(.167, k * k, visibility);
             }
 
-            half4 disc(float2 p)
+            // 潮湿钢板保留沿风向被雨切断的反光。仅调节光晕，边界与倒计时仍取判定坐标。
+            half wetGlint(float2 steel)
+            {
+                float across = dot(steel, float2(-.409, .912));
+                float along = dot(steel, float2(.912, .409));
+                float ripple = sin(along * 4.2 + _Time.y * 4.6);
+                return silk(7.6 * across + .39 * ripple + .33 * along);
+            }
+
+            half4 disc(float2 p, half glint)
             {
                 // 普通水柱只改半径。扫射保持等径且偏移圆心，仅在接光圆阵内显示相交弧。
                 float r = length(p);
@@ -60,33 +72,36 @@ Shader "DarkWoods/Combat/LeviathanWarning"
                 float px = clamp(fwidth(r), .0004, .13);
                 float dx = clamp(fwidth(d), .0004, .13);
                 float mask = saturate((1 - r) / px + .5);
-                float rim = lineAA(1 - r, .009, px);
-                float crest = lineAA(d, .008, dx);
+                float rim = lineAA(1 - r, .014, px);
+                float crest = lineAA(d, .011, dx);
                 float foam = exp2(-abs(d) * 40);
                 float tail = exp2(-abs(d) * 10) * saturate(-d * 32);
                 float outer = exp2(-max(0, 1 - r) * 13);
                 float sparks = silk(p.x * 32 + p.y * 24 + (r - abs(d)) * 9 - 2 * _Wave.w);
                 float finish = smoothstep(.75, 1, _Wave.w);
 
-                // 薄透蓝底、掠过甲板的斜纹、水蓝光晕和一线白色浪尖。
+                // 背光侧压暗，亮面与暗面都能读出蓝色边界。扫射的接光弧比密集水圈更亮。
+                float sweep = step(.5, _Mode);
+                float key = max(lineAA(d, .043, dx), lineAA(1 - r, .048, px));
                 float blue = outer * (.62 + .34 * sparks) + tail * (.56 + 1.15 * sparks);
-                half3 c = half3(.001, .008, .027) * (1 + finish);
-                c += half3(.002, .097, .66) * blue;
-                c += half3(.011, .33, .94) * (rim * .62 + foam);
-                c += half3(.82, 1.27, 1.48) * crest;
-                half alpha = saturate(.22 + .4 * blue + .38 * rim + .6 * foam + crest);
+                half3 c = half3(.001, .011, .04) * (1 + finish + sweep * .5);
+                c += half3(.002, .132, .73) * blue * (.91 + .55 * glint);
+                c += half3(.015, .47, 1.23) * (rim * (.68 + sweep * .48) + foam);
+                c += half3(.79, 1.25, 1.5) * crest * (1 + .22 * sweep + .19 * finish);
+                c += half3(.018, .18, .34) * glint * (outer + tail + foam);
+                half alpha = saturate(.36 + .37 * blue + .39 * key + .5 * foam + crest);
                 return half4(c, alpha) * mask;
             }
 
-            half4 lane(float2 p)
+            half4 lane(float2 p, half glint)
             {
                 // 外海在甲板 +X 侧。波前向引桥推进，尚未到达的区域始终能看清两条边界。
                 float d = p.x - _Wave.z;
                 float side = 1 - abs(p.y);
                 float px = clamp(fwidth(p.x), .0001, .045);
                 float py = clamp(fwidth(p.y), .0004, .13);
-                float rail = lineAA(side, .021, py);
-                float front = lineAA(d, .0025, px);
+                float rail = lineAA(side, .026, py);
+                float front = lineAA(d, .0032, px);
                 float wake = saturate(d / px + .5);
                 float scroll = _Wave.w * 5;
                 float s = sin(p.y * 21 + d * 3 - scroll);
@@ -98,17 +113,19 @@ Shader "DarkWoods/Combat/LeviathanWarning"
                 float hot = exp2(-abs(d) * 43);
                 half3 c = half3(.001, .012, .039) * (1 + wake);
                 c += half3(.002, .15, .72) * (edge * .46 + power + hot);
-                c += half3(.03, .39, 1.0) * (rail * .86 + hot * .56 + power * .38);
+                c += half3(.03, .45, 1.18) * (rail + hot * .56 + power * .38);
+                c += half3(.05, .27, .48) * glint * (edge + hot + trail);
                 c += half3(.22, .46, .78) * streaks * trail;
                 c += half3(1.02, 1.19, 1.5) * front;
-                half alpha = saturate(.33 + .11 * wake + .35 * power + .21 * edge + .54 * rail + hot);
+                half alpha = saturate(.45 + .11 * wake + .35 * power + .32 * edge + .54 * rail + hot);
                 return half4(c, alpha);
             }
 
             half4 frag(Varyings i) : SV_Target
             {
-                UNITY_BRANCH if (_Mode > 1.5) return lane(i.p);
-                return disc(i.p);
+                half glint = wetGlint(i.steel);
+                UNITY_BRANCH if (_Mode > 1.5) return lane(i.p, glint);
+                return disc(i.p, glint);
             }
             ENDHLSL
         }

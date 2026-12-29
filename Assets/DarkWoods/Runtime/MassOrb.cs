@@ -82,7 +82,7 @@ namespace DarkWoods
             var origin = transform.position;
             RaycastHit nearest = default;
             bool hit = false;
-            foreach (var candidate in Physics.RaycastAll(origin, direction, distance, -1, QueryTriggerInteraction.Collide))
+            foreach (var candidate in Physics.RaycastAll(origin, direction, distance, owner.ShotMask, QueryTriggerInteraction.Collide))
             {
                 if (candidate.transform.IsChildOf(owner.transform) || arena.IsDeckBoundary(candidate.collider)) continue;
                 if (candidate.collider.isTrigger)
@@ -157,9 +157,10 @@ namespace DarkWoods
             if (arena && arena.ActiveMassOrb == this) arena.ActiveMassOrb = null;
             spent = true; gameObject.SetActive(false); Destroy(gameObject);
         }
-        static float DistanceSqToTarget(Transform root, Vector3 point)
+        static float DistanceSqToTarget(Transform root, Vector3 point, out Vector3 contact)
         {
-            float best = (root.position - point).sqrMagnitude;
+            contact = root.position;
+            float best = (contact - point).sqrMagnitude;
             foreach (var col in root.GetComponentsInChildren<Collider>())
             {
                 if (!col || !col.enabled) continue;
@@ -167,7 +168,7 @@ namespace DarkWoods
                     ? col.bounds.ClosestPoint(point)
                     : col.ClosestPoint(point);
                 float sq = (closest - point).sqrMagnitude;
-                if (sq < best) best = sq;
+                if (sq < best) { best = sq; contact = closest; }
             }
             return best;
         }
@@ -187,19 +188,19 @@ namespace DarkWoods
             float sqRadius = config.融合爆炸半径 * config.融合爆炸半径;
             foreach (var enemy in arena.Monsters)
             {
-                if (!enemy || enemy.health <= 0 || DistanceSqToTarget(enemy.transform, transform.position) > sqRadius) continue;
+                if (!enemy || enemy.health <= 0 || DistanceSqToTarget(enemy.transform, transform.position, out var contact) > sqRadius) continue;
                 float old = enemy.health;
                 enemy.FusionDamage(config.融合爆炸伤害);
-                if (enemy.health < old) { any = true; owner.RecordFusionDamage(enemy, old, purple); }
+                if (enemy.health < old) { any = true; owner.RecordFusionDamage(enemy, old, purple, contact); }
             }
             foreach (var car in TrafficCarMonster.All.ToArray())
             {
-                if (!car || car.Dead || DistanceSqToTarget(car.transform, transform.position) > sqRadius) continue;
+                if (!car || car.Dead || DistanceSqToTarget(car.transform, transform.position, out var contact) > sqRadius) continue;
                 float oldLife = car.生命;
                 if (car.Hit(car.极性, config.融合爆炸伤害, car.transform.position))
                 {
                     any = true;
-                    owner.RecordCarExplosionHit(car, Mathf.Max(0, oldLife - car.生命), purple);
+                    owner.RecordCarExplosionHit(car, Mathf.Max(0, oldLife - car.生命), purple, contact);
                 }
             }
             bool hitNexus = TrafficNexus.Instance && TrafficNexus.Instance.Active

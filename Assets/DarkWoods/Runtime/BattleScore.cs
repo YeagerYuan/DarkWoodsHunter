@@ -42,7 +42,7 @@ namespace DarkWoods
             if(port && port.ShipBattle)return "terminus";
             foreach(var unit in arena.Monsters)
             {
-                if(!unit || !unit.data || !unit.isActiveAndEnabled || unit.dummy || unit.health<=0)continue;
+                if(!unit || !unit.data || !unit.isActiveAndEnabled || unit.dummy || unit.health<=0 || unit.StandingDown)continue;
                 switch(unit.data.种类)
                 {
                     case Family.叹息之柱:return unit.P15Final ? "goliath" : "uprising";
