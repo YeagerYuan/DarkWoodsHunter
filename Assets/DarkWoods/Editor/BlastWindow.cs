@@ -100,7 +100,7 @@ namespace DarkWoods.EditorTools
                 GUILayout.Label("方案", EditorStyles.boldLabel, GUILayout.MinWidth(80));
                 GUILayout.Label("音画", GUILayout.Width(74));
                 GUILayout.Label("普通怪", GUILayout.Width(87));
-                GUILayout.Label("孵化仓", GUILayout.Width(87));
+                GUILayout.Label("缺模备用仓", GUILayout.Width(87));
             }
             foreach (Style style in Enum.GetValues(typeof(Style)))
             {

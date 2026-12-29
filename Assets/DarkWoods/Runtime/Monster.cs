@@ -34,6 +34,7 @@ namespace DarkWoods
         internal SpawnSettings spawnSettings;
         internal Leviathan hatchOwner;
         bool IsManta => data.种类==Family.工蜂 && data.飞行蝠鲼;
+        internal bool MechanicalWreck => !dummy && data && (IsManta || data.种类 == Family.共享单车 || mill);
         float DamageScale => spawnSettings == null ? 1 : Mathf.Max(0, spawnSettings.伤害倍率);
         float BoltSpeedScale => spawnSettings == null ? 1 : Mathf.Max(.01f, spawnSettings.弹速倍率);
         Arena arena; Hunter player=>Hunter.Current;
@@ -784,8 +785,15 @@ namespace DarkWoods
             health=Mathf.Max(0,next);
             if(health>0)return;
             CleanupSummons();
-            // 只有实际可拆解的巡逻机改用落地残骸，其他死因和怪物仍走击破配置。
-            if(!dummy && Ordinary && !(useImpact && StudioRange.CanWreck(this)))
+            // 先复制当前姿态的可见分件。原怪物与命中体仍在本帧退出战斗。
+            if (MechanicalWreck && StudioRange.Mechanical(player) is { } range)
+            {
+                var body = IsManta ? GetComponentInChildren<MarineRig>()?.transform : transform;
+                MechanicalBreak.Play(range, body, IsManta ? "Ray" : mill ? "Mill" : "Bike");
+                if (!useImpact) range.StrikePart(transform.position + Vector3.up * (IsManta ? 0 : mill ? 1.2f : .7f),
+                    Vector3.zero, StudioRange.Result.Destroyed);
+            }
+            else if(!dummy && Ordinary && !(useImpact && StudioRange.CanWreck(this)))
                 DeathBlast.Play(transform.position + Vector3.up * (IsManta || flyingWorker ? 0 : mill ? 1.2f : .7f), false);
             if(data.种类==Family.射击敌人)arena.teamKills++;
             gameObject.SetActive(false);

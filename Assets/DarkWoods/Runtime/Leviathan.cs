@@ -409,8 +409,9 @@ namespace DarkWoods
             {
                 buoys.Remove(target);heights.Remove(target);
                 target.enabled=false;
-                incubators.Remove(target);
-                DeathBlast.Play(target.transform.position, true, C.浮标半径);
+                if (incubators.Remove(target, out var pod) && pod && StudioRange.Mechanical(Player) is { } range)
+                    MechanicalBreak.Play(range, pod.transform, "Pod");
+                else DeathBlast.Play(target.transform.position, true, C.浮标半径);
                 Destroy(target.gameObject);
             }
             return true;

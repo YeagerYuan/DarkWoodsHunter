@@ -467,6 +467,41 @@ Button:hover, .selected {
 .pack-grids {
     align-items: flex-start;
 }
+.loot-action {
+    margin-top: 10px;
+}
+#takeAll {
+    flex-grow: 1;
+    -unity-text-align: middle-left;
+    border-bottom-width: 2px;
+    border-bottom-color: rgb(245, 204, 85);
+}
+#takeAll:disabled {
+    background-color: rgb(54, 53, 48);
+    color: rgb(171, 169, 161);
+    border-bottom-color: rgb(87, 84, 76);
+}
+.loot-key {
+    color: rgb(42, 40, 34);
+    position: absolute;
+    right: 14px;
+    top: 8px;
+    padding: 2px 6px;
+    background-color: rgba(86, 79, 63, 0.18);
+    border-width: 1px;
+    border-color: rgba(86, 79, 63, 0.5);
+    font-size: 11px;
+    letter-spacing: 0;
+}
+.loot-hint {
+    margin-top: 5px;
+    font-size: 11px;
+    -unity-text-align: middle-center;
+    color: rgb(195, 188, 168);
+}
+#takeAll:disabled .loot-key {
+    color: rgb(189, 186, 176);
+}
 .column {
     margin-right: 20px;
 }

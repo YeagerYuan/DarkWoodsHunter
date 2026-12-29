@@ -124,8 +124,11 @@ namespace DarkWoods.EditorTools
                 var mark = station.复活位置;
                 var delta = cabin.InverseTransformPoint(term.position);
                 string name = id + ++index;
-                Check(delta.x > 1.42f && delta.x < 1.8f && Mathf.Abs(delta.z) < .02f &&
-                    Mathf.Abs(delta.y) < .23f && Vector3.Dot(term.forward, cabin.forward) > .999f &&
+                bool adjacent = Mathf.Abs(Mathf.Abs(delta.x) - 1.55f) < .02f && Mathf.Abs(delta.z) < 2.12f &&
+                    Mathf.Abs(delta.y) < .23f;
+                bool belowPlatform = id == "Legacy" && Mathf.Abs(delta.x) is > 2.3f and < 3 &&
+                    Mathf.Abs(delta.z) < .02f && delta.y is > .4f and < 1.5f;
+                Check((adjacent || belowPlatform) && Vector3.Dot(term.forward, cabin.forward) > .999f &&
                     Vector3.ProjectOnPlane(cabin.position - mark.position, Vector3.up).sqrMagnitude < .001f,
                     $"{name} {station.name} computer={term.position:F3} printer={cabin.position:F3} delta={delta:F3} yaw={term.eulerAngles.y}");
                 bool feet = Supported(term, .31f, .31f), basePlate = Supported(cabin, .6f, .6f);

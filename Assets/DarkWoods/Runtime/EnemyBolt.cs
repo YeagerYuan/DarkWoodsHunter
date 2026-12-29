@@ -209,6 +209,17 @@ namespace DarkWoods
             var nearest=Vector3.Lerp(p,next,Mathf.Clamp01(Vector3.Dot(target-p,next-p)/Mathf.Max(.000001f,(next-p).sqrMagnitude)));
             if(Vector3.Distance(nearest,target)<.46f){CombatVfx.Burst(nearest,polarity<0?Color.white:Effects.Polar(polarity),6);HitPlayer(h);Destroy(gameObject);return;}transform.position=next;
         }
-        public bool Intercept(int color){if(kind!=Shot.机械鼠||color!=polarity)return false;CombatVfx.Burst(transform.position,Effects.Polar(color),16);if(Hunter.Current)Hunter.Current.RatDestroyed(color);Destroy(gameObject);return true;}
+        public bool Intercept(int color)
+        {
+            if (kind != Shot.机械鼠 || color != polarity || !gameObject.activeInHierarchy) return false;
+            if (StudioRange.Mechanical(Hunter.Current) is { } range)
+            {
+                if (model) MechanicalBreak.Play(range, model.transform, furnace ? "Sweeper" : "Rat");
+                range.StrikePart(transform.position, Vector3.zero, StudioRange.Result.Destroyed);
+            }
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+            return true;
+        }
     }
 }

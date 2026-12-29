@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 namespace DarkWoods.EditorTools
 {
     // Only runs in a batch session. No scene writes, no saved changes to gameplay assets.
-    public static class DeviceCheck
+    public static partial class DeviceCheck
     {
         const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
         const string Key = "DarkWoods.DeviceCheck";
@@ -122,8 +122,14 @@ namespace DarkWoods.EditorTools
             Check(!printer.GetComponentInChildren<Collider>(true), "clear player capsule");
             Check(Object.FindObjectsByType<MemoryTerminal>(FindObjectsSortMode.None).All(
                 term=>term.GetComponentsInChildren<DeviceRig>(true).Length==1), "one model per station");
-            Move(printer.transform.TransformPoint(-2.5f,.15f,-.56f));
+            Move(printer.transform.TransformPoint(-3.4f,.15f,1.7f));
             for (int i=0; i<5; i++) yield return null;
+            var pose = new Pose(t.transform.position, t.transform.rotation);
+            var guide = t.transform.Find("记忆体 · 数据流");
+            Check(guide && guide.GetComponent<Renderer>().enabled, "yellow stream visible before upload");
+            Check(!ShaderUtil.ShaderHasError(Resources.Load<Shader>("MemorySignal")), "guide shader");
+            void Compare(string state) => Shot("Signal_" + state, t.transform, new(-.65f,1.65f,5.2f),new(-2.15f,1.23f,0),39);
+            Compare("before");
             void CRT(string name) => Shot("CRT_"+name,t.transform,new(-.85f,1.24f,.97f),new(0,.68f,0),63);
             void Printer(string name) => Shot("Printer_"+name,printer.transform,new(-.71f,1.66f,4.32f),new(.16f,1.28f,0),43);
             CRT("idle");
@@ -136,6 +142,11 @@ namespace DarkWoods.EditorTools
             CRT("scan");
             for (int i=0; i<30; i++) yield return null;
             CRT("done");
+            Compare("after");
+            var glow = t.屏幕.transform.parent.Find("记忆体 · 屏幕辉光");
+            Check(!guide.GetComponent<Renderer>().enabled && t.GetComponentInChildren<Light>() &&
+                t.屏幕.HasPropertyBlock() && glow && glow.GetComponent<MeshFilter>().sharedMesh,
+                "stream closed, case and CRT lit");
             Shot("CRT_screen",t.transform,new(-.21f,1.27f,.74f),new(0,1.115f,0),46);
             Check(t.屏幕.transform.parent.Find("Write").localScale.x>.99f,"backup complete");
             Hero.Kill();
@@ -161,6 +172,9 @@ namespace DarkWoods.EditorTools
             for (int i=0; i<25; i++) yield return null;
             Printer("closed");
             Check(molecule.gameObject.activeInHierarchy && Quaternion.Angle(hatch.localRotation,Quaternion.identity)<.5f,"closed after leaving");
+            Check(t.transform.position == pose.position && t.transform.rotation == pose.rotation, "console stable through death");
+            foreach (var run in new[] { Placement(), Supplies(), Breaks() })
+                while (run.MoveNext()) yield return run.Current;
         }
 
         // 普通截图会先截断 HDR 异常值。反射命中时检查泛光之前的画面。
@@ -406,10 +420,10 @@ namespace DarkWoods.EditorTools
                 var audio=fx.GetComponent<AudioSource>();
                 return bank.音量<=0 ? !audio : audio && audio.clip==bank.sounds[(int)style];
             }
-            var blast=Object.FindFirstObjectByType<DeathBlast>();
-            Check(Matches(blast,bank.孵化仓),"pod blast selection");
+            var pod = GameObject.Find("残骸 · Pod");
+            Check(pod && pod.transform.childCount == 8 && !Object.FindFirstObjectByType<DeathBlast>(), "eight pod pieces without old blast");
             for(int i=0;i<4;i++)yield return null;
-            Shot("Pod_blast",blast.transform,new(0,2,-9),Vector3.zero,48);
+            Shot("Pod_blast",pod.transform,new(0,2,-6),Vector3.zero,48);
             for(int i=0;i<64;i++)yield return null;
             Check(!mistakes[0] && !mistakes[1],"opened whites sink");
             Close("Pod_unlock",b[0]);
@@ -424,8 +438,12 @@ namespace DarkWoods.EditorTools
             for(int i=0;i<30;i++)yield return null;
             Check(!white && units.Count==7 && !Object.FindFirstObjectByType<DeathBlast>(), "hatching does not count as death");
             typeof(Monster).GetMethod("ApplyHealthDamage",Private).Invoke(units[0],new object[]{100000f,false});
-            blast=Object.FindFirstObjectByType<DeathBlast>();
-            Check(Matches(blast,bank.普通怪),"ordinary enemy blast selection");
+            var ray = GameObject.Find("残骸 · Ray");
+            Check(ray && ray.transform.childCount==4 && !Object.FindFirstObjectByType<DeathBlast>(), "hatchling loses fins without old blast");
+            typeof(DeathBlast).GetMethod("Play",BindingFlags.NonPublic|BindingFlags.Static)
+                .Invoke(null,new object[]{ray.transform.position,true,1f});
+            var blast=Object.FindFirstObjectByType<DeathBlast>();
+            Check(Matches(blast,bank.孵化仓),"missing model fallback");
             Check(bank.sounds.Length==10 && bank.sheets.Length==10 && bank.sounds.Distinct().Count()==10 &&
                 bank.sheets.Distinct().Count()==10 && bank.sounds.All(c=>c && c.samples>100) && bank.sheets.All(t=>t), "10 distinct audio and visual assets");
             var block=new MaterialPropertyBlock();

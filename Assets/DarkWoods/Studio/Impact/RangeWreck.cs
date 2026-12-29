@@ -60,7 +60,7 @@ namespace DarkWoods
             right?.Remove();
         }
 
-        sealed class Piece
+        internal sealed class Piece
         {
             readonly Transform part;
             readonly Vector3 offset, originalScale;
@@ -98,8 +98,9 @@ namespace DarkWoods
                 }
             }
 
-            internal Piece(Transform part, Vector3 center, Vector3 speed, Vector3 spin, float radius, bool inCombat)
+            internal Piece(Transform part, Vector3 center, Vector3 speed, Vector3 spin, float radius, bool inCombat, float elapsed = 0)
             {
+                age = elapsed;
                 this.part = part;
                 this.center = center;
                 this.speed = speed;

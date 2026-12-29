@@ -6,7 +6,7 @@ namespace DarkWoods
     [AddComponentMenu("DarkWoods/记忆体电脑")]
     public class MemoryTerminal : MonoBehaviour
     {
-        [Tooltip("复活位置和舱门朝向。指定后在舱门左侧布置电脑，留空仅放电脑。")]
+        [Tooltip("绑定后依电脑朝向在旁边放置打印机，复活点跟随舱内。留空仅放电脑。")]
         public Transform 复活位置;
         [Min(.1f)] public float 交互距离 = 2.25f;
         public Renderer 屏幕;
@@ -36,27 +36,24 @@ namespace DarkWoods
                 }
             }
             屏幕 = crt.transform.Find("Phosphor").GetComponent<Renderer>();
+            if (!TryGetComponent<MemorySignal>(out var signal)) signal = gameObject.AddComponent<MemorySignal>();
+            signal.Bind(this, crt);
         }
         void Start()
         {
-            // 等待教程、试战及场景实例覆盖复活点的最终位置和面向。
+            // 等待教程、试战及场景实例完成绑定。
             if (复活位置 && !printer) printer = MolecularPrinter.Place(this);
         }
 
-        internal void PlaceConsole(Vector3 position, Quaternion facing)
+        internal void PlaceSpawn(Vector3 position, Quaternion facing)
         {
-            if (!crt) return;
-            if (crt.TryGetComponent<BoxCollider>(out _))
+            // 外部标记也可能被剧情或其他关卡物体引用，保留它的世界坐标。
+            if (复活位置 == transform || !复活位置.IsChildOf(transform))
             {
-                // 旧补给站的根还挂有弹药桌和机座，只挪动电脑及其碰撞。
-                crt.transform.SetPositionAndRotation(position, facing);
-                return;
+                复活位置 = new GameObject("打印机复活位置").transform;
+                复活位置.SetParent(transform, false);
             }
-
-            // 物资预制体的碰撞在根上。移动根时保留子节点中已设定的复活位置。
-            复活位置.GetPositionAndRotation(out var point, out var rotation);
-            transform.SetPositionAndRotation(position, facing);
-            if (复活位置.IsChildOf(transform)) 复活位置.SetPositionAndRotation(point, rotation);
+            复活位置.SetPositionAndRotation(position + Vector3.up * .03f, facing);
         }
 
         System.Collections.IEnumerator Scan()

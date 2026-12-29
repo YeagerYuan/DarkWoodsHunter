@@ -372,10 +372,11 @@ namespace DarkWoods.EditorTools
             Check(H.confirmed && H.hits==hits+1 && whale.Life==life && (int)Get(audio,"strike")==1 &&
                 contacts[0].clip && contacts[0].clip.name=="Plate1","正常命中走巡逻机装甲音源，首领血量不变");
             Shoot(blue,1,100000);
-            Check(!blue.enabled && Object.FindFirstObjectByType<DeathBlast>() && (int)Get(audio,"strike")==2 &&
-                contacts[1].clip && contacts[1].clip.name=="Plate2","击破保留孵化仓爆炸和轮换装甲声");
+            Check(!blue.enabled && GameObject.Find("残骸 · Pod") && !Object.FindFirstObjectByType<DeathBlast>() &&
+                (int)Get(audio,"strike")==1 && Get(audio,"fracture") is AudioClip clip && clip.name=="Break",
+                "击破切换巡逻机断裂声，不叠加装甲声或旧爆炸");
             Shoot(white,1,1);
-            Check(!white.enabled && !H.confirmed && (int)Get(audio,"strike")==2,"白仓误击不触发装甲确认声");
+            Check(!white.enabled && !H.confirmed && (int)Get(audio,"strike")==1,"白仓误击不触发装甲确认声");
         }
     }
 }

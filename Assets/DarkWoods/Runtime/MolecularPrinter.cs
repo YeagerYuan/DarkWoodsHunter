@@ -27,26 +27,9 @@ namespace DarkWoods
                 printer.molecule = printer.rig.transform.Find("Helix").gameObject;
                 if (port) printer.MatchStation(terminal);
                 // 两件设备都朝本地 +Z。玩家从正面看时，画面左侧是设备的 +X。
-                var facing = Quaternion.Euler(0, mark.eulerAngles.y, 0);
-                var floor = Ground(mark.position, terminal.transform, out var support);
-                var right = facing * Vector3.right;
-                var console = Ground(floor + right * 1.55f, terminal.transform, out var deskFloor);
-                if (support && !deskFloor && mark.IsChildOf(terminal.transform))
-                {
-                    // 教程的独立小平台只够放下一组设备。原复活点靠近台边，
-                    // 电脑下方悬空时按底座宽度居中，复活也要落在舱内。
-                    var center = support.bounds.center;
-                    center.y = floor.y;
-                    var inset = center + facing * new Vector3(-.45f, 0, -.23f);
-                    var desk = Ground(inset + right * 1.48f, terminal.transform, out var other);
-                    if (other == support && (inset - floor).sqrMagnitude < 2.5f * 2.5f)
-                    {
-                        mark.position += inset - floor;
-                        floor = inset;
-                        console = desk;
-                    }
-                }
-                terminal.PlaceConsole(console, facing);
+                var facing = Quaternion.Euler(0, terminal.transform.eulerAngles.y, 0);
+                var floor = FindSpace(terminal.transform, facing, mark.position);
+                terminal.PlaceSpawn(floor, facing);
                 var cabinet = printer.rig.transform.Find("Cabinet").GetComponent<MeshFilter>().sharedMesh;
                 root.transform.SetPositionAndRotation(floor - Vector3.up * cabinet.bounds.min.y, facing);
             }
@@ -67,10 +50,48 @@ namespace DarkWoods
                 rig.Coat(rig.portSage);
         }
 
-        static Vector3 Ground(Vector3 point, Transform terminal, out Collider support)
+        static Vector3 FindSpace(Transform desk, Quaternion facing, Vector3 fallback)
+        {
+            // 检查舱底四角和开门通道。两侧都受阻时沿正面再试一排。
+            bool Fits(Vector3 offset, out Vector3 floor, float depth = .85f)
+            {
+                floor = Ground(desk.position + facing * offset, desk, out var support, depth);
+                if (!support) return false;
+                for (int corner = 0; corner < 4; corner++)
+                {
+                    var p = floor + facing * new Vector3((corner & 1) == 0 ? -.61f : .61f, 0,
+                        (corner & 2) == 0 ? -.61f : .61f);
+                    var foot = Ground(p, desk, out var below);
+                    if (!below || Mathf.Abs(foot.y - floor.y) > .13f) return false;
+                }
+                var center = floor + facing * new Vector3(0, 1.32f, .22f);
+                foreach (var c in Physics.OverlapBox(center, new Vector3(.89f, 1.21f, 1.11f),
+                    facing, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    if (c == support || c.transform.IsChildOf(desk) || c.attachedRigidbody ||
+                        c.GetComponentInParent<Hunter>() || c.GetComponentInParent<Monster>()) continue;
+                    return false;
+                }
+                return true;
+            }
+            foreach (float forward in new[] { 0f, 1.1f, 2.1f })
+            {
+                if (Fits(new(-1.55f, 0, forward), out var right)) return right;
+                if (Fits(new(1.55f, 0, forward), out var left)) return left;
+            }
+            // 窄台只能容纳电脑。打印机放在台侧的地面，不移动台上的任何物体。
+            foreach (float width in new[] { 2.35f, 2.65f, 2.95f })
+            {
+                if (Fits(new(-width, 0, 0), out var right, 1.8f)) return right;
+                if (Fits(new(width, 0, 0), out var left, 1.8f)) return left;
+            }
+            return Ground(fallback, desk, out _);
+        }
+
+        static Vector3 Ground(Vector3 point, Transform terminal, out Collider support, float depth = .85f)
         {
             // 复活点通常略高于地面。跳过玩家、设备和触发区，避免把舱体架在角色或交互碰撞上。
-            var hits = Physics.RaycastAll(point + Vector3.up * .3f, Vector3.down, .85f,
+            var hits = Physics.RaycastAll(point + Vector3.up * .3f, Vector3.down, depth,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             support = null;
             float closest = float.PositiveInfinity;

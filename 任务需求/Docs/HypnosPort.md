@@ -10,7 +10,7 @@
 
 正式版熔炼厂 M1 使用单独放置的「记忆体电脑」和「宝箱」。移动电脑时一起检查复活位置、屏幕与 HypnosPort 的记忆体引用，避免再放一套旧补给台。
 
-正式版和 [雨后遗城](../../Assets/DarkWoods/Game/Scenes/修普诺斯港_雨后遗城.unity) 的记忆体在运行时由 [MolecularPrinter.Place](../../Assets/DarkWoods/Runtime/MolecularPrinter.cs) 按终端所在场景装配 [港口型分子打印机](../../Assets/DarkWoods/Game/Resources/Devices/PortPrinter.dwprop)。在 01 号门查看时，进入播放并前往 M0。保留原复活点、托盘高度和开门动作，场景里无需再摆静态副本。调试原版及其他关卡沿用 `Printer.dwprop`。
+正式版和 [雨后遗城](../../Assets/DarkWoods/Game/Scenes/修普诺斯港_雨后遗城.unity) 的记忆体在运行时由 [MolecularPrinter.Place](../../Assets/DarkWoods/Runtime/MolecularPrinter.cs) 按终端所在场景装配 [港口型分子打印机](../../Assets/DarkWoods/Game/Resources/Devices/PortPrinter.dwprop)。在 01 号门查看时，进入播放并前往 M0。电脑固定在编辑器位置，打印机优先放在正面看去的右侧，复活点跟随舱内。保留托盘高度和开门动作，场景里无需再摆静态副本。调试原版及其他关卡沿用 `Printer.dwprop`。
 
 港口型保留百叶、黑黄护角和玻璃后的分子图案。[DeviceImporter](../../Assets/DarkWoods/Editor/DeviceImporter.cs) 第 4 版导入[独立贴图](../../Assets/DarkWoods/Game/Art/Devices/PortPrinter/)。按关卡已有的记忆体数组及战前站点引用选漆。移动或重排站点后复核涂装。机身、舱门和锁扣共用同一材质。Alloy 的 R、G、A 分别保存金属度、环境遮蔽和光滑度，Glass 的透明度保留舱内视线。
 

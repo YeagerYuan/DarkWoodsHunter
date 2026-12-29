@@ -25,6 +25,27 @@ namespace DarkWoods
         public bool Opening {get;private set;}
         public FieldPack Inventory {get;private set;}
         public int Revealed {get;private set;}
+        internal bool Searched => Inventory != null && Revealed >= Inventory.GearStart;
+
+        // 搜索完毕后才开放批量拾取。弹药可拆分，枪械沿用单件转移以保留弹匣。
+        internal int TakeAll(FieldPack pack)
+        {
+            if (!Searched || Opening || pack == null || pack == Inventory) return 0;
+            int moved = 0;
+            foreach (var stack in Inventory.items.ToArray())
+            {
+                if (stack.kind is Item.红弹 or Item.蓝弹)
+                {
+                    int taken = pack.Add(stack.kind, stack.count, true);
+                    if (taken == 0) continue;
+                    stack.count -= taken;
+                    if (stack.count == 0) Inventory.items.Remove(stack);
+                }
+                else if (!Inventory.Transfer(stack, pack, -1)) continue;
+                moved++;
+            }
+            return moved;
+        }
         float elapsed;
         ArenaObject supply;
         public void BeginSearch()

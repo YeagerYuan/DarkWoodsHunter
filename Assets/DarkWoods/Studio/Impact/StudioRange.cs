@@ -68,6 +68,32 @@ namespace DarkWoods
 
         internal static bool CanWreck(Monster bot) => Shell(bot);
 
+        // 独立关没有战役的第一人称装备，但共享同一套弹着池与音源。
+        internal static StudioRange Mechanical(Hunter player)
+        {
+            if (!player || !player.arena || !player.eye) return null;
+            if (player.combatImpact) return player.combatImpact;
+            var arena = player.arena.gameObject;
+            if (!arena.TryGetComponent<StudioRange>(out var range))
+                range = arena.AddComponent<StudioRange>();
+            if (player.rangePreview == range) return null;
+            range.OpenCombat(player);
+            return range;
+        }
+
+        internal void StrikePart(Vector3 point, Vector3 normal, Result result)
+        {
+            var incoming = (point - shooter.eye.transform.position).normalized;
+            fx.Hit(point, normal.sqrMagnitude > .01f ? normal : -incoming, incoming, result);
+            sound.Play(result);
+        }
+
+        internal void LandPart(Vector3 point)
+        {
+            fx.Landing(point);
+            sound.Land();
+        }
+
         internal void Open(Hunter player)
         {
             shooter = player;
@@ -208,8 +234,8 @@ namespace DarkWoods
                 critical ? Result.Lens : Result.Body;
             var incoming = (contact.point - shooter.eye.transform.position).normalized;
             if (damage > 0) target?.Hit(contact.point, incoming, critical, killed, world ? world : transform);
-            // Other enemies keep their configured DeathBlast. Retain the impact and kill marker.
-            Result effect = killed && target == null ? (critical ? Result.Lens : Result.Body) : Last;
+            Result effect = killed && target == null && !bot.MechanicalWreck
+                ? (critical ? Result.Lens : Result.Body) : Last;
             fx.Hit(contact.point, contact.normal, incoming, effect);
             sound.Play(effect);
             return true;

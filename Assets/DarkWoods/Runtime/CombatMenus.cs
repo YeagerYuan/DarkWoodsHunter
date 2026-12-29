@@ -106,10 +106,48 @@ namespace DarkWoods
             if (!h.bag || !h.Searching) { shownBox = null; shownCells = -1; return; }
             var box = h.Searching;
             box.SearchFor(Time.deltaTime);
+            if (UnityEngine.InputSystem.Keyboard.current?.spaceKey.wasPressedThisFrame == true)
+                TakeAll(box);
             if (dragging == null && (shownBox != box || shownCells != box.Revealed))
             {
                 shownBox = box; shownCells = box.Revealed; RefreshPack();
             }
+        }
+
+        void TakeAll(LootContainer box)
+        {
+            if (!box || !h.bag || h.Searching != box || dragging != null || modal || h.tuning ||
+                box.Opening || !box.Searched || box.Inventory.items.Count == 0) return;
+            int moved = box.TakeAll(h.pack);
+            int left = box.Inventory.items.Count;
+            packNotice = left == 0 ? "物资已全部转移" :
+                (moved > 0 ? "已转移部分物资，" : "") + $"空间不足，容器内还剩 {left} 件";
+            lastClicked = null;
+            RefreshPack();
+        }
+
+        void SearchAction(VisualElement column, LootContainer box)
+        {
+            int count = box.Inventory.items.Count;
+            var row = new VisualElement();
+            row.AddToClassList("ivory-btn-wrap");
+            row.AddToClassList("loot-action");
+            column.Add(row);
+            var rail = new VisualElement();
+            rail.AddToClassList("btn-rail");
+            row.Add(rail);
+            var button = new Button(() => TakeAll(box))
+                { name = "takeAll", text = "◀  一键转移", focusable = false };
+            button.AddToClassList("ivory-button");
+            var key = new Label("Space") { pickingMode = PickingMode.Ignore };
+            key.AddToClassList("loot-key");
+            button.Add(key);
+            button.SetEnabled(box.Searched && count > 0);
+            row.Add(button);
+            var hint = new Label(!box.Searched ? "搜索完毕后可一键转移" :
+                count == 0 ? "容器已空" : $"{count} 件物资 · 优先补齐装备区");
+            hint.AddToClassList("loot-hint");
+            column.Add(hint);
         }
 
         void RefreshPack()
@@ -132,7 +170,7 @@ namespace DarkWoods
             if (h.Searching)
             {
                 var box = h.Searching; var inv = box.Inventory;
-                string caption = box.Revealed == inv.GearStart ? "容器  ·  搜索完毕" : $"搜索中  {box.Revealed}/{inv.GearStart}";
+                string caption = box.Searched ? "04   /   搜寻容器" : $"搜索中  {box.Revealed}/{inv.GearStart}";
                 PackGrid(grids, caption, inv, 0, inv.storage.x, inv.storage.y, false, false);
             }
             string Stock(int i)
@@ -142,7 +180,10 @@ namespace DarkWoods
                 return $"{h.magazine[i]} / {h.pack.Count(kind)} / {stored}";
             }
             Write("stock", $"弹匣 / 装备区备弹 / 背包备弹      <color=#D9443A>■</color> 红  {Stock(0)}      <color=#4288D4>■</color> 蓝  {Stock(1)}");
-            Write("packNotice", packNotice ?? "");
+            string notice = packNotice ?? "";
+            if (notice.Length == 0 && h.Searching && h.Searching.Searched && h.Searching.Inventory.items.Count > 0)
+                notice = "<color=#F4D573>搜索完毕，点击「一键转移」或按空格键收取物资。</color>";
+            Write("packNotice", notice);
         }
 
         void BindItemPointer(VisualElement el, FieldPack owner, Stack stack, int anchorCell, bool chest, int revealed)
@@ -248,8 +289,8 @@ namespace DarkWoods
                 return;
             }
 
-            float cellW = Mathf.Floor(Mathf.Min(56f, (chest ? 188f : h.Searching ? 430f : 490f) / width));
-            float cellH = Mathf.Floor(Mathf.Min(48f, hMax / height - 2f));
+            float cellW = Mathf.Floor(Mathf.Min(chest ? 200f : 56f, (chest ? 200f : h.Searching ? 430f : 490f) / width));
+            float cellH = Mathf.Floor(Mathf.Min(48f, (hMax - (chest ? 74f : 0f)) / height - 2f));
             float stepX = cellW + 2f;
             float stepY = cellH + 2f;
 
@@ -258,6 +299,7 @@ namespace DarkWoods
             surface.style.width = width * stepX;
             surface.style.height = height * stepY;
             col.Add(surface);
+            if (chest) SearchAction(col, h.Searching);
 
             // Base grid drop-target cells
             for (int y = 0; y < height; y++)

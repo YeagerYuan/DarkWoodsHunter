@@ -814,7 +814,8 @@ namespace DarkWoods
                 {
                     hits++;
                     damageDealt+=before-arena.Whale.Life;
-                    if(pod)CombatImpactAudio.Play(StudioRange.Result.Body);
+                    if(pod) StudioRange.Mechanical(this)?.StrikePart(hit.point, hit.normal,
+                        hit.collider.enabled ? StudioRange.Result.Body : StudioRange.Result.Destroyed);
                     else FieldSound(critical?"Head":"Body",.75f);
                 }
                 return;
@@ -842,7 +843,20 @@ namespace DarkWoods
                 Feedback($"请用{(gate.颜色 == GateColor.红色 ? "红枪（按 1）" : "蓝枪（按 2）")}射击同色按钮开门", Effects.Polar((int)gate.颜色));
                 return;
             }
-            var bolt=hit.collider.GetComponentInParent<EnemyBolt>();if(bolt){if(!blade){if(bolt.Intercept(color))Feedback("投射物已击落",Effects.Polar(color));else if(bolt.kind==Shot.空中追踪||bolt.kind==Shot.直线)Feedback(bolt.kind==Shot.直线?"白色直线弹不可击落（举盾格挡）":"白色追踪弹不可击落（举盾格挡）",Color.white);else if(bolt.kind==Shot.机械鼠){RecordDeflect(hit.point,bolt.polarity==0?"红机械鼠仅受红枪击落（按 1 切换）":"蓝机械鼠仅受蓝枪击落（按 2 切换）");FieldSound("Impact",.55f);}}return;}
+            var bolt = hit.collider.GetComponentInParent<EnemyBolt>();
+            if (bolt)
+            {
+                if (blade) return;
+                if (bolt.Intercept(color)) Feedback("投射物已击落", Effects.Polar(color));
+                else if (bolt.kind is Shot.空中追踪 or Shot.直线)
+                    Feedback(bolt.kind == Shot.直线 ? "白色直线弹不可击落（举盾格挡）" : "白色追踪弹不可击落（举盾格挡）", Color.white);
+                else if (bolt.kind == Shot.机械鼠 && bolt.polarity != color)
+                {
+                    RecordDeflect(hit.point, bolt.polarity == 0 ? "红机械鼠仅受红枪击落（按 1 切换）" : "蓝机械鼠仅受蓝枪击落（按 2 切换）");
+                    StudioRange.Mechanical(this)?.StrikePart(hit.point, hit.normal, StudioRange.Result.Deflected);
+                }
+                return;
+            }
             var loose=hit.collider.GetComponentInParent<HarbourBreakable>();if(loose){loose.Shot(eye.transform.forward,hit.point,hitDamage);if(!blade)FieldSound("Impact",.6f);return;}
             // 延迟命中的质量球不能借用切换后的枪械反馈。
             bool standardShot = !blade && HasStudioWeapon && round == Weapon;
@@ -873,14 +887,15 @@ namespace DarkWoods
             var enemy=hit.collider.GetComponentInParent<Monster>();if(enemy){
                 if(!SonnySignals.Allow(this,"守卫"))return;
                 if(enemy.P15Final)enemy.FurnaceImpact=hit.point;
-                bool useImpact = campaignShot && enemy.Ordinary && !enemy.dummy;
+                var mechanical = enemy.MechanicalWreck ? StudioRange.Mechanical(this) : null;
+                bool useImpact = mechanical || (campaignShot && enemy.Ordinary && !enemy.dummy);
                 float oldHP = enemy.health;
                 bool wasImmune = enemy.Changing || enemy.polarity == 2;
                 bool core = enemy.Hit(hit.collider, color, scaledDamage, round.headshot, useImpact);
                 float dealt = oldHP - enemy.health;
                 attackTime=Time.time;contactPoint=hit.point;critical=core&&dealt>0;confirmed=dealt>0;
-                var impacts = useImpact ? combatImpact : rangePreview;
-                bool studioHit = standardShot && impacts &&
+                var impacts = mechanical ? mechanical : useImpact ? combatImpact : rangePreview;
+                bool studioHit = (mechanical || standardShot) && impacts &&
                     impacts.Strike(enemy, hit, dealt, critical, !wasImmune && enemy.polarity != color);
                 if(confirmed){
                     if(!blade)hits++;damageDealt+=dealt;recent.Enqueue((Time.time,dealt));

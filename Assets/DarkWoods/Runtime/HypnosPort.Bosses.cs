@@ -32,8 +32,7 @@ namespace DarkWoods
             if(!template){Debug.LogError("缺少记忆体电脑原型",this);return;}
             void Station(int id,string title,Vector3 point,Quaternion rotation)
             {
-                var terminal=Instantiate(template,point+rotation*Vector3.right*1.55f,
-                    rotation*Quaternion.Euler(0,-90,0),transform);
+                var terminal=Instantiate(template,point+rotation*Vector3.right*1.55f,rotation,transform);
                 terminal.name="战前记忆体 · "+title;
                 terminal.复活位置.SetPositionAndRotation(point+Vector3.up*.045f,rotation);
                 bossTerminals[id]=terminal;
