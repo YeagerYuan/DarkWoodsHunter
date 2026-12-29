@@ -40,6 +40,17 @@ namespace DarkWoods
             return PlayerPrefs.GetInt(key);
         }
         static void Remember(SonnyChapter.Card c, int state) { PlayerPrefs.SetInt(Key(c), state); PlayerPrefs.Save(); }
+        internal static void CollectBossCard(string id)
+        {
+            var chapter = Resources.Load<SonnyChapter>("Sonny");
+            if (!chapter) return;
+            var card = Array.Find(chapter.档案, item => item.编号 == id);
+            if (card == null || State(card) != 0) return;
+            Remember(card, 1);
+            var hero = Hunter.Current;
+            if (hero && hero.TryGetComponent<HunterHUD>(out var hud)) hud.grant.Enqueue(card);
+        }
+
         static void DisableFocus(VisualElement el)
         {
             if (el == null) return;
@@ -98,14 +109,27 @@ namespace DarkWoods
             words = Node(col, new Label { pickingMode = PickingMode.Ignore }, "obj-copy");
             Show(captions, false);
         }
+        void PauseForSonny()
+        {
+            savedAudioPause = AudioListener.pause;
+            if (!savedAudioPause && h.arena && h.arena.TryGetComponent(out replyScore))
+                replyScore.AllowDuringReply(true);
+            AudioListener.pause = true;
+        }
+
+        void RestoreSonnyAudio()
+        {
+            AudioListener.pause = savedAudioPause;
+            if (replyScore) replyScore.AllowDuringReply(false);
+            replyScore = null;
+        }
+
         void EndReply()
         {
             if (sonny == null || (!sonny.Choosing && !sonny.Projecting)) return;
             if (sonny.Projecting) sonny.EndFilm();
             else sonny.EndChoice();
-            AudioListener.pause = savedAudioPause;
-            if (replyScore) replyScore.AllowDuringReply(false);
-            replyScore = null;
+            RestoreSonnyAudio();
             if (h) { h.EndSonnyReply(); h.Lock(false); }
         }
         void Block(float guardDelay = .18f)
@@ -247,6 +271,18 @@ namespace DarkWoods
                 }
                 return true;
             }
+            // 拾取当帧先落盘。出舱、对话或背包结束后再展示，不占用交互键。
+            if (signals == null && grant.Count > 0 && !h.Frozen && !h.wheel && !h.cinematic && h.health > 0 &&
+                (sonny == null || !sonny.Speaking) && !ShouldDeferModal())
+            {
+                // 若先在背包翻阅过就跳过，连续拾取时沿用序章的逐张确认。
+                for (int remaining = grant.Count; remaining > 0; remaining--)
+                {
+                    var card = grant.Dequeue();
+                    if (State(card) == 1) grant.Enqueue(card);
+                }
+                if (grant.Count > 0) { Present(grant.Dequeue(), true); return true; }
+            }
             if (signals == null) return false;
             if (signals.Done("已登机")) FinishPrologueScript();
             if (h.Frozen || h.wheel) { deferAirSince = -1f; Show(captions, false); return false; }
@@ -303,10 +339,7 @@ namespace DarkWoods
                 Block(.32f);
                 Show(overlay, false);
                 h.BeginSonnyReply();
-                savedAudioPause = AudioListener.pause;
-                if (!savedAudioPause && h.arena.TryGetComponent(out replyScore))
-                    replyScore.AllowDuringReply(true);
-                AudioListener.pause = true;
+                PauseForSonny();
                 sonny.Ask(lastText ?? "", script, line);
                 // These three reactions share a continuation in the chapter script.
                 void Pick(int index)

@@ -12,6 +12,8 @@ namespace DarkWoods
         Material signal, bezel;
         Mesh mesh;
         bool lit;
+        Vector3 fixedOrigin;
+        bool placed;
         float uploadedAt;
         Light lamp;
         static readonly int Origin = Shader.PropertyToID("_Origin");
@@ -107,10 +109,11 @@ namespace DarkWoods
             }
 
             Vector3 screen = terminal.屏幕.bounds.center + crt.transform.forward * .034f;
-            Vector3 from = h.transform.position + Vector3.up * 1.03f;
-            var distance = Vector3.Distance(from, screen);
+            // 玩家只控制可见距离和遮挡。首次显示时确定来路，以后绕行也不会拖动光带。
+            Vector3 viewer = h.transform.position + Vector3.up * 1.03f;
+            float distance = Vector3.Distance(viewer, screen);
             float fade = Mathf.InverseLerp(14, 10, distance) * Mathf.InverseLerp(.6f, 1.85f, distance);
-            if (fade <= 0 || Physics.Linecast(from, screen, out var hit, Physics.DefaultRaycastLayers,
+            if (fade <= 0 || Physics.Linecast(viewer, screen, out var hit, Physics.DefaultRaycastLayers,
                 QueryTriggerInteraction.Ignore) && !hit.transform.IsChildOf(transform) && !hit.transform.IsChildOf(h.transform))
             {
                 if (stream) stream.enabled = false;
@@ -118,11 +121,42 @@ namespace DarkWoods
             }
             if (!stream) CreateStream();
             stream.enabled = true;
-            var side = Vector3.Cross(Vector3.up, screen - from).normalized;
-            signal.SetVector(Origin, from + side * .53f);
+            if (!placed)
+            {
+                fixedOrigin = terminal.光流起点 ? terminal.光流起点.position : Approach(screen);
+                placed = true;
+            }
+            signal.SetVector(Origin, fixedOrigin);
             signal.SetVector(End, screen);
             signal.SetVector(Toward, crt.transform.forward);
-            signal.SetVector(Fade, new Vector4(fade, collapse, distance, Time.time));
+            signal.SetVector(Fade, new Vector4(fade, collapse, Vector3.Distance(fixedOrigin, screen), Time.time));
+        }
+
+        Vector3 Approach(Vector3 screen)
+        {
+            // 扇形内优先选正前，前方被墙体截断时向两侧的开阔过道偏转。
+            var forward = Vector3.ProjectOnPlane(crt.transform.forward, Vector3.up).normalized;
+            Vector3 chosen = screen + forward;
+            float best = 0;
+            foreach (float yaw in new[] { 0f, 32f, -32f, 62f, -62f })
+            {
+                var dir = Quaternion.AngleAxis(yaw, Vector3.up) * forward;
+                float span = 6.5f;
+                foreach (var hit in Physics.RaycastAll(screen, dir, span, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore))
+                {
+                    var c = hit.collider;
+                    if (c.transform.IsChildOf(transform) || c.attachedRigidbody ||
+                        c.GetComponentInParent<Hunter>() || c.GetComponentInParent<Monster>()) continue;
+                    span = Mathf.Min(span, Mathf.Max(.3f, hit.distance - .25f));
+                }
+                float score = span - Mathf.Abs(yaw) * .023f;
+                if (score <= best) continue;
+                chosen = screen + dir * span;
+                best = score;
+                if (span >= 6.5f) break;
+            }
+            return chosen;
         }
 
         void OnDestroy()

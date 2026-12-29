@@ -9,6 +9,7 @@ namespace DarkWoods
     {
         public AudioClip 入港录音;
         public Line 追踪弹受击 = new();
+        public Line 混合拦截 = new() { 台词 = "来往的汽车，可以用盾来弹开。试试看吧，兰！" };
         public Line 机关开门 = new(), 初见障碍石 = new(), 旧港运输船 = new(), 首次轰炸 = new();
         public Line[] 终局提议 = Array.Empty<Line>(), 拒绝回应 = Array.Empty<Line>();
         public string 毁灭选项, 拒绝选项;

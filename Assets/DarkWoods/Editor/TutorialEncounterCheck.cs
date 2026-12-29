@@ -49,9 +49,16 @@ namespace DarkWoods.EditorTools
             float deadline = Time.unscaledTime + 6;
             while (!Read<bool>(hud, flag) && Time.unscaledTime < deadline) yield return null;
             Check(Read<bool>(hud, flag) && h.StoryLocked, step + " 前投影已锁定操作");
+            var score = h.arena.GetComponent<BattleScore>();
+            var music = Read<AudioSource>(score, "current");
+            var fading = Read<AudioSource>(score, "previous");
+            Check(AudioListener.pause && music.clip && music.ignoreListenerPause && fading.ignoreListenerPause
+                && !Read<AudioSource>(hud, "voice").ignoreListenerPause, step + " 教学仅保留两路背景配乐");
             while (Time.unscaledTime < Read<float>(hud, "acceptAt")) yield return null;
             Read<Action>(hud, "modalCancel")();
             while (h.StoryLocked && Time.unscaledTime < deadline) yield return null;
+            Check(!AudioListener.pause && !music.ignoreListenerPause && !fading.ignoreListenerPause,
+                step + " 退出投影恢复音乐暂停策略");
             Tick();
             Check(!h.StoryLocked && (Done(step) || Read<string>(signals, "waiting") == step), step + " 跳过后恢复引导");
         }
@@ -117,6 +124,27 @@ namespace DarkWoods.EditorTools
 
         static Monster[] Alive(MonsterGate gate) =>
             Read<List<Monster>>(gate, "living").Where(m => m && m.health > 0).ToArray();
+
+        static bool HasFiringLane(Monster guard)
+        {
+            // 在门前三条走道取样。伤害注入会绕开顶板和立柱，先确认玩家能瞄到实际碰撞体。
+            using var settings = new SerializedObject(h.arena);
+            var mask = settings.FindProperty("射击检测层")?.intValue ?? Physics.AllLayers;
+            foreach (float z in new[] { 115.5f, 120.8f, 125.5f })
+            foreach (float x in new[] { 38f, 40f, 48f, 55f })
+            foreach (var part in guard.GetComponentsInChildren<Collider>())
+            {
+                if (!part.enabled) continue;
+                var eye = new Vector3(x, 7.5f, z);
+                var first = Physics.RaycastAll(eye, part.bounds.center - eye, 30, mask,
+                        QueryTriggerInteraction.Collide)
+                    .Where(hit => !hit.transform.IsChildOf(h.transform) &&
+                        (!hit.collider.isTrigger || hit.collider.GetComponentInParent<Monster>()))
+                    .OrderBy(hit => hit.distance).FirstOrDefault();
+                if (first.collider && first.collider.GetComponentInParent<Monster>() == guard) return true;
+            }
+            return false;
+        }
 
         static void Kill(Monster guard)
         {
@@ -254,6 +282,8 @@ namespace DarkWoods.EditorTools
             Check(Done("换弹"), "实际换弹后推进");
             Jump("守卫");
             var three = Alive(first);
+            foreach (var guard in three)
+                Check(HasFiringLane(guard), "首门守卫有可命中射线 " + guard.transform.position);
             Kill(three[0]); Kill(three[1]);
             yield return null;
             Check(!auto.Opening && !first.Unlocked, "剩一怪时门未开");

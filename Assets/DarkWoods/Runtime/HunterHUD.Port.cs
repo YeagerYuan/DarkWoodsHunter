@@ -6,7 +6,7 @@ namespace DarkWoods
         bool introPending;
         float introAt,pausedAt=-1;
 
-        internal enum PortCue { Furnace, Deck, Signal, Door, Stone }
+        internal enum PortCue { Furnace, Deck, Signal, Door, Stone, Mixed }
         // Field timing belongs to each boss instance, independent of the port's once-per-map cues.
         internal void WarnFurnaceField()=>PlayLine(BossSpeech.Load()?.逻辑强力场);
         readonly System.Collections.Generic.HashSet<string> heard=new();
@@ -59,8 +59,13 @@ namespace DarkWoods
                 bool bikes=false;
                 for(int i=0;i<road.Bikes.Count;i++)
                     if(road.Bikes[i] && road.Bikes[i].health>0){bikes=true;break;}
-                tip=road.NeedsParry
-                    ? bikes ? "同色枪打单车，举同色盾弹车" : "站上箭头，举同色盾弹车"
+                if (room.编号 == "RD03" && !rest && road.NeedsParry)
+                {
+                    tip = SonnyDialogue.Load().混合拦截.台词;
+                    Cue(PortCue.Mixed, "RD03/parry");
+                }
+                else tip = road.NeedsParry
+                    ? bikes ? "同色枪打单车，举同色盾弹车" : "面向来车，举同色盾弹车"
                     : bikes ? "用同色枪击破单车" : "本波清空";
             }
             else
@@ -114,6 +119,7 @@ namespace DarkWoods
                 var dialog=SonnyDialogue.Load();
                 PlayLine(cue switch
                 {
+                    PortCue.Mixed when port && port.ActiveRoom?.编号 == "RD03" => dialog.混合拦截,
                     PortCue.Door => dialog.机关开门,
                     PortCue.Stone => dialog.初见障碍石,
                     PortCue.Deck => dialog.旧港运输船,

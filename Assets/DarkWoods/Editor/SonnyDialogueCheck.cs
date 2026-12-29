@@ -17,6 +17,13 @@ namespace DarkWoods.EditorTools
         public static void Run()
         {
             var original = SonnyDialogueBook.Load();
+            var dub = original.Voices.版本.Single(t => t.名称.Contains("Voidoll"));
+            foreach (var row in original.Rows.Where(r => r.Spoken))
+            {
+                var clip = SonnyDialogue.Recording(row.Text, row.Clip, dub);
+                Check(clip && clip.name.StartsWith("Voidoll_") && clip.length > 0, "未配音 " + row.Title);
+            }
+            Debug.Log("VOIDOLL PASS " + original.Rows.Count(r => r.Spoken) + " 条对白逐句匹配");
             var voices = Object.Instantiate(original.Voices);
             var bosses = Object.Instantiate(BossSpeech.Load());
             var extra = Object.Instantiate(original.Extra);

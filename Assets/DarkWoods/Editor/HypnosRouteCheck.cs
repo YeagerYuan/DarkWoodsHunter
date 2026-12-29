@@ -263,8 +263,22 @@ namespace DarkWoods.EditorTools
                 CaptureFrame("P1Flare",eye.transform.position);
                 for(int i=0;i<40 && !hero.cinematic;i++)yield return null;
                 Check(hero.cinematic && boss.P15Final,"P1 collapse follows flare");
+                // 连续流程中第三阶段结束时的实测站位。第一组低平台会在这里凝固。
+                var trapped=boss.transform.position+new Vector3(-1.18f,.08f,8.26f);
+                Place(trapped);
                 for(int i=0;i<400 && hero.cinematic;i++)yield return null;
                 for(int i=0;i<8;i++)yield return null;
+                var capsule=hero.GetComponent<CharacterController>();
+                bool InsideSlab(Vector3 feet)
+                {
+                    var middle=feet+capsule.center;
+                    var half=Vector3.up*Mathf.Max(0,capsule.height*.5f-capsule.radius);
+                    return Physics.OverlapCapsule(middle-half,middle+half,capsule.radius-.03f,-1,QueryTriggerInteraction.Ignore)
+                        .Any(c=>c.transform.IsChildOf(room.Shared.platforms));
+                }
+                Log("P1 collapse "+trapped+" overlaps="+InsideSlab(trapped)+" actual="+hero.transform.position+
+                    " overlaps="+InsideSlab(hero.transform.position));
+                Check(InsideSlab(trapped) && !InsideSlab(hero.transform.position),"P1 collapse clears the player's capsule");
                 Check(FurnaceTitle("崩坏的热炉核心"),"P1 core title");
                 Check(!boss.P15Lift && room.Shared.platforms.gameObject.activeInHierarchy,"P1 same fourth-stage route");
                 var platforms=room.Shared.platforms.GetComponentsInChildren<Collider>().Where(c=>c.enabled).OrderByDescending(c=>c.bounds.max.y).ToArray();
@@ -589,7 +603,12 @@ namespace DarkWoods.EditorTools
             Check(ruins.All(r=>r.sharedMaterials.Length>0 && r.sharedMaterials.All(m=>m && m.shader &&
                 (SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null || m.shader.isSupported))),"reconstructed materials");
             Check(scenery.Any(t=>t.GetComponentsInChildren<Collider>().Any(c=>c.enabled&&!c.isTrigger)),"district collision");
-            Check(port.记忆体.Length>0 && port.记忆体.All(m=>m && m.复活位置 && m.屏幕),"memory terminals");
+            // 记忆体数组还保留已移除补给站的配色槽。实际电脑也可由关卡编辑器单独放置。
+            var terminals = Object.FindObjectsByType<MemoryTerminal>(FindObjectsSortMode.None)
+                .Where(t => t.gameObject.scene == port.gameObject.scene).ToArray();
+            Check(port.记忆体.Any(m => m && m.复活位置 && terminals.Contains(m)) &&
+                terminals.All(m => m.屏幕 && m.屏幕.enabled && (!m.复活位置 || m.复活位置.gameObject.activeInHierarchy)),
+                "memory terminals " + terminals.Length + " respawns " + terminals.Count(m => m.复活位置));
             var district=port.GetComponent<PortDistrict>();
             Check(district && Vector3.Distance(hero.transform.position,district.着陆点.position)<1.1f,"helipad");
             if(SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
@@ -676,6 +695,22 @@ namespace DarkWoods.EditorTools
             for(int i=0;i<660;i++)yield return null;
             Companion("end");
             foreach(var r in port.遭遇)if(r.编号!="P2W" && r.波次.Reward)Chest(r.波次.Reward,r.编号+" 回查");
+            // 此处保留三个掉落点供逐段核对。自动上滑但需要信物的闸门仍须玩家亲自提交。
+            foreach (var seal in port.闸门.Where(s => Flag(s.解除条件)))
+            {
+                var door = seal.防爆门.GetComponent<PassageDoor>();
+                if (!door.NeedsTokens) continue;
+                var box = door.GetComponent<BoxCollider>();
+                var side = box.bounds.size.z < box.bounds.size.x ? Vector3.back : Vector3.left;
+                var approach = box.bounds.center + side * (Vector3.Scale(box.bounds.extents, side).magnitude + 1f);
+                approach.y = box.bounds.min.y + .05f;
+                Place(approach);
+                Check(!door.FullyOpen && !door.TryOpen(hero), "未拾取核心时防爆闸保持上锁");
+                hero.pack.Add(Item.巴贝奇的工业核心, 1);
+                Check(door.TryOpen(hero) && hero.pack.CountStorage(Item.巴贝奇的工业核心) == 1,
+                    "提交工业核心后开启防爆闸并保留核心");
+                for (int i = 0; i < 600 && !door.FullyOpen; i++) yield return null;
+            }
             Check(port.闸门.Where(s=>Flag(s.解除条件)).All(s=>s.防爆门.activeSelf && s.防爆门.GetComponent<PassageDoor>().FullyOpen),"已解锁防爆闸保持激活且到位");
             PathTest("B",V(52,67),V(52,72),V(55,80),V(52,89),V(50.5f,105),V(50.5f,108),V(35,108),V(27,106),V(18,108),V(0,108),
                 V(-14,108),V(-27,108),V(-43,108),V(-56,108),V(-56,131),V(-55,142),V(-44,142),V(-14,142),V(-1,142),V(-1,155),V(0,167),V(0,194));

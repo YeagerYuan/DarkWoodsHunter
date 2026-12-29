@@ -269,6 +269,23 @@ namespace DarkWoods
                 if(!block.TryGetComponent<Collider>(out _))block.gameObject.AddComponent<MeshCollider>().sharedMesh=block.sharedMesh;
         }
 
+        // 塌落时角色不能移动。只处理此时新增并侵入角色的碎石和钢筋，保留其他站位。
+        internal bool Traps(Hunter hunter)
+        {
+            if(!hunter || !hunter.TryGetComponent<CharacterController>(out var body) || !body.enabled)
+                return false;
+            Physics.SyncTransforms();
+            var center=body.transform.TransformPoint(body.center);
+            var half=Vector3.up*Mathf.Max(0,body.height*.5f-body.radius);
+            var radius=Mathf.Max(.01f,body.radius-body.skinWidth);
+            foreach(var hit in Physics.OverlapCapsule(center-half,center+half,radius,-1,QueryTriggerInteraction.Ignore))
+            {
+                if(hit.transform.IsChildOf(root) || (anchors && hit.transform.IsChildOf(anchors)))
+                    return true;
+            }
+            return false;
+        }
+
         public IEnumerable<MeshRenderer> Platforms=>flights.Select(f=>f.skin);
 
         public void Reset()

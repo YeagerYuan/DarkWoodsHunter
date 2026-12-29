@@ -49,9 +49,15 @@ namespace DarkWoods
 
         internal void TookToken(ArenaObject prop)
         {
-            if (prop == 工业核心掉落点) done.Add("taken/P1");
-            if (prop == 守卫核心掉落点) done.Add("taken/P2");
-            if (prop == 通讯核心掉落点) done.Add("taken/P3");
+            // 只接受本关结算点的成功拾取。单独摆放的核心仍可开门。
+            if (!prop) return;
+            string id = prop == 工业核心掉落点 ? "P1" : prop == 守卫核心掉落点 ? "P2" :
+                prop == 通讯核心掉落点 ? "P3" : null;
+            if (id == null || !Met(id) || !done.Add("taken/" + id)) return;
+            HunterHUD.CollectBossCard(id switch
+            {
+                "P1" => "babbage", "P2" => "leviathan", _ => "hermes"
+            });
         }
     }
 }

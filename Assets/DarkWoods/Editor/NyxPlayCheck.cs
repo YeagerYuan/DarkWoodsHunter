@@ -82,6 +82,8 @@ public static class NyxPlayCheck
         var controls=(InputActionAsset)typeof(Hunter).GetField("controls",B).GetValue(H);
         if(!keyboard.added)InputSystem.AddDevice(keyboard);
         controls.devices=new InputDevice[]{keyboard,mouse};
+        // 后台测试使用虚拟输入设备。只给当前角色模拟获得输入焦点，不操作系统鼠标。
+        if (Application.isBatchMode) H.SendMessage("OnApplicationFocus", true);
     }
     static object Call(object obj,string name,params object[] args)=>obj.GetType().GetMethod(name,B).Invoke(obj,args);
     static T Get<T>(object obj,string name)=>(T)obj.GetType().GetField(name,B).GetValue(obj);
@@ -127,7 +129,12 @@ public static class NyxPlayCheck
             H.pack.Add(keys[2],1,true);
             key=UnityEngine.InputSystem.Key.F;yield return null;key=0;yield return null;
             Check(gate.Playing && keys.All(k=>!H.pack.items.Any(stack=>stack.kind==k)),"F removes three keys exactly once");
-            Check(gate.左闸.Find("ForgeL") && gate.右闸.Find("ForgeR"),"port foundry door leaves");
+            // 正式港区的门板是场景实例挂在左右闸下的独立网格，原预制体外壳已停用。
+            foreach (var leaf in new[] { gate.左闸, gate.右闸 })
+                Check(leaf.GetComponentsInChildren<MeshRenderer>().Any(face =>
+                    face.enabled && face.sharedMaterial && face.bounds.size.y > 2f &&
+                    face.TryGetComponent<MeshFilter>(out var mesh) && mesh.sharedMesh),
+                    "port door panels " + leaf.name);
             var seats=gate.信物.Select(t=>t.localPosition).ToArray();
             for(int i=0;i<320 && gate && gate.Playing && gate.右闸.localPosition.x<4.7f;i++)yield return null;
             Check(gate && gate.信物.Length==3 && gate.信物.Select((t,i)=>t.gameObject.activeSelf &&

@@ -166,7 +166,17 @@ namespace DarkWoods
                     if(entry==null || !entry.怪物类型)continue;
                     int wave=Mathf.Max(1,entry.所属波次);
                     while(波次.Count<wave)波次.Add(new GateWave{名称=$"第 {波次.Count+1} 波"});
-                    波次[wave-1].怪物清单.Add(entry.ToGroup(point.transform));
+                    var group = entry.ToGroup(point.transform);
+                    // 锁定的巨构序章里一名静止守卫嵌在顶板内，正下方是立柱。
+                    // 仅在运行时兼容这一个原始站位，保留关卡编辑器后续调整。
+                    if (Application.isPlaying && gameObject.scene.name == "新手教程关_巨构版" &&
+                        !group.允许移动 && group.局部偏移 == Vector3.zero &&
+                        (point.transform.position - new Vector3(42.024f, 13.624f, 118.866f)).sqrMagnitude < .0001f)
+                    {
+                        var clear = new Vector3(40.1f, 6.067f, 120.8f);
+                        group.局部偏移 = Quaternion.Inverse(point.transform.rotation) * (clear - point.transform.position);
+                    }
+                    波次[wave-1].怪物清单.Add(group);
                 }
             }
             绑定的出生点.Clear();

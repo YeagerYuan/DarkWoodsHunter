@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEditor;
@@ -12,6 +13,64 @@ namespace DarkWoods.EditorTools
 {
     public static partial class DeviceCheck
     {
+        static IEnumerator CardsTest()
+        {
+            var chapter = Resources.Load<SonnyChapter>("Sonny");
+            var keys = chapter.档案.Select(c => c.编号).ToArray();
+            Check(keys.Distinct().Count() == 8 && !keys.Intersect(new[] {"blade","zero","one"}).Any(), "archive migration");
+            var port = Hero.arena.GetComponent<HypnosPort>();
+            var hud = Hero.GetComponent<HunterHUD>();
+            var panel = ((UIDocument)typeof(HunterHUD).GetField("document", Private).GetValue(hud)).panelSettings;
+            var root = (VisualElement)typeof(HunterHUD).GetField("root", Private).GetValue(hud);
+            var output = RenderTexture.GetTemporary(1440, 810, 24);
+            var original = panel.targetTexture;
+            panel.targetTexture = output;
+            string[] ids = { "babbage","leviathan","hermes" };
+            var props = new[] { port.工业核心掉落点, port.守卫核心掉落点, port.通讯核心掉落点 };
+            var finish = typeof(HypnosPort).GetMethod("Finish", Private);
+            var take = typeof(HypnosPort).GetMethod("TookToken", Private);
+            var queue = (Queue<SonnyChapter.Card>)typeof(HunterHUD).GetField("grant", Private).GetValue(hud);
+            for (int i=0; i<ids.Length; i++)
+            {
+                string key = "DWH.Archive.1." + ids[i];
+                PlayerPrefs.DeleteKey(key);
+                take.Invoke(port, new object[] {props[i]});
+                Check(!PlayerPrefs.HasKey(key), ids[i]+" locked before kill");
+                finish.Invoke(port, new object[] {"P"+(i+1)});
+                Check(props[i].gameObject.activeSelf && !PlayerPrefs.HasKey(key), ids[i]+" waiting for pickup");
+                props[i].Use(Hero);
+                Check(PlayerPrefs.GetInt(key) == 1 && queue.Single().编号 == ids[i],
+                    ids[i]+" picked and recorded");
+                for(int f=0; f<600 && !Hero.StoryLocked; f++) yield return null;
+                for(int f=0; f<17; f++) yield return null;
+                var scroll = root.Q<ScrollView>(className:"archive-list");
+                Check(Hero.StoryLocked && scroll != null && root.Q<Label>(className:"archive-title").text ==
+                    chapter.档案.Single(c=>c.编号==ids[i]).标题, ids[i]+" opens");
+                var prev = RenderTexture.active;
+                RenderTexture.active = output;
+                var tex = new Texture2D(output.width, output.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0,0,output.width,output.height),0,0); tex.Apply();
+                System.IO.File.WriteAllBytes("Logs/"+ids[i]+".png", tex.EncodeToPNG());
+                Object.Destroy(tex);
+                RenderTexture.active = prev;
+                if (scroll.verticalScroller.highValue>0)
+                {
+                    scroll.scrollOffset = new Vector2(0,scroll.verticalScroller.highValue);
+                    yield return null;
+                    Check(scroll.scrollOffset.y>0, ids[i]+" scroll");
+                }
+                var accept = typeof(HunterHUD).GetField("acceptAt", Private);
+                while (Time.unscaledTime < (float)accept.GetValue(hud)) yield return null;
+                ((System.Action)typeof(HunterHUD).GetField("modalConfirm", Private).GetValue(hud))();
+                while (Time.unscaledTime < (float)accept.GetValue(hud)) yield return null;
+                yield return null;
+                take.Invoke(port,new object[]{ props[i] });
+                Check(!Hero.StoryLocked && PlayerPrefs.GetInt(key)==2 && queue.Count==0, ids[i]+$" persists once locked={Hero.StoryLocked} state={PlayerPrefs.GetInt(key)} queued={queue.Count}");
+            }
+            panel.targetTexture = original;
+            RenderTexture.ReleaseTemporary(output);
+        }
+
         static IEnumerator Placement()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(

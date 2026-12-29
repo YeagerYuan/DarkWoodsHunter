@@ -76,6 +76,8 @@ namespace DarkWoods.EditorTools
             Line(port, "首次看见障碍石", "初见障碍石", dialog.初见障碍石);
             Line(port, "原版港区 · 运输船", "旧港运输船", dialog.旧港运输船);
 
+            Line(port, "混合拦截 · 首次弹车提示", "混合拦截", dialog.混合拦截);
+
             string section = "苏醒";
             int choice = 0;
             var steps = script.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);

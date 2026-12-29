@@ -24,8 +24,7 @@ namespace DarkWoods
             EnsureSpeaker();
             Block(.28f);
             Show(overlay, false);
-            savedAudioPause = AudioListener.pause;
-            AudioListener.pause = true;
+            PauseForSonny();
             h.BeginSonnyReply();
             h.Lock(false);
             modalCancel = Resume;
@@ -38,7 +37,7 @@ namespace DarkWoods
                 Debug.LogWarning("Sonny 教学投影启动失败，继续当前引导。" + error);
                 sonny.EndFilm();
                 h.EndSonnyReply();
-                AudioListener.pause = savedAudioPause;
+                RestoreSonnyAudio();
                 Resume();
             }
             return true;

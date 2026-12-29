@@ -240,7 +240,7 @@ namespace DarkWoods
             }
             field.Hide();
             fragments.Lock();
-            EndFurnaceShot();
+            EndFurnaceShot(fragments.Traps(audience));
             StartCoreBattle();
         }
 

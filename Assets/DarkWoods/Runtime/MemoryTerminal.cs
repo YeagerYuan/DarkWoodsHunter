@@ -10,6 +10,8 @@ namespace DarkWoods
         public Transform 复活位置;
         [Min(.1f)] public float 交互距离 = 2.25f;
         public Renderer 屏幕;
+        [Tooltip("可选。将固定光流的起点放在来路上，未设置时从电脑前方朝屏幕流动。")]
+        public Transform 光流起点;
         static readonly List<MemoryTerminal> terminals = new();
 
         MolecularPrinter printer;

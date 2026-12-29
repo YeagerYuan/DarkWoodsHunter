@@ -28,7 +28,7 @@ namespace DarkWoods
             port=FindFirstObjectByType<HypnosPort>();
             current=Channel();previous=Channel();
         }
-        // 两路都可能正在播放，选择期间保留切歌时的交叉淡化。
+        // 两路都可能正在播放，选择回答或观看教学投影时保留切歌的交叉淡化。
         internal void AllowDuringReply(bool allow)
         {
             if(!current || current.ignoreListenerPause==allow)return;

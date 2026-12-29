@@ -38,7 +38,7 @@ Sonny 说的每一句都能单独指定 AudioClip，点击「试听这一句」�
 
 新增三种非人声可选。05「掠燕」用短促的啁啾，06「铜芯」有机械共鸣，07「潮汐」用带气流的双音。三种均可比较开场、开门后和初战。切换「单独试听」与「环境混音」可听脚步、机关和交火背景下的效果。混音背景只用于编辑器试听。新增版本保留原有选择，未录制的段落继续使用电子音节。
 
-新增 **08「Voidoll · 日语语音（VOICEVOX）」**（VOICEVOX `Voidoll / ノーマル` 合成，音频位于 `Assets/DarkWoods/Game/Art/SonnyVoidoll/`）。该版本在 `按句配音` 中覆盖了序章 `Sonny01.txt` 全部 63 句、修普诺斯港入港与 5 处港区对话、三位首领阶段/击败台词、巴贝奇逻辑强力场/炉顶核心与分子打印机出舱台词，共 77 条日语配音（对照表见 [Sonny_Voidoll日语配音对照表](Sonny_Voidoll日语配音对照表.md)）。字幕仍保持中文并自动对齐日语语音时长，未命中新台词时从 Voidoll 干声取样回退。公开发布或录屏请按 [第三方署名](../../ThirdPartyNotices/SonnyVoidoll.md) 标注 `VOICEVOX:Voidoll`。
+**08「Voidoll · 日语语音（VOICEVOX）」** 使用 VOICEVOX 的 `Voidoll / ノーマル` 合成。音频在 [SonnyVoidoll](../../Assets/DarkWoods/Game/Art/SonnyVoidoll/)，逐句映射随 [SonnyVoiceBank](../../Assets/DarkWoods/Game/Resources/SonnyVoiceBank.asset) 保存。当前 92 条可配音对白包括序章 63 句、首领与出舱 15 句、港区介绍及混合拦截等 14 句，另保留 5 条试听和旧版录音。对白、日文、假名和时长见[配音对照表](Sonny_Voidoll日语配音对照表.md)。字幕沿用中文并对齐日语录音时长。新增台词在未录制时沿用电子音节，改完后运行 `SonnyDialogueCheck.Run` 核对逐句匹配。公开发布或录屏请按 [第三方署名](../../ThirdPartyNotices/SonnyVoidoll.md) 标注 `VOICEVOX:Voidoll`。
 
 ## Sonny 的造型
 

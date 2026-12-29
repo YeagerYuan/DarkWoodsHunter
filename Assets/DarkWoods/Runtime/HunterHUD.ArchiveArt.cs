@@ -11,9 +11,7 @@ namespace DarkWoods
             float s = Mathf.Min(r.width / 300, r.height / 420);
             Vector2 V(float x, float y) => r.center + new Vector2(x, y) * s;
             Color fog = EndflowerUI.Ivory, ink = EndflowerUI.Ink;
-            Color signal = id == "zero" ? EndflowerUI.PolarBlue
-                : id == "one" ? EndflowerUI.PolarRed
-                : new Color(0.84f, 0.79f, 0.68f);
+            Color signal = new Color(0.84f, 0.79f, 0.68f);
             void Line(float x, float y, float u, float v, Color c, float w = 1) => Stroke(p, V(x, y), V(u, v), c, s * w);
             void Face(Color c, params float[] pts)
             {
@@ -39,22 +37,69 @@ namespace DarkWoods
                 }
                 if (!a) for (int i = -1; i <= 1; i++) Line(30 * i, 3, 30 * i, 58, ink, 3);
             }
-            else if (id == "blade" || id == "zero" || id == "one")
+            else if (id == "babbage")
             {
-                if (id == "blade")
+                // 差分机的轮系、炉心和穿孔纸带。
+                void Gear(float x, float y, float radius, int teeth)
                 {
-                    Face(fog, 65, -168, 55, -51, -26, 87, -52, 71);
-                    Face(ink, 65, -168, 34, -52, -41, 78, -49, 74);
-                    Line(-75, 54, -4, 100, signal, 9); Line(-42, 84, -98, 173, fog, 21);
-                    for (int i = 0; i < 6; i++) Line(-58 - i * 7, 90 + i * 11, -42 - i * 7, 100 + i * 11, ink, 4);
+                    for (int i = 0; i < teeth; ++i)
+                    {
+                        float a = i * 2 * Mathf.PI / teeth;
+                        float u = Mathf.Cos(a), v = Mathf.Sin(a);
+                        Line(x + u * radius * .81f, y + v * radius * .81f, x + u * radius, y + v * radius, ink, radius * .16f);
+                    }
+                    Circle(x, y, radius * .88f, ink, true);
+                    Circle(x, y, radius * .7f, signal);
+                    Circle(x, y, radius * .46f, signal, true);
+                    Circle(x, y, radius * .26f, ink, true);
+                    Circle(x, y, radius * .12f, fog, true);
                 }
-                else
+                Gear(-31, -42, 56, 16);
+                Gear(44, -75, 32, 11);
+                Gear(35, -4, 25, 10);
+                for (int i = -3; i <= 3; ++i)
                 {
-                    Face(ink, -109, -55, 102, -94, 119, -42, 4, -17, -9, 17, -29, 22, -51, 110, -120, 121, -82, -1);
-                    Face(fog, -109, -61, 103, -100, 112, -73, -101, -33);
-                    for (int i = 0; i < 5; i++) Line(-94 + i * 7, -55, -88 + i * 7, -39, ink, 2);
-                    Line(-109, -21, 92, -59, signal, 3); Line(-88, 90, -61, 19, signal, 9);
-                    if (id == "zero") Circle(57, 87, 25, fog); else Line(57, 62, 57, 113, fog, 8);
+                    float x = i * 27;
+                    Line(x, 51, x, 142, fog, 18);
+                    for (int j = 0; j < 7; ++j)
+                        Line(x - 8, 56 + j * 13, x + ((i * i + j) % 3 == 0 ? 3 : 8), 56 + j * 13, ink, 6);
+                }
+                Line(-106, 40, 106, 40, ink, 9);
+                Line(-106, 151, 106, 151, signal, 3);
+            }
+            else if (id == "hermes")
+            {
+                // 以信号灯为神使权杖，双翼下方是收束的十字路口。
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    for (int i = 0; i < 5; ++i)
+                    {
+                        float x = side * (119 - i * 14), y = -101 + i * 19;
+                        Face(ink, side * 26, y + 27, x, y, x - side * 12, y + 17, side * 26, y + 41);
+                        Line(side * 35, 72 + 15 * i, side * (54 + 14 * i), 72 + 15 * i, fog, 4 + i);
+                    }
+                    Line(side * 9, 38, side * 36, 153, signal, 2);
+                }
+                Face(ink, -22,-104, 22,-104, 22,18, 0,39, -22,18);
+                for (int i = -1; i <= 1; i++) Circle(0, -43 + 36 * i, 12, fog, i == 0);
+                Line(0, 35, 0, 151, fog, 3);
+            }
+            else if (id == "leviathan")
+            {
+                // 独眼、分段装甲与跃出海面的尾鳍。
+                Face(ink, -121,-35, -101,-68, -62,-84, -8,-80, 44,-49, 78,-51,
+                    89,-75, 88,-100, 66,-112, 54,-141, 94,-123, 103,-108,
+                    123,-129, 134,-142, 129,-108, 105,-90, 103,-48,
+                    81,-16, 30,11, -38,22, -98,9);
+                Face(ink, -18,2, 58,80, 16,66, -40,14);
+                Circle(-67,-43,17, signal); Circle(-67,-43,10, fog, true); Circle(-64,-46,6,ink,true);
+                Line(-113,-25,-45,-9,signal,2);
+                for (int i = 0; i < 5; ++i) Line(-29 + 15*i,-70 + i*6,-13 + i*14,-3 - 2*i,signal,2);
+                for (int i = 0; i < 6; ++i)
+                {
+                    float span = 115 - i * 12, y = 88 + i * 12;
+                    Line(-span, y, span, y, signal, i == 0 ? 4 : 1);
+                    Line(-55 + 18 * i, y, -30 + 18 * i, y, ink, 5);
                 }
             }
             else

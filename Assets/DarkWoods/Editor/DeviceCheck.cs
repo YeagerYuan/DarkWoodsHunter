@@ -23,6 +23,13 @@ namespace DarkWoods.EditorTools
         static Hunter Hero => Hunter.Current;
 
         public static void Port() => Start("修普诺斯港");
+        public static void Cards()
+        {
+            if (!Application.isBatchMode || Application.companyName != "IsolatedTravelQA")
+                throw new System.InvalidOperationException("请在隔离存档的静音副本中运行");
+            SessionState.SetBool(Key+".Cards",true);
+            Start("修普诺斯港");
+        }
         public static void Sea() => Start("利维坦");
 
         public static void Storm()
@@ -56,7 +63,7 @@ namespace DarkWoods.EditorTools
                 {
                     if (type == LogType.Exception || type == LogType.Error) errors++;
                 };
-                steps = scene == "利维坦" ? Pods() : SessionState.GetBool(Key+".Storm",false) ? StormCheck() : Terminals();
+                steps = SessionState.GetBool(Key+".Cards", false) ? CardsTest() : scene == "利维坦" ? Pods() : SessionState.GetBool(Key+".Storm",false) ? StormCheck() : Terminals();
                 SessionState.EraseBool(Key+".Storm");
                 EditorApplication.update += Tick;
             };
@@ -130,6 +137,14 @@ namespace DarkWoods.EditorTools
             Check(!ShaderUtil.ShaderHasError(Resources.Load<Shader>("MemorySignal")), "guide shader");
             void Compare(string state) => Shot("Signal_" + state, t.transform, new(-.65f,1.65f,5.2f),new(-2.15f,1.23f,0),39);
             Compare("before");
+            var stream = guide.GetComponent<Renderer>().sharedMaterial;
+            Vector3 start = stream.GetVector("_Origin");
+            var saved = Hero.transform.position;
+            Move(saved + t.transform.right * .7f);
+            for (int j = 0; j < 3; ++j) yield return null;
+            Check(guide.GetComponent<Renderer>().enabled && (Vector3)stream.GetVector("_Origin") == start &&
+                Vector3.Distance(start, t.屏幕.bounds.center) > 1, "stationary guidance while moving");
+            Move(saved);
             void CRT(string name) => Shot("CRT_"+name,t.transform,new(-.85f,1.24f,.97f),new(0,.68f,0),63);
             void Printer(string name) => Shot("Printer_"+name,printer.transform,new(-.71f,1.66f,4.32f),new(.16f,1.28f,0),43);
             CRT("idle");

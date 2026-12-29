@@ -31,6 +31,9 @@ namespace DarkWoods.EditorTools
             typeof(HunterHUD).GetMethod("UpdateReadouts",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(hud,null);
             var battle=(VisualElement)typeof(HunterHUD).GetField("battle",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(hud);
             var title=battle.Q<Label>("title").text;
+            var tip=battle.Q<Label>("scenario").text;
+            if (key == "RD03" && RoomFor(key).波次.GetComponent<RoadTraining>().NeedsParry)
+                Check(tip == SonnyDialogue.Load().混合拦截.台词 && !tip.Contains("箭头"), "RD03 Sonny "+tip);
             string zone=key switch { "E5"=>"外堤", "E4"=>"转运廊", "E6"=>"冷却井", "E7"=>"档案坡道",
                 "RD01"=>"单车拦截", "RD02"=>"汽车反弹", "RD03"=>"混合拦截", _=>throw new Exception(key) };
             Check(battle.Q("encounter").style.display.value!=DisplayStyle.None &&
